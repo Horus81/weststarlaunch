@@ -1,0 +1,34 @@
+import { siteConfig } from "../../site.config.js"
+import { xrpToDrops } from "./amount.js"
+import { addressError, classifyAddressInput } from "./address.js"
+
+export function describeFee(config = siteConfig) {
+  const gaps = []
+  let drops = ""
+  const amount = String(config.feeXrp || "").trim()
+  try {
+    if (!amount) throw new Error("Set feeXrp in site.config.js to the amount in XRP, such as 25.")
+    drops = xrpToDrops(amount)
+  } catch (error) {
+    gaps.push(error.message)
+  }
+  const classified = classifyAddressInput(config.feeAddress || "")
+  if (!classified.ok) {
+    gaps.push(classified.rejectedSecret
+      ? "feeAddress looks like a secret. Put your public r-address there instead. The value was not shown."
+      : "Set feeAddress in site.config.js to your public XRP address. It starts with r.")
+  }
+  const email = String(config.contact?.email || "").trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    gaps.push("Set contact.email in site.config.js so the customer can send you the order.")
+  }
+  return {
+    ok: gaps.length === 0,
+    gaps,
+    drops,
+    amount,
+    address: classified.ok ? classified.address : "",
+    email: gaps.some((gap) => gap.startsWith("Set contact.email")) ? "" : email,
+    addressMessage: classified.ok ? "" : addressError(classified),
+  }
+}

@@ -1,0 +1,67 @@
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { defineConfig } from "vite"
+import { nodePolyfills } from "vite-plugin-node-polyfills"
+import { siteConfig } from "./site.config.js"
+
+const root = dirname(fileURLToPath(import.meta.url))
+
+const pages = {
+  "index.html": {
+    title: siteConfig.siteName,
+    description: siteConfig.description,
+  },
+  "order.html": {
+    title: `Order · ${siteConfig.siteName}`,
+    description: `Order an XRPL token setup from ${siteConfig.siteName}. You keep the keys and sign every step.`,
+  },
+  "setup.html": {
+    title: `Setup · ${siteConfig.siteName}`,
+    description: `Guided XRPL token setup from ${siteConfig.siteName}. Each step is signed in your wallet.`,
+  },
+  "liquidity.html": {
+    title: `Liquidity · ${siteConfig.siteName}`,
+    description: `Learn the XRPL AMM, then sign a token/XRP pool in your own wallet.`,
+  },
+  "story.html": {
+    title: `Our Story · ${siteConfig.siteName}`,
+    description: `The West Graphics name, from a film company in the 1980s and 1990s to ${siteConfig.siteName}.`,
+  },
+  "faq.html": {
+    title: `FAQ · ${siteConfig.siteName}`,
+    description: `Questions about custody, fees, reserves, and the AMM at ${siteConfig.siteName}.`,
+  },
+}
+
+function htmlBrand() {
+  return {
+    name: "html-brand",
+    transformIndexHtml(html, ctx) {
+      const name = (ctx.filename || "").split(/[/\\]/).pop()
+      const page = pages[name] || pages["index.html"]
+      return html
+        .replaceAll("__PAGE_TITLE__", page.title)
+        .replaceAll("__PAGE_DESCRIPTION__", page.description)
+        .replaceAll("__THEME_COLOR__", siteConfig.colors.background)
+        .replaceAll("__SITE_NAME__", siteConfig.siteName)
+    },
+  }
+}
+
+export default defineConfig({
+  base: "./",
+  plugins: [
+    nodePolyfills({
+      include: ["buffer"],
+      globals: { Buffer: true, global: false, process: false },
+    }),
+    htmlBrand(),
+  ],
+  build: {
+    rollupOptions: {
+      input: Object.fromEntries(
+        Object.keys(pages).map((file) => [file.replace(".html", ""), resolve(root, file)]),
+      ),
+    },
+  },
+})

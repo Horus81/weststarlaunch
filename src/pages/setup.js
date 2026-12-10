@@ -1,0 +1,377 @@
+import { siteConfig } from "../../site.config.js"
+import { addressError, classifyAddressInput } from "../lib/address.js"
+import { getClient } from "../lib/ledger.js"
+import { getNetworkId, loadOrder, loadPending, loadSignResult, saveOrder } from "../lib/storage.js"
+import { NETWORKS } from "../lib/network.js"
+import { requestSignature } from "../lib/sign.js"
+import { setupSteps } from "../lib/steps.js"
+import { buildLedgerToml } from "../lib/toml.js"
+import { fetchReserves } from "../lib/verify.js"
+import { fundingGuide } from "../lib/reserves.js"
+import { verifyBlackhole, verifyDefaultRipple, verifySupply, verifyTrustLine } from "../lib/verify.js"
+import { copyText, el, statusBox, txPreview } from "../ui/dom.js"
+import { mountPage, setPageMeta } from "../ui/shell.js"
+import { mountWallet } from "../ui/wallet.js"
+
+const main = mountPage("setup")
+setPageMeta({
+  title: `Setup · ${siteConfig.siteName}`,
+  description: `Guided XRPL token setup. You sign each step in your own wallet.`,
+})
+
+const walletHost = el("div")
+const reserveHost = el("div")
+const accountHost = el("div")
+const stepsHost = el("div")
+const tomlHost = el("div")
+main.append(walletHost, intro(), reserveHost, accountHost, stepsHost, tomlHost)
+
+let session = null
+let checks = {}
+let reserveError = ""
+let accountNote = ""
+let lockChecked = false
+let lockWord = ""
+mountWallet(walletHost, (next) => {
+  session = next
+  paintAccounts()
+  paintSteps()
+})
+
+paintReserves()
+paintAccounts()
+paintSteps()
+paintToml()
+loadReserves()
+
+window.addEventListener("wgd-sign", async (event) => {
+  const purpose = event.detail?.purpose || event.detail?.result?.purpose
+  if (!["accountset", "trustset", "supply", "regularKey", "disableMaster"].includes(purpose)) return
+  if (event.detail?.phase === "done" && event.detail.result?.status === "validated") {
+    await loadChecks()
+  }
+  paintSteps()
+  paintToml()
+})
+
+function intro() {
+  return el("section", { class: "page-intro" }, [
+    el("p", { class: "kicker" }, "Setup"),
+    el("h1", {}, "Create the token"),
+    el("p", {}, "Two accounts, both in your Xaman app. The issuer creates the token. The distribution account holds the supply. Each step is a separate signature."),
+  ])
+}
+
+function paintReserves(reserves) {
+  if (reserveError) {
+    reserveHost.replaceChildren(el("section", { class: "card" }, [
+      el("h2", {}, "XRP reserve"),
+      statusBox("bad", "Could not read the ledger", reserveError),
+      el("button", { type: "button", class: "btn ghost", onClick: loadReserves }, "Try again"),
+    ]))
+    return
+  }
+  if (!reserves) {
+    reserveHost.replaceChildren(el("section", { class: "card" }, [
+      el("h2", {}, "XRP reserve"),
+      el("p", {}, "Reading the current reserve from the ledger…"),
+    ]))
+    return
+  }
+  const guide = fundingGuide(reserves, "0")
+  const network = NETWORKS[getNetworkId()]
+  reserveHost.replaceChildren(el("section", { class: "card" }, [
+    el("h2", {}, "XRP reserve"),
+    el("p", {}, `These numbers were just read from ${network.label} with server_info. They are not a fixed guess.`),
+    el("dl", { class: "stats" }, [
+      stat("Base reserve", `${reserves.baseXrp} XRP`),
+      stat("Owner reserve", `${reserves.ownerXrp} XRP each`),
+      stat("Issuer, plan on", `${guide.issuerMin} XRP`),
+      stat("Distribution, plan on", `${guide.distributionMin} XRP`),
+    ]),
+    el("p", { class: "hint" }, `Each account must keep the base reserve. Each trust line or similar item adds an owner reserve, charged to whichever account owns it. The distribution plan includes two of those (the token trust line, and later the LP token) plus ${guide.bufferXrp} XRP of margin. XRP you put in a pool is extra. You cannot spend the reserve itself.`),
+  ]))
+}
+
+function stat(label, value) {
+  return [el("dt", {}, label), el("dd", {}, value)]
+}
+
+async function loadReserves() {
+  reserveError = ""
+  paintReserves(null)
+  try {
+    const client = await getClient(getNetworkId())
+    paintReserves(await fetchReserves(client))
+    await loadChecks()
+    paintAccounts()
+    paintSteps()
+  } catch (error) {
+    reserveError = error.message || "The ledger did not respond."
+    paintReserves(null)
+  }
+}
+
+function paintAccounts() {
+  const order = loadOrder()
+  if (!order) {
+    accountHost.replaceChildren(el("section", { class: "card" }, [
+      el("h2", {}, "Start with an order"),
+      el("p", {}, "The ticker and supply come from the order. Save that first, then come back with the two public addresses."),
+      el("a", { class: "btn primary", href: "./order.html" }, "Go to the order"),
+    ]))
+    return
+  }
+  accountHost.replaceChildren(el("section", { class: "card" }, [
+    el("h2", {}, "The two accounts"),
+    el("p", {}, "Copy each public address from Xaman. If you paste secret numbers, the field clears and nothing is saved."),
+    addressField("Issuer", "issuer", order.issuer),
+    addressField("Distribution", "distribution", order.distribution),
+    session ? el("div", { class: "actions" }, [
+      el("button", { type: "button", class: "btn ghost", onClick: () => useConnected("issuer") }, "Use connected account as issuer"),
+      el("button", { type: "button", class: "btn ghost", onClick: () => useConnected("distribution") }, "Use connected account as holder"),
+    ]) : null,
+    accountNote ? statusBox(accountNote.kind, "Address", accountNote.text) : null,
+    order.payment ? null : statusBox("wait", "Fee", "You can read the steps now. Signing opens after the fee validates."),
+    getNetworkId() !== order.network ? statusBox("bad", "Network", `This order is on ${NETWORKS[order.network].label}. The toggle does not match.`) : null,
+  ]))
+}
+
+function addressField(label, key, value) {
+  return el("label", { class: "field" }, [
+    el("span", { class: "field-label" }, label),
+    el("input", {
+      type: "text",
+      value: value || "",
+      spellcheck: "false",
+      autocapitalize: "off",
+      autocomplete: "off",
+      placeholder: "r…",
+      onInput: (event) => onAddress(key, event.target),
+    }),
+  ])
+}
+
+function onAddress(key, input) {
+  const result = classifyAddressInput(input.value)
+  if (result.rejectedSecret) {
+    input.value = ""
+    accountNote = { kind: "bad", text: addressError(result) }
+    paintAccounts()
+    return
+  }
+  accountNote = result.ok || result.empty ? null : { kind: "bad", text: addressError(result) }
+  const order = loadOrder()
+  if (!order) return
+  if (result.ok) order[key] = result.address
+  else if (result.empty) order[key] = ""
+  else return
+  if (order.issuer && order.issuer === order.distribution) {
+    accountNote = { kind: "bad", text: "The issuer and the distribution account have to be different." }
+  }
+  saveOrder(order)
+  loadChecks().then(() => {
+    paintSteps()
+    paintToml()
+  })
+}
+
+function useConnected(key) {
+  const order = loadOrder()
+  if (!order || !session?.account) return
+  const result = classifyAddressInput(session.account)
+  if (!result.ok) {
+    accountNote = { kind: "bad", text: addressError(result) }
+    paintAccounts()
+    return
+  }
+  order[key] = result.address
+  saveOrder(order)
+  accountNote = null
+  paintAccounts()
+  loadChecks().then(() => {
+    paintSteps()
+    paintToml()
+  })
+}
+
+async function loadChecks() {
+  const order = loadOrder()
+  checks = {}
+  if (!order?.issuer || !order?.distribution || !order?.currencyCode) return
+  try {
+    const client = await getClient(order.network || getNetworkId())
+    const [ripple, trust, supply, hole] = await Promise.all([
+      verifyDefaultRipple(client, order).catch((error) => ({ ok: false, error: error.message })),
+      verifyTrustLine(client, order).catch((error) => ({ ok: false, error: error.message })),
+      verifySupply(client, order).catch((error) => ({ ok: false, error: error.message })),
+      verifyBlackhole(client, order.issuer).catch((error) => ({ ok: false, error: error.message })),
+    ])
+    checks = { accountset: ripple, trustset: trust, supply, regularKey: { ok: hole.keyOk, error: hole.error }, disableMaster: hole }
+  } catch (error) {
+    checks = { error: error.message }
+  }
+}
+
+function paintSteps() {
+  const order = loadOrder()
+  if (!order?.issuer || !order?.distribution || order.issuer === order.distribution || !order.currencyCode) {
+    stepsHost.replaceChildren(el("section", { class: "card" }, [
+      el("h2", {}, "The signatures"),
+      el("ol", { class: "plain" }, [
+        el("li", {}, "Issuer: turn on Default Ripple. Transfer fee and tick size stay at the defaults."),
+        el("li", {}, "Distribution: trust the issuer for the full supply."),
+        el("li", {}, "Issuer: send the full supply to the distribution account."),
+        el("li", {}, "Optional: lock the issuer. That takes two more signatures and cannot be undone."),
+      ]),
+    ]))
+    return
+  }
+  const steps = setupSteps(order)
+  const paid = order.payment?.engineResult === "tesSUCCESS"
+  const networkOk = getNetworkId() === order.network
+  const ordinary = steps.filter((step) => step.id !== "regularKey" && step.id !== "disableMaster")
+  const locking = steps.filter((step) => step.id === "regularKey" || step.id === "disableMaster")
+  stepsHost.replaceChildren(el("section", { class: "stack" }, [
+    el("div", { class: "card" }, [
+      el("h2", {}, order.tokenName || "Your token"),
+      el("p", {}, `${order.tickerInput} · ledger code ${order.currencyCode} · supply ${order.supply}`),
+      el("label", { class: "radio" }, [
+        el("input", {
+          type: "checkbox",
+          checked: Boolean(order.blackhole),
+          onChange: (event) => {
+            order.blackhole = event.target.checked
+            saveOrder(order)
+            paintSteps()
+          },
+        }),
+        el("span", {}, "Show the permanent lock. It is not signed until you confirm it below."),
+      ]),
+    ]),
+    ...ordinary.map((step) => stepCard(step, order, { paid, networkOk })),
+    order.blackhole ? blackholeWarning() : null,
+    ...locking.map((step) => stepCard(step, order, { paid, networkOk })),
+  ]))
+}
+
+function stepCard(step, order, { paid, networkOk }) {
+  const check = checks[step.id] || {}
+  const done = check.ok
+  const locked = step.id === "regularKey" || step.id === "disableMaster"
+  const keyReady = checks.regularKey?.ok
+  const can = paid && networkOk && !done && (!locked || armed()) && (step.id !== "disableMaster" || keyReady)
+  let reason = ""
+  if (!paid) reason = "The fee is not validated yet."
+  else if (!networkOk) reason = "Switch the network toggle to match the order."
+  else if (locked && !armed()) reason = "Confirm the warning before this signature is offered."
+  else if (step.id === "disableMaster" && !keyReady) reason = "The regular-key step has to validate first."
+  return el("article", { class: "card step-card" }, [
+    el("h2", {}, step.title),
+    el("p", {}, step.explanation),
+    el("p", { class: "hint" }, `Sign with the ${step.role} account ${step.account}.`),
+    done ? statusBox("ok", "Validated on the ledger", check.balance ? `Balance ${check.balance}` : "The ledger check matches this step.") : null,
+    check.error ? statusBox("bad", "Ledger", check.error) : null,
+    !done && reason ? el("p", { class: "hint" }, reason) : null,
+    ...signatureBits(step.id),
+    !done ? txPreview(step.transaction) : null,
+    !done ? el("button", {
+      type: "button",
+      class: locked ? "btn danger" : "btn primary",
+      disabled: !can || Boolean(loadPending()),
+      onClick: () => signStep(step, order),
+    }, `Sign: ${step.title}`) : null,
+  ])
+}
+
+function blackholeWarning() {
+  return el("section", { class: "card danger-card", id: "blackhole" }, [
+    el("h2", {}, "This cannot be undone"),
+    el("p", {}, "Locking the issuer is permanent. After both signatures validate, nobody — including you — can sign from that account again. You cannot issue more tokens, freeze balances, or change its settings."),
+    el("p", {}, "Tokens already in the distribution account keep working. The lock address is rrrrrrrrrrrrrrrrrrrrBZbvji. Nobody has its key."),
+    el("label", { class: "radio" }, [
+      el("input", {
+        type: "checkbox",
+        checked: lockChecked,
+        onChange: (event) => {
+          lockChecked = event.target.checked
+          paintSteps()
+        },
+      }),
+      el("span", {}, "I understand the issuer account will be locked forever."),
+    ]),
+    el("label", { class: "field" }, [
+      el("span", { class: "field-label" }, "Type BLACKHOLE to show the lock signatures"),
+      el("input", {
+        type: "text",
+        value: lockWord,
+        autocomplete: "off",
+        spellcheck: "false",
+        onInput: (event) => {
+          const was = armed()
+          lockWord = event.target.value
+          if (was !== armed()) paintSteps()
+        },
+      }),
+    ]),
+  ])
+}
+
+function armed() {
+  return lockChecked && lockWord === "BLACKHOLE"
+}
+
+async function signStep(step, order) {
+  if ((step.id === "regularKey" || step.id === "disableMaster") && !armed()) return
+  try {
+    await requestSignature({
+      purpose: step.id,
+      label: step.title,
+      tx: step.transaction,
+      instruction: step.instruction,
+      networkId: order.network,
+    })
+    paintSteps()
+  } catch (error) {
+    stepsHost.prepend(statusBox("bad", step.title, error.message))
+  }
+}
+
+function signatureBits(purpose) {
+  const pending = loadPending()
+  const result = loadSignResult()
+  const nodes = []
+  if (pending?.purpose === purpose) {
+    nodes.push(statusBox("wait", "Waiting for the ledger", "Approve it in your wallet. This stays here until the result is validated or it fails."))
+    if (pending.openUrl) nodes.push(el("a", { class: "btn primary", href: pending.openUrl }, "Open in Xaman"))
+    if (pending.qr) nodes.push(el("img", { class: "qr", src: pending.qr, alt: "QR code for the Xaman request" }))
+  }
+  if (result?.purpose === purpose && result.status !== "validated") {
+    nodes.push(statusBox("bad", result.engineResult || "Not validated", result.message || "The transaction did not validate."))
+  }
+  return nodes
+}
+
+function paintToml() {
+  const order = loadOrder()
+  if (!order?.issuer || !order?.distribution || !order?.currencyCode) {
+    tomlHost.replaceChildren()
+    return
+  }
+  const toml = buildLedgerToml({
+    domain: order.domain,
+    issuer: order.issuer,
+    distribution: order.distribution,
+    currencyCode: order.currencyCode,
+    ticker: order.tickerInput,
+    tokenName: order.tokenName,
+    networkId: order.network,
+    logoUrl: order.logoUrl,
+  })
+  tomlHost.replaceChildren(el("section", { class: "card" }, [
+    el("h2", {}, "xrp-ledger.toml"),
+    el("p", {}, "Optional. Publish this on the domain you set, at /.well-known/xrp-ledger.toml, over HTTPS. The issuer's Domain field has to match that host before wallets treat it as verified."),
+    el("pre", { class: "toml" }, toml),
+    el("button", { type: "button", class: "btn ghost", onClick: (event) => copyText(toml, event.currentTarget) }, "Copy the file"),
+  ]))
+}

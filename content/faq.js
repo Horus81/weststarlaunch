@@ -1,0 +1,43 @@
+/** FAQ copy. Edit the questions and answers here. */
+export const faqEntries = [
+  {
+    q: "Do you hold my token or my XRP?",
+    a: "No. You create the accounts in your own wallet. The tokens are issued to an account you control. The service fee is a normal XRP payment you approve. After that, the site does not hold a balance for you.",
+  },
+  {
+    q: "Will you ask for my secret key or seed?",
+    a: "No. There is nowhere to type one. Every transaction is signed in Xaman, or in GemWallet or Crossmark if you use those. If a page, a message, or a person asks you to paste secret numbers into this site, stop. That is not part of this service.",
+  },
+  {
+    q: "What am I paying for?",
+    a: "You are paying the service fee shown before you sign. It is for the guided setup. It is not an investment, not a share of the token, and not a promise that the token will have a price or a buyer.",
+  },
+  {
+    q: "Why are there two accounts?",
+    a: "One account is the issuer. It creates the token. The other is the distribution account. It holds the supply and can put some of it into the AMM. Keeping those jobs on two accounts is the usual setup, and it is what makes a later lock of the issuer possible.",
+  },
+  {
+    q: "What is the XRP reserve?",
+    a: "The ledger makes each account keep a base amount of XRP, plus a bit more for each item it owns, such as a trust line. Those amounts change when the network votes to change them. This site reads the current numbers from the ledger. It does not use a fixed guess. You cannot spend the reserve. Leave it in the account.",
+  },
+  {
+    q: "What does Testnet mean?",
+    a: "Testnet is a practice ledger. The XRP there has no market value. Mainnet is the real ledger. The banner at the top tells you which one is selected. The site starts on Testnet. Switch only when you mean to use real XRP.",
+  },
+  {
+    q: "What happens if I blackhole the issuer?",
+    a: "The issuer account is permanently locked. Nobody, including you, can sign from it again. You cannot issue more, freeze balances, or change its settings. Tokens already held by the distribution account keep working. The site asks you to confirm because this cannot be undone.",
+  },
+  {
+    q: "What is an AMM?",
+    a: "An automated market maker is a pool of two assets that trades at a price set by the ratio of the amounts in the pool. On the XRP Ledger the pool is built into the ledger. You can pool your token with XRP. You receive LP tokens that stand for your share.",
+  },
+  {
+    q: "Can I lose money by adding liquidity?",
+    a: "Yes. If the price of your token moves against XRP, the pool rebalances. You can end up with a different mix than you started with, and that mix can be worth less than simply holding the original amounts. Trading fees paid by other people go into the pool, and they might not make up the difference. Nothing here promises a gain.",
+  },
+  {
+    q: "What is the xrp-ledger.toml file?",
+    a: "It is a small text file you can publish on your own website so wallets can show your account and token details. The setup page can draft it. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
+  },
+]
