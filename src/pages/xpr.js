@@ -43,6 +43,11 @@ main.append(
     el("h2", {}, "What Metal X says about lending"),
     el("ul", { class: "plain" }, xprGuide.lending.map((line) => el("li", {}, line))),
     el("p", { class: "hint" }, "Rates, collateral factors, and liquidation terms are on the live market. This page does not copy them, because they change."),
+    el("p", {}, [
+      "A longer reading of farms, Metal Blockchain, FedNow, and layer 0, 1, and 2 is on the ",
+      el("a", { href: "./learn.html" }, "Learn page"),
+      ".",
+    ]),
   ]),
   walletHost,
 )

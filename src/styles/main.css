@@ -498,6 +498,14 @@ pre, .toml {
 
 .disclaimer { color: var(--muted); font-size: 0.88rem; }
 
+.quote {
+  margin: 0 0 0.9rem;
+  padding: 0.15rem 0 0.15rem 0.85rem;
+  border-left: 3px solid var(--amber);
+}
+.quote p { margin: 0 0 0.35rem; }
+.quote cite { display: block; color: var(--muted); font-style: normal; font-size: 0.88rem; }
+
 .hero-layout { display: flex; flex-direction: column; gap: 1.25rem; }
 .ace-card { margin: 0; }
 .ace-card img { width: min(100%, 280px); height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 0 22px rgba(126, 231, 255, 0.28)); }

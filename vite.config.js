@@ -27,6 +27,10 @@ const pages = {
     title: `XPR Network and Metal X · ${siteConfig.siteName}`,
     description: `Create your own XPR Network account in WebAuth and learn the Metal X bridge and lending, with ${siteConfig.siteName}.`,
   },
+  "learn.html": {
+    title: `Learn · ${siteConfig.siteName}`,
+    description: `Metal X Lending, Metal Blockchain, FedNow, and a plain explanation of layer 0, layer 1, and layer 2.`,
+  },
   "story.html": {
     title: `Our Story · ${siteConfig.siteName}`,
     description: siteConfig.showOurStory

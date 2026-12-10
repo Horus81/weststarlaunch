@@ -112,6 +112,8 @@ Switching the toggle to **Mainnet** asks for confirmation. Mainnet uses real XRP
 
 The guide is `content/xpr.js` and the page is `xpr.html`. It only states what Metallicus, XPR Network, and Metal X publish, and it links those pages. It does not quote live interest rates.
 
+`learn.html` is the longer background page: lending farms and LOAN rewards, Metal Blockchain, FedNow quotations, and a layer 0 / 1 / 2 explainer that is not attributed to FedNow. The copy is in `content/learn.js`.
+
 Connect WebAuth uses `@proton/web-sdk` with the chain id and RPC in `site.config.js`. The customer approves the login in WebAuth. This site then calls the public `get_currency_balance` RPC for `eosio.token` / XPR and `xtokens` / XXRP. It never calls `transact`.
 
 ## Our Story

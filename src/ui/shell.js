@@ -18,6 +18,7 @@ const NAV = [
   ["setup.html", "XRPL setup", "setup"],
   ["liquidity.html", "Liquidity", "liquidity"],
   ["xpr.html", "XPR / Metal X", "xpr"],
+  ["learn.html", "Learn", "learn"],
   ["story.html", "Our Story", "story"],
   ["faq.html", "FAQ", "faq"],
 ].filter((item) => item[2] !== "story" || siteConfig.showOurStory)
