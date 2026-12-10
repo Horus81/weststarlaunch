@@ -1,0 +1,98 @@
+import { siteConfig } from "../../site.config.js"
+
+let active = null
+
+export async function connectWebAuth(networkId) {
+  const chain = chainFor(networkId)
+  const sdk = await loadSdk()
+  const result = await sdk({
+    linkOptions: {
+      chainId: chain.chainId,
+      endpoints: [chain.endpoint],
+    },
+    transportOptions: { requestAccount: siteConfig.siteName },
+    selectorOptions: {
+      appName: siteConfig.siteName,
+      enabledWalletTypes: ["webauth", "proton"],
+    },
+  })
+  return remember(result, chain, networkId)
+}
+
+export async function restoreWebAuth(networkId) {
+  const chain = chainFor(networkId)
+  const sdk = await loadSdk()
+  try {
+    const result = await sdk({
+      linkOptions: {
+        chainId: chain.chainId,
+        endpoints: [chain.endpoint],
+        restoreSession: true,
+      },
+      transportOptions: { requestAccount: siteConfig.siteName },
+      selectorOptions: {
+        appName: siteConfig.siteName,
+        enabledWalletTypes: ["webauth", "proton"],
+        showSelector: false,
+      },
+    })
+    if (!result?.session?.auth?.actor) return null
+    return remember(result, chain, networkId)
+  } catch {
+    return null
+  }
+}
+
+export async function disconnectWebAuth() {
+  if (active?.link && active.auth) {
+    await active.link.removeSession(siteConfig.siteName, active.auth).catch(() => {})
+  }
+  active = null
+}
+
+async function remember(result, chain, networkId) {
+  const auth = result?.session?.auth
+  if (!auth?.actor) throw new Error("WebAuth did not share an account name.")
+  active = { link: result.link, auth }
+  const balances = await readBalances(chain.endpoint, auth.actor)
+  return {
+    account: String(auth.actor),
+    permission: String(auth.permission || ""),
+    balances,
+    networkId,
+  }
+}
+
+async function readBalances(endpoint, account) {
+  const queries = [
+    ["eosio.token", "XPR"],
+    ["xtokens", "XXRP"],
+  ]
+  const lines = []
+  for (const [code, symbol] of queries) {
+    const response = await fetch(`${endpoint}/v1/chain/get_currency_balance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, account, symbol }),
+    })
+    if (!response.ok) {
+      lines.push(`${symbol}: the public RPC returned ${response.status}`)
+      continue
+    }
+    const data = await response.json()
+    if (Array.isArray(data) && data.length) lines.push(...data.map(String))
+    else lines.push(`0 ${symbol}`)
+  }
+  return lines
+}
+
+function chainFor(networkId) {
+  return siteConfig.xpr?.[networkId] || siteConfig.xpr.testnet
+}
+
+async function loadSdk() {
+  const imported = await import("@proton/web-sdk")
+  const sdk = imported.default
+  if (typeof sdk !== "function") throw new Error("The XPR Web SDK did not load.")
+  return sdk
+}

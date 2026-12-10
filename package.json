@@ -1,10 +1,12 @@
 {
-  "name": "west-graphics-digital",
+  "name": "west-star-launch",
   "version": "1.0.0",
   "private": true,
-  "description": "Static site for West Graphics Digital: guided XRPL token setup and AMM liquidity, signed in the customer's wallet.",
+  "description": "Static site for West Star Launch: XRPL token setup and XPR Network / Metal X coaching, signed in the customer's own wallets.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -21,9 +23,11 @@
   "license": "ISC",
   "dependencies": {
     "@crossmarkio/sdk": "^0.4.0",
+    "@fontsource/cinzel": "^5.3.1",
     "@fontsource/fraunces": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",
     "@gemwallet/api": "^3.8.0",
+    "@proton/web-sdk": "^5.1.0",
     "xrpl": "^5.4.0",
     "xumm": "^1.8.1"
   },

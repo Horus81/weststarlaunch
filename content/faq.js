@@ -5,12 +5,12 @@ export const faqEntries = [
     a: "No. You create the accounts in your own wallet. The tokens are issued to an account you control. The service fee is a normal XRP payment you approve. After that, the site does not hold a balance for you.",
   },
   {
-    q: "Will you ask for my secret key or seed?",
-    a: "No. There is nowhere to type one. Every transaction is signed in Xaman, or in GemWallet or Crossmark if you use those. If a page, a message, or a person asks you to paste secret numbers into this site, stop. That is not part of this service.",
+    q: "Will you ask for my secret key or recovery phrase?",
+    a: "No. There is nowhere to type one. XRPL transactions are signed in Xaman, or in GemWallet or Crossmark if you use those. An XPR Network account is created in the official WebAuth app. If a page asks you to paste a recovery phrase into this site, stop.",
   },
   {
     q: "What am I paying for?",
-    a: "You are paying the service fee shown before you sign. It is for the guided setup. It is not an investment, not a share of the token, and not a promise that the token will have a price or a buyer.",
+    a: "You are paying the service fee shown before you sign. One fee is for the XRPL token launch. A separate fee is for XPR Network and Metal X coaching. Neither fee is an investment or a promise that a token or a loan will earn anything.",
   },
   {
     q: "Why are there two accounts?",
@@ -39,5 +39,9 @@ export const faqEntries = [
   {
     q: "What is the xrp-ledger.toml file?",
     a: "It is a small text file you can publish on your own website so wallets can show your account and token details. The setup page can draft it. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
+  },
+  {
+    q: "What is the XPR service?",
+    a: "It is coaching for an XPR Network account you create in WebAuth, a bridge deposit of XRP on Metal X, and an explanation of Metal X Lending. The connect button only reads a public account name and balances. Lending can liquidate collateral. Rates change. It is not a promise of interest.",
   },
 ]

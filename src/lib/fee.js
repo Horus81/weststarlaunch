@@ -1,16 +1,32 @@
 import { siteConfig } from "../../site.config.js"
-import { xrpToDrops } from "./amount.js"
+import { addXrp, xrpToDrops } from "./amount.js"
 import { addressError, classifyAddressInput } from "./address.js"
 
-export function describeFee(config = siteConfig) {
+export function serviceAmount(service, config = siteConfig) {
+  const xrpl = String(config.feeXrp || "").trim()
+  const xpr = String(config.feeXprXrp || "").trim()
+  if (service === "xpr") return xpr
+  if (service === "both") {
+    if (!xrpl || !xpr) return ""
+    return addXrp(xrpl, xpr)
+  }
+  return xrpl
+}
+
+export function describeFee(config = siteConfig, service = "xrpl") {
   const gaps = []
   let drops = ""
-  const amount = String(config.feeXrp || "").trim()
-  try {
-    if (!amount) throw new Error("Set feeXrp in site.config.js to the amount in XRP, such as 25.")
-    drops = xrpToDrops(amount)
-  } catch (error) {
-    gaps.push(error.message)
+  const amount = serviceAmount(service, config)
+  if (!amount) {
+    if (service === "xpr") gaps.push("Set feeXprXrp in site.config.js to the XPR coaching fee in XRP.")
+    else if (service === "both") gaps.push("Set both feeXrp and feeXprXrp in site.config.js. The payment is their sum.")
+    else gaps.push("Set feeXrp in site.config.js to the XRPL token fee in XRP, such as 25.")
+  } else {
+    try {
+      drops = xrpToDrops(amount)
+    } catch (error) {
+      gaps.push(error.message)
+    }
   }
   const classified = classifyAddressInput(config.feeAddress || "")
   if (!classified.ok) {

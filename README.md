@@ -1,10 +1,13 @@
-# West Graphics Digital
+# West Star Launch
 
-A static website for a one-person service: a customer pays in XRP, then the site walks them through issuing their own token on the XRP Ledger and adding liquidity on the XRPL AMM.
+A static website for a one-person service with two offers:
 
-The customer creates their own wallet in [Xaman](https://xaman.app) (formerly Xumm). Every transaction is signed there. This site does not generate, ask for, or store secret keys or seeds.
+- An XRPL token the customer issues in their own wallet, plus an AMM lesson.
+- Coaching for an XPR Network account the customer creates in WebAuth, then uses on Metal X.
 
-The name, colors, fee, XRP address, contact email, tribute line, and Xaman public API key all live in one file: `site.config.js`. The Our Story text lives in `content/our-story.js`.
+The customer creates their own Xaman wallet and their own WebAuth account. This site does not generate, ask for, or store secret keys, seeds, or recovery phrases.
+
+The name, colors, both fees, XRP address, contact email, and Xaman public API key live in `site.config.js`. The XPR guide copy lives in `content/xpr.js`.
 
 ## What you need to fill in
 
@@ -12,22 +15,23 @@ Open `site.config.js` and set:
 
 | Field | What to put |
 | --- | --- |
-| `siteName`, `tagline`, `logo`, `colors`, `tribute` | Already set for West Graphics Digital. Change any of them if you want. |
+| `siteName`, `tagline`, `logo`, `colors` | Already set for West Star Launch. Change any of them if you want. |
 | `xamanApiKey` | The **public** API key from the Xaman developer console. Not the secret. |
-| `feeXrp` | The fee in XRP, such as `"25"`. |
-| `feeAddress` | Your public XRP address. It starts with `r`. |
+| `feeXrp` | The XRPL token-launch fee in XRP, such as `"25"`. |
+| `feeXprXrp` | The XPR Network and Metal X coaching fee, also in XRP. |
+| `feeAddress` | Your public XRP address. It starts with `r`. Both fees are paid here. |
 | `contact.email` | The email customers can use to send you an order summary. |
+| `showOurStory` | `false` for now. Set it to `true` later if you want `content/our-story.js` linked again. |
+| `xpr.testnet` and `xpr.mainnet` | Public chain id and RPC for the read-only WebAuth connection. Already filled from the XPR docs. |
 
-Then replace the `TODO` lines in `content/our-story.js` with the real story, and add a historic photo if you have one. Do not invent details that are not yours to publish.
-
-Until those fields are filled in, the site still opens, and it says what is missing. The Xaman button and the payment button stay off until the key, fee, and address are real.
+Until the fees, address, and API key are filled in, the site still opens and says what is missing. Payment stays off until the amount for the chosen service and the address are real.
 
 ## 1. Get a free Xaman API key
 
 1. Install Xaman on your phone.
 2. On a computer, open [https://apps.xumm.dev](https://apps.xumm.dev).
 3. Sign in by scanning the QR code with Xaman.
-4. Create an application. Any name is fine, for example `West Graphics Digital`.
+4. Create an application. Any name is fine, for example `West Star Launch`.
 5. Copy the **API Key**. It looks like `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
 6. Leave the **API Secret** where it is. Do not copy it into this project. Anyone who has the secret can create signature requests that look like they came from you.
 7. Paste the public API key into `xamanApiKey` in `site.config.js`.
@@ -95,36 +99,30 @@ Assets use relative paths, so the same build works at a user site (`https://your
 
 ## How a customer uses it
 
-1. They stay on **Testnet** while learning. The banner is always visible.
-2. They connect Xaman. On a phone, Xaman opens and sends them back. On a computer, they can scan the QR code. GemWallet and Crossmark work too, if those extensions are installed. They are optional.
-3. They fill in the order: name, email, token name, ticker, supply, optional domain, optional logo URL, and whether they want the issuer locked later.
-4. They approve an XRP payment of your fee to your address. The memo is the order id. Their email is not written on the ledger. The site waits until the ledger validates the payment.
-5. They copy two public addresses from Xaman: an issuer and a distribution (holder) account. Both need enough XRP for the reserve. The setup page reads the current base reserve and owner reserve from the ledger.
-6. They sign, one at a time:
-   - Issuer: turn on Default Ripple, and the domain if they entered one. Transfer fee and tick size are left at the ledger defaults.
-   - Distribution: trust the issuer for the full supply.
-   - Issuer: send the full supply to the distribution account.
-   - Optional lock: set the regular key to `rrrrrrrrrrrrrrrrrrrrBZbvji`, then disable the master key. The page requires a typed confirmation because this cannot be undone.
-7. The setup page can copy an `xrp-ledger.toml` file for their domain.
-8. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
+1. They stay on **Testnet** while learning. The banner is always visible. The same toggle selects the XRP Ledger network and the XPR Network used by Connect WebAuth.
+2. They choose a service on the order page: XRPL token launch, XPR Network and Metal X coaching, or both.
+3. They connect Xaman and approve an XRP payment of the matching fee. The memo is the order id plus the service. Their email is not written on the ledger. The site waits until the ledger validates the payment.
+4. For an XRPL launch they copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
+5. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
+6. For the XPR service they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.
 
-Switching the toggle to **Mainnet** asks for confirmation. Mainnet uses real XRP.
+Switching the toggle to **Mainnet** asks for confirmation. Mainnet uses real XRP and the live XPR Network.
+
+## XPR Network and Metal X
+
+The guide is `content/xpr.js` and the page is `xpr.html`. It only states what Metallicus, XPR Network, and Metal X publish, and it links those pages. It does not quote live interest rates.
+
+Connect WebAuth uses `@proton/web-sdk` with the chain id and RPC in `site.config.js`. The customer approves the login in WebAuth. This site then calls the public `get_currency_balance` RPC for `eosio.token` / XPR and `xtokens` / XXRP. It never calls `transact`.
 
 ## Our Story
 
-Edit `content/our-story.js`.
-
-- `dedication` is the one sentence this repo is willing to state: Jim West ran the West Graphics film company in the 1980s and 1990s.
-- Every `TODO` is placeholder copy. Replace it, or delete it, before you send customers to the site.
-- For the photo, put a file in `public/` (for example `public/history.jpg`) and set `photo.src` to `"./history.jpg"`. Or use an `https://` URL. Leave `src` empty to keep the empty frame.
-
-The footer line `tribute` is in `site.config.js`, not in the story file.
+`content/our-story.js` is still in the repo. `showOurStory` is `false`, so the page is not in the nav. Set the flag to `true` when you want it public, and replace the TODO lines first.
 
 FAQ text is in `content/faq.js`. The liquidity lesson is in `content/liquidity.js`.
 
 ## Custody rules
 
-- Do not add a field for a seed, family seed, or secret numbers.
+- Do not add a field for a seed, family seed, recovery phrase, or secret numbers.
 - Do not put the Xaman API secret in `site.config.js` or anywhere else in this site.
 - The public API key is meant to be in the frontend. The secret is not.
 - `npm run test:e2e` is the only place that signs with a local secret, and only for faucet wallets it just created.
@@ -133,6 +131,8 @@ FAQ text is in `content/faq.js`. The liquidity lesson is in `content/liquidity.j
 
 - **Xaman says the origin is not allowed.** Add the exact origin, including `http` or `https` and the port, then save and try again.
 - **Connect Xaman does nothing.** You are probably on `file://`, or the API key is empty or not the public key.
+- **Connect WebAuth fails.** The RPC in `site.config.js` may be unreachable, or the customer closed the wallet prompt. The page does not ask them to paste a key instead.
 - **The account does not exist.** On Testnet, create or fund the account inside Xaman. An unfunded address is not on the ledger yet. Do not paste its secret here.
 - **A signature comes back with a code other than `tesSUCCESS`.** The page shows the code. Common ones: not enough XRP (`tecUNFUNDED_PAYMENT`), no trust line yet (`tecNO_LINE`), or Default Ripple was not on (`terNO_RIPPLE`).
 - **The reserve numbers fail to load.** The browser could not reach the ledger websocket. Check the network toggle and try again. The amounts are not hardcoded, so the page would rather show an error than an old guess.
+

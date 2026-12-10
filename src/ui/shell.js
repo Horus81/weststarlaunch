@@ -1,6 +1,5 @@
-import "@fontsource/fraunces/latin-500.css"
-import "@fontsource/fraunces/latin-500-italic.css"
-import "@fontsource/fraunces/latin-600.css"
+import "@fontsource/cinzel/latin-500.css"
+import "@fontsource/cinzel/latin-600.css"
 import "@fontsource/outfit/latin-400.css"
 import "@fontsource/outfit/latin-500.css"
 import "@fontsource/outfit/latin-600.css"
@@ -16,11 +15,12 @@ import { el } from "./dom.js"
 const NAV = [
   ["index.html", "Home", "home"],
   ["order.html", "Order", "order"],
-  ["setup.html", "Setup", "setup"],
+  ["setup.html", "XRPL setup", "setup"],
   ["liquidity.html", "Liquidity", "liquidity"],
+  ["xpr.html", "XPR / Metal X", "xpr"],
   ["story.html", "Our Story", "story"],
   ["faq.html", "FAQ", "faq"],
-]
+].filter((item) => item[2] !== "story" || siteConfig.showOurStory)
 
 export function mountPage(active) {
   applyTheme(siteConfig)
@@ -31,7 +31,7 @@ export function mountPage(active) {
     el("a", { class: "skip", href: "#main" }, "Skip to content"),
     renderBanner(),
     renderHeader(active),
-    el("div", { class: "film-edge", ariaHidden: true }),
+    el("div", { class: "star-rule", ariaHidden: true }),
     sign,
     main,
     renderFooter(),
@@ -115,7 +115,7 @@ function renderFooter() {
       el("a", { href: `mailto:${email}` }, email),
     ]) : null,
     gaps.length ? el("p", { class: "setup-note" }, `Still to fill in site.config.js: ${gaps.join(", ")}.`) : null,
-    el("p", { class: "tribute" }, siteConfig.tribute),
+    siteConfig.tribute ? el("p", { class: "tribute" }, siteConfig.tribute) : null,
     el("p", { class: "disclaimer" }, siteConfig.disclaimer),
   ])
 }

@@ -7,9 +7,19 @@ import { mountPage, setPageMeta } from "../ui/shell.js"
 const main = mountPage("story")
 setPageMeta({
   title: `${ourStory.title} · ${siteConfig.siteName}`,
-  description: ourStory.dedication,
+  description: siteConfig.showOurStory ? ourStory.dedication : `${siteConfig.siteName} story page is turned off.`,
 })
 
+if (!siteConfig.showOurStory) {
+  main.append(el("section", { class: "page-intro" }, [
+    el("h1", {}, "Our Story"),
+    el("p", {}, "This page is turned off. The draft copy is still in the project, and showOurStory in site.config.js can publish it later."),
+  ]))
+} else {
+renderStory()
+}
+
+function renderStory() {
 const photo = ourStory.photo || {}
 const src = safeMediaSrc(photo.src)
 
@@ -58,3 +68,5 @@ function caption(text) {
 function stripTodo(text) {
   return String(text || "").replace(/^TODO:\s*/, "")
 }
+}
+

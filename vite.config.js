@@ -23,9 +23,15 @@ const pages = {
     title: `Liquidity · ${siteConfig.siteName}`,
     description: `Learn the XRPL AMM, then sign a token/XRP pool in your own wallet.`,
   },
+  "xpr.html": {
+    title: `XPR Network and Metal X · ${siteConfig.siteName}`,
+    description: `Create your own XPR Network account in WebAuth and learn the Metal X bridge and lending, with ${siteConfig.siteName}.`,
+  },
   "story.html": {
     title: `Our Story · ${siteConfig.siteName}`,
-    description: `The West Graphics name, from a film company in the 1980s and 1990s to ${siteConfig.siteName}.`,
+    description: siteConfig.showOurStory
+      ? `Story page for ${siteConfig.siteName}.`
+      : `${siteConfig.siteName}.`,
   },
   "faq.html": {
     title: `FAQ · ${siteConfig.siteName}`,

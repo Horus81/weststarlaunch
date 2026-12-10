@@ -1,7 +1,7 @@
 /**
- * West Graphics Digital — the only site settings file.
+ * West Star Launch — the only site settings file.
  *
- * Change the name, tagline, logo, colors, tribute, fee, XRP address,
+ * Change the name, tagline, logo, colors, fees, XRP address,
  * contact email, disclaimer, and Xaman public API key here.
  * Then rebuild (or let GitHub Pages rebuild) and refresh.
  *
@@ -9,38 +9,41 @@
  * The public API key is safe to publish. The secret is not.
  */
 export const siteConfig = {
-  siteName: "West Graphics Digital",
-  tagline: "Your XRPL token, set up in your own wallet.",
+  siteName: "West Star Launch",
+  tagline: "A clear launch for your token, and a guided path onto XPR Network.",
   description:
-    "West Graphics Digital walks you through issuing a token on the XRP Ledger and adding liquidity on the AMM. You pay a service fee, then you sign every step in your own wallet.",
-  tribute: "Carrying on the West Graphics name since the 1980s.",
+    "West Star Launch walks you through an XRPL token you control, and through creating your own XPR Network account for Metal X. You pay a service fee, then you sign in your own wallet.",
+  // Leave blank to hide the footer line. Our Story stays off while showOurStory is false.
+  tribute: "",
+  showOurStory: false,
   disclaimer:
-    "West Graphics Digital is a paid setup guide run by an individual. This is not financial advice, not an offer of securities, and not a promise of profit or any return. You own and control your token and your accounts. You are responsible for what you issue and for the XRP you spend. Blockchain transactions cannot be reversed.",
+    "West Star Launch is a paid setup guide run by an individual. This is not financial advice, not an offer of securities, and not a promise of profit or any return. You own and control your token and your accounts. Lending and borrowing can be liquidated. You are responsible for what you issue and for the assets you spend. Blockchain transactions cannot be reversed.",
   logo: {
-    wordmark: "West Graphics",
-    mark: "Digital",
-    monogram: "WG",
-    // Leave blank to use the wordmark. Or set an https URL, or a file in public/ such as "./logo.svg".
-    imageUrl: "",
-    alt: "West Graphics Digital",
+    wordmark: "West Star",
+    mark: "Launch",
+    monogram: "WS",
+    imageUrl: "./logo.svg",
+    alt: "West Star Launch",
   },
   colors: {
-    background: "#14110e",
-    backgroundElevated: "#1c1814",
-    surface: "#262019",
-    ink: "#f4efe6",
-    muted: "#c8bba8",
-    gold: "#e0b15c",
-    goldBright: "#f3d48a",
-    amber: "#d4784a",
-    line: "#3f362c",
-    danger: "#9d3b32",
-    success: "#8eae78",
-    warning: "#e0b15c",
+    background: "#070b18",
+    backgroundElevated: "#10182c",
+    surface: "#16213c",
+    ink: "#f4f7ff",
+    muted: "#b7c4de",
+    gold: "#e7d7a8",
+    goldBright: "#fff6d8",
+    amber: "#7ee7ff",
+    line: "#31456f",
+    danger: "#c43b4e",
+    success: "#8ee9c4",
+    warning: "#e7d7a8",
   },
-  // What the customer pays you, in XRP. Example: "25". Leave blank until you decide.
+  // XRPL token launch fee, in XRP. Example: "25".
   feeXrp: "",
-  // Your public XRP classic address. It starts with r. Never put a secret here.
+  // XPR Network and Metal X coaching fee, also paid in XRP. Example: "25".
+  feeXprXrp: "",
+  // Public XRP classic address that receives either fee. It starts with r.
   feeAddress: "",
   contact: {
     email: "",
@@ -48,4 +51,15 @@ export const siteConfig = {
   },
   // Public API key from https://apps.xumm.dev — not the API secret.
   xamanApiKey: "",
+  // Public chain endpoints for the read-only WebAuth connection. Testnet is the default.
+  xpr: {
+    testnet: {
+      chainId: "71ee83bcf52142d61019d95f9cc5427ba6a0d7ff8accd9e2088ae2abeaf3d3dd",
+      endpoint: "https://rpc.api.testnet.metalx.com",
+    },
+    mainnet: {
+      chainId: "384da888112027f0321850a169f737c33e53b388aad48b5adace4bab97f437e0",
+      endpoint: "https://proton.eosusa.io",
+    },
+  },
 }

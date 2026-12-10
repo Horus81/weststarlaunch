@@ -57,7 +57,7 @@ window.addEventListener("wgd-sign", async (event) => {
 function intro() {
   return el("section", { class: "page-intro" }, [
     el("p", { class: "kicker" }, "Setup"),
-    el("h1", {}, "Create the token"),
+    el("h1", {}, "XRPL token setup"),
     el("p", {}, "Two accounts, both in your Xaman app. The issuer creates the token. The distribution account holds the supply. Each step is a separate signature."),
   ])
 }
@@ -120,6 +120,16 @@ function paintAccounts() {
       el("p", {}, "The ticker and supply come from the order. Save that first, then come back with the two public addresses."),
       el("a", { class: "btn primary", href: "./order.html" }, "Go to the order"),
     ]))
+    return
+  }
+  if (order.service === "xpr") {
+    accountHost.replaceChildren(el("section", { class: "card" }, [
+      el("h2", {}, "This order is the XPR service"),
+      el("p", {}, "The XRPL token steps are for an XRPL launch. This order is XPR Network and Metal X coaching."),
+      el("a", { class: "btn primary", href: "./xpr.html" }, "Open the XPR guide"),
+    ]))
+    stepsHost.replaceChildren()
+    tomlHost.replaceChildren()
     return
   }
   accountHost.replaceChildren(el("section", { class: "card" }, [
@@ -215,6 +225,10 @@ async function loadChecks() {
 
 function paintSteps() {
   const order = loadOrder()
+  if (order?.service === "xpr") {
+    stepsHost.replaceChildren()
+    return
+  }
   if (!order?.issuer || !order?.distribution || order.issuer === order.distribution || !order.currencyCode) {
     stepsHost.replaceChildren(el("section", { class: "card" }, [
       el("h2", {}, "The signatures"),
@@ -354,7 +368,7 @@ function signatureBits(purpose) {
 
 function paintToml() {
   const order = loadOrder()
-  if (!order?.issuer || !order?.distribution || !order?.currencyCode) {
+  if (!order?.issuer || !order?.distribution || !order?.currencyCode || order.service === "xpr") {
     tomlHost.replaceChildren()
     return
   }
