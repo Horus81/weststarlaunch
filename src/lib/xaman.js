@@ -7,8 +7,33 @@ let xumm = null
 let ready = null
 let lastError = null
 
+export const XAMAN_ORIGIN = "https://weststarlaunch.com"
+
 export function xamanKeyReady(config = siteConfig) {
   return isUuid(config.xamanApiKey)
+}
+
+export function xamanRedirectUrl(pageUrl = globalThis.location?.href, siteUrl = siteConfig.siteUrl) {
+  const site = new URL(siteUrl)
+  if (site.origin !== XAMAN_ORIGIN) {
+    throw new Error("Xaman sign-in returns to https://weststarlaunch.com.")
+  }
+  const home = `${site.origin}/`
+  if (!pageUrl) return home
+  try {
+    const here = new URL(pageUrl)
+    if (here.origin !== site.origin) return home
+    return `${site.origin}${here.pathname}${here.search}`
+  } catch {
+    return home
+  }
+}
+
+export function applyXamanRedirect() {
+  const redirectUrl = xamanRedirectUrl()
+  const config = globalThis.window?._XummPkce?.pkce?.config
+  if (config) config.redirect_uri = redirectUrl
+  return redirectUrl
 }
 
 export async function xamanClient() {
@@ -24,6 +49,7 @@ export async function xamanClient() {
       const finish = () => resolve(xumm)
       try {
         xumm = new Xumm(siteConfig.xamanApiKey.trim())
+        applyXamanRedirect()
       } catch (error) {
         lastError = error
         resolve(null)
@@ -64,6 +90,7 @@ export async function readXamanSession() {
 
 export async function connectXaman() {
   const client = await xamanClient()
+  applyXamanRedirect()
   await client.authorize()
   return readXamanSession()
 }
@@ -84,8 +111,10 @@ export async function createXamanPayload({ tx, instruction, identifier, networkI
   if (!account || !client.payload?.create) {
     throw new Error("Connect Xaman before asking it to sign.")
   }
-  const network = NETWORKS[networkId] || NETWORKS.testnet
-  const returnUrl = `${location.origin}${location.pathname}`
+  const network = NETWORKS[networkId]
+  if (!network) throw new Error("Unknown network.")
+  applyXamanRedirect()
+  const returnUrl = xamanRedirectUrl()
   const created = await client.payload.create({
     txjson: tx,
     custom_meta: {

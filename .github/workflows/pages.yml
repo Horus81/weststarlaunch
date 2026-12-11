@@ -26,6 +26,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check the custom-domain publish files
+        run: |
+          test -f dist/CNAME
+          grep -qx 'weststarlaunch.com' dist/CNAME
+          test -f dist/.nojekyll
+          test -d dist/.well-known
+          find dist/.well-known -type f | grep -q .
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

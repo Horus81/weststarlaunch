@@ -27,7 +27,7 @@ Open `site.config.js` and set:
 | `showOurStory` | `false` for now. Set it to `true` later if you want `content/our-story.js` linked again. |
 | `xpr.testnet` and `xpr.mainnet` | Public chain id and RPC for the read-only WebAuth connection. Already filled from the XPR docs. |
 
-Until the fee, address, and API key are filled in, the site still opens and says what is missing. Payment stays off until `feeXrp` and the address are real. The address and email start empty. `feeXrp` is already `1000`.
+`feeXrp`, `feeAddress`, the contact email and phone, and the public `xamanApiKey` are already set. Leave the API secret out of this project. Payment stays off only if the fee amount or the receiving address is removed.
 
 ## 1. Get a free Xaman API key
 
@@ -37,20 +37,17 @@ Until the fee, address, and API key are filled in, the site still opens and says
 4. Create an application. Any name is fine, for example `West Star Launch`.
 5. Copy the **API Key**. It looks like `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
 6. Leave the **API Secret** where it is. Do not copy it into this project. Anyone who has the secret can create signature requests that look like they came from you.
-7. Paste the public API key into `xamanApiKey` in `site.config.js`.
+7. The public API key is already in `xamanApiKey` in `site.config.js`. Do not replace it with the API secret.
 
 ### Allow this site's address
 
-Xaman only sends people back to origins you list.
+Xaman only sends people back to origins you list. This site's OAuth2 PKCE redirect is always `https://weststarlaunch.com` (the same page path when you are already on that site).
 
 1. In the same application on [apps.xumm.dev](https://apps.xumm.dev), find **Origin / Redirect URIs**.
-2. Put each origin on its own line. Include every address you will actually use:
-   - `https://weststarlaunch.com`
-   - `http://localhost:5173`
-   - `http://127.0.0.1:5173`
+2. Put `https://weststarlaunch.com` on its own line.
 3. Save.
 
-An origin is the scheme, host, and port. `https://weststarlaunch.com` and `http://localhost:5173` are different. Opening the HTML file directly (`file://`) will not work with Xaman.
+An origin is the scheme, host, and port. Opening the HTML file directly (`file://`) will not work with Xaman. A preview on `localhost` still sends the sign-in back to `https://weststarlaunch.com`.
 
 The live site is [https://weststarlaunch.com](https://weststarlaunch.com). The publish folder includes a `CNAME` file with `weststarlaunch.com`, which is what GitHub Pages uses for that domain. Point the domain's DNS at GitHub Pages from GoDaddy. The package-fee payment is always a Mainnet payment, even while the token-setup toggle stays on Testnet.
 
@@ -80,16 +77,20 @@ The website does not include this script, and it never asks a customer to do thi
 
 ## 3. Publish on GitHub Pages
 
-1. Create a new empty repository on GitHub.
-2. Push this project to it. If you use `main` as the default branch, the included workflow can deploy it.
-3. On GitHub, open **Settings → Pages**.
-4. Under **Build and deployment**, set **Source** to **GitHub Actions**.
-5. Open the **Actions** tab and wait until **Deploy GitHub Pages** finishes.
-6. The live address is [https://weststarlaunch.com](https://weststarlaunch.com). The build writes `CNAME` into the published folder.
-7. Add `https://weststarlaunch.com` to the Xaman allowed origins from step 1, and save.
-8. Open the live site on your phone and confirm the Testnet banner, the order form, and that **Connect Xaman** opens Xaman.
+The workflow is `.github/workflows/pages.yml`. It runs the unit tests, builds the site, checks that `dist` contains `CNAME`, `.nojekyll`, and `.well-known`, and publishes that folder. `.nojekyll` tells GitHub not to hide `/.well-known`. The `CNAME` file contains `weststarlaunch.com`.
 
-The workflow file is `.github/workflows/pages.yml`. It runs the unit tests, builds the site, and publishes the `dist` folder. It does not run the Testnet script.
+After the GitHub repository exists:
+
+1. Push this project to the repository's `main` branch.
+2. On GitHub, open **Settings → Pages**.
+3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Open the **Actions** tab. Wait until **Deploy GitHub Pages** finishes. If it does not start, open that workflow and run it with **Run workflow**.
+5. Return to **Settings → Pages**. In **Custom domain**, enter `weststarlaunch.com` and save. The published `CNAME` file sets the same name.
+6. When GitHub finishes the domain check, turn on **Enforce HTTPS** and save.
+7. Add `https://weststarlaunch.com` to the Xaman allowed origins from step 1, and save.
+8. Open the live site on your phone and confirm the Testnet banner, the order form, and that **Pay 1000 XRP** opens Xaman for a Mainnet payment.
+
+The workflow does not run the Testnet script.
 
 To check the production build locally:
 
@@ -104,7 +105,7 @@ Assets use relative paths, and the canonical and social links use `https://wests
 
 1. They stay on **Testnet** while learning. The banner is always visible. The same toggle selects the XRP Ledger network and the XPR Network used by Connect WebAuth.
 2. They order the one launch package. The fee is a flat amount of XRP from `feeXrp`. The page says that the dollar value moves with the XRP price, and that they still need their own XRP for reserves, transaction fees, and the liquidity they add.
-3. They connect Xaman and approve a **Mainnet** XRP payment of that fee to the address in `feeAddress`. The page stays on Testnet for practice setup, but the fee itself is never sent on Testnet. The memo is the order id. Their email is not written on the ledger. The site waits until the Mainnet ledger validates the payment. The pay button stays off until `xamanApiKey` is set.
+3. They tap **Pay 1000 XRP**. The page shows 1000 XRP and the Mainnet address before Xaman opens. They approve that Mainnet payment in Xaman. The page stays on Testnet for practice setup, but the fee itself is never sent on Testnet. The memo is the order id. Their email is not written on the ledger. The site waits until the Mainnet ledger validates the payment. Sign-in returns to `https://weststarlaunch.com`.
 4. They copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
 5. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
 6. For the XPR part of the same package they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.

@@ -9,7 +9,7 @@ import { normalizeIssuedValue } from "../lib/amount.js"
 import { getNetworkId, clearDraft, clearOrder, clearSignResult, loadDraft, loadOrder, loadPending, loadSignResult, saveDraft, saveOrder } from "../lib/storage.js"
 import { NETWORKS } from "../lib/network.js"
 import { createOrderId, safeMediaSrc } from "../lib/order.js"
-import { requestSignature } from "../lib/sign.js"
+import { connectProvider, requestSignature } from "../lib/sign.js"
 import { xamanKeyReady } from "../lib/xaman.js"
 import { encodeDomain, feeMemo } from "../lib/transactions.js"
 import { getClient } from "../lib/ledger.js"
@@ -35,6 +35,7 @@ let reserveError = ""
 let reservesLoading = true
 mountWallet(walletHost, (next) => {
   session = next
+  render()
 })
 
 applyFeeResult()
@@ -205,16 +206,16 @@ function payCard(order) {
       statusBox("wait", "Payment", "Payment isn't open yet. West Star Launch's XRP address will be shown here before you sign."),
       ...(import.meta.env?.DEV ? fee.gaps.map((gap) => statusBox("bad", "Config", gap)) : []),
     ]),
-    fee.ok ? el("p", {}, `This is a real Mainnet payment of ${fee.amount} XRP to ${fee.address}. It is not sent on Testnet. Token setup stays on ${NETWORKS[getNetworkId()].label} until you change the toggle.`) : null,
+    fee.ok ? el("p", {}, `This is a real Mainnet payment of ${fee.amount} XRP to ${fee.address}. It is not sent on Testnet. You will see this amount and address in Xaman before you sign. Token setup stays on ${NETWORKS[getNetworkId()].label} until you change the toggle.`) : null,
     !xamanReady ? statusBox("wait", "Payment", "The pay button stays off until Xaman sign-in is turned on. The amount and address above are the Mainnet payment you will sign.") : null,
-    xamanReady && !session ? statusBox("wait", "Wallet", "Connect the account that will pay the fee.") : null,
+    xamanReady && !session ? el("p", {}, "Pay opens Xaman. The amount and address above are the Mainnet payment you will approve.") : null,
     ...signatureBits("fee"),
     plan ? txPreview(plan.tx) : null,
     el("div", { class: "actions" }, [
       el("button", {
         type: "button",
         class: "btn primary",
-        disabled: !fee.ok || !xamanReady || !session || Boolean(loadPending()),
+        disabled: !fee.ok || !xamanReady || Boolean(loadPending()),
         onClick: () => pay(order, memo),
       }, `Pay ${fee.amount || ""} XRP`.trim()),
       el("button", { type: "button", class: "btn ghost", onClick: resetOrder }, "Start over"),
@@ -226,6 +227,11 @@ function payCard(order) {
 async function pay(order, memo) {
   clearSignResult()
   try {
+    if (!session?.account) {
+      session = await connectProvider("xaman")
+      render()
+      if (!session?.account) return
+    }
     const plan = feePaymentPlan({ account: session.account, memo })
     await requestSignature({
       purpose: "fee",
@@ -236,6 +242,7 @@ async function pay(order, memo) {
     })
     render()
   } catch (error) {
+    if (/redirect|authorize/i.test(error?.message || "")) return
     const card = body.querySelector(".card:last-of-type")
     card?.prepend(statusBox("bad", "Payment", error.message))
   }

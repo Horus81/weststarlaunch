@@ -50,8 +50,8 @@ export const siteConfig = {
   },
   // Shown to customers as (314) 635-8326. Call and text links use the +1 number.
   contactPhone: "+1 314 635 8326",
-  // Public API key from https://apps.xumm.dev — not the API secret.
-  xamanApiKey: "",
+  // Public API key from https://apps.xumm.dev. Never put the API secret in this file.
+  xamanApiKey: "f91ebc31-088a-40ab-ac0f-9dff701c9e1c",
   // Public chain endpoints for the read-only WebAuth connection. Testnet is the default.
   xpr: {
     testnet: {
