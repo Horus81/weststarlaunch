@@ -83,7 +83,7 @@ describe("transaction builders", () => {
     assert.equal(xrpToDrops("1"), officialDrops("1"))
     assert.equal(xrpToDrops("0.1"), officialDrops("0.1"))
     assert.equal(xrpToDrops("25.5"), officialDrops("25.5"))
-    const memo = feeMemo("WGD-20261210-ABCD", "testnet")
+    const memo = feeMemo("WSL-20261210-ABCD", "testnet")
     const tx = buildFeePayment({
       account: holder,
       destination: issuer,
@@ -157,18 +157,18 @@ describe("transaction builders", () => {
       blackhole: false,
       tokenName: "Sample",
     }
-    const open = setupSteps(order, "West Graphics Digital")
+    const open = setupSteps(order, "West Star Launch")
     assert.deepEqual(open.map((step) => step.id), ["accountset", "trustset", "supply"])
     assert.equal(open[0].transaction.SetFlag, ASF_DEFAULT_RIPPLE)
     assert.equal(open[1].transaction.Account, holder)
     assert.equal(open[2].transaction.Destination, holder)
 
-    const locked = setupSteps({ ...order, blackhole: true }, "West Graphics Digital")
+    const locked = setupSteps({ ...order, blackhole: true }, "West Star Launch")
     assert.deepEqual(locked.map((step) => step.id), ["accountset", "trustset", "supply", "regularKey", "disableMaster"])
     assert.equal(locked[3].transaction.RegularKey, BLACKHOLE_REGULAR_KEY)
     assert.equal(locked[4].transaction.SetFlag, ASF_DISABLE_MASTER)
 
-    const opted = setupSteps({ ...order, clawback: true, trustLineLocking: true }, "West Graphics Digital")
+    const opted = setupSteps({ ...order, clawback: true, trustLineLocking: true }, "West Star Launch")
     assert.deepEqual(opted.map((step) => step.id), ["clawback", "accountset", "locking", "trustset", "supply"])
     assert.equal(opted[0].transaction.SetFlag, ASF_ALLOW_TRUST_LINE_CLAWBACK)
     assert.equal(opted[0].transaction.SetFlag, AccountSetAsfFlags.asfAllowTrustLineClawback)
@@ -195,7 +195,7 @@ describe("transaction builders", () => {
       buildIssuerAccountSet({ account: issuer, domain: "example.com" }),
       buildTrustSet({ account: holder, issuer, currency: "WGD", supply: "1" }),
       buildSupplyPayment({ issuer, distribution: holder, currency: "WGD", supply: "1" }),
-      buildFeePayment({ account: holder, destination: issuer, drops: "1", memo: "WGD-1-testnet" }),
+      buildFeePayment({ account: holder, destination: issuer, drops: "1", memo: "WSL-1-testnet" }),
       buildSetRegularKey({ account: issuer }),
       buildDisableMaster({ account: issuer }),
       buildAmmCreate({ account: holder, currency: "WGD", issuer, tokenValue: "1", xrpDrops: "1", tradingFee: 0 }),
@@ -220,7 +220,7 @@ describe("amounts and orders", () => {
 
   it("builds a stable order id", () => {
     const id = createOrderId(new Date("2026-12-10T12:00:00Z"), () => "ABCD")
-    assert.equal(id, "WGD-20261210-ABCD")
+    assert.equal(id, "WSL-20261210-ABCD")
   })
 })
 

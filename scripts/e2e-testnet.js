@@ -39,7 +39,7 @@ async function main() {
       tickerInput: TICKER,
     }
     const wallets = { issuer, distribution: holder }
-    for (const step of setupSteps(order, "West Graphics Digital")) {
+    for (const step of setupSteps(order, "West Star Launch")) {
       const wallet = wallets[step.role]
       await submit(client, wallet, step.transaction, step.id)
       await checkStep(client, order, step.id)

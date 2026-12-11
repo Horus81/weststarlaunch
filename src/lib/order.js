@@ -2,7 +2,7 @@ export function createOrderId(date = new Date(), random = randomSuffix) {
   const year = date.getUTCFullYear()
   const month = String(date.getUTCMonth() + 1).padStart(2, "0")
   const day = String(date.getUTCDate()).padStart(2, "0")
-  return `WGD-${year}${month}${day}-${random(4)}`
+  return `WSL-${year}${month}${day}-${random(4)}`
 }
 
 function randomSuffix(length) {

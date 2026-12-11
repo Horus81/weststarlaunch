@@ -18,7 +18,7 @@ describe("service fees", () => {
   it("pays the package fee on Mainnet to the owner's classic address", () => {
     assert.equal(isValidClassicAddress(siteConfig.feeAddress), true)
     assert.equal(siteConfig.feeAddress, "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N")
-    const plan = feePaymentPlan({ account: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe", memo: "WGD-1-mainnet" })
+    const plan = feePaymentPlan({ account: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe", memo: "WSL-1-mainnet" })
     assert.equal(plan.networkId, "mainnet")
     assert.equal(plan.forceNetwork, "MAINNET")
     assert.notEqual(plan.forceNetwork, "TESTNET")

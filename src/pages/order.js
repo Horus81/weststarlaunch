@@ -120,7 +120,7 @@ function formCard(values = {}) {
     field("Your name", input("customerName", "text", values.customerName, { autocomplete: "name", required: "true", maxlength: "80" })),
     field("Email", input("email", "email", values.email, { autocomplete: "email", required: "true", maxlength: "120" }), "Used only if you choose to email the order. It is not written on the ledger."),
     field("Token name", input("tokenName", "text", values.tokenName, { maxlength: "40" }), "The display name. The ledger itself stores the ticker, not this sentence."),
-    field("Ticker", input("ticker", "text", values.ticker || values.tickerInput, { maxlength: "20", autocapitalize: "characters", spellcheck: "false" }), "Three characters such as WGD stay as a standard code. A longer name becomes a 40-character hex code."),
+    field("Ticker", input("ticker", "text", values.ticker || values.tickerInput, { maxlength: "20", autocapitalize: "characters", spellcheck: "false" }), "Three characters such as WSL stay as a standard code. A longer name becomes a 40-character hex code."),
     el("p", { class: "hint", id: "ticker-preview" }, "The code appears here as you type."),
     field("Total supply", input("supply", "text", values.supply, { inputmode: "decimal" }), "The full amount the issuer will send to your distribution account."),
     field("Domain (optional)", input("domain", "text", values.domain, { autocapitalize: "off", spellcheck: "false", placeholder: "example.com" }), "Only if you already have a website, or you choose to buy a domain and hosting yourself. We prepare the file. We do not register a domain or host it."),

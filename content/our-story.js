@@ -17,7 +17,7 @@ export const ourStory = {
   },
   paragraphs: [
     "TODO: Replace this paragraph with the story of the original West Graphics film company. Publish only what the family wants on the site.",
-    "TODO: Replace this paragraph with how the name is being carried forward as West Graphics Digital.",
+    "TODO: Replace this paragraph with how the name is being carried forward as West Star Launch.",
     "TODO: Replace this paragraph with what customers can expect from this service, in the owner's words.",
   ],
 }
