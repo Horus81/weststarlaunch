@@ -22,7 +22,7 @@ export const siteConfig = {
     wordmark: "West Star",
     mark: "Launch",
     monogram: "WS",
-    imageUrl: "./logo.svg",
+    imageUrl: "./mark.svg",
     alt: "West Star Launch",
   },
   colors: {

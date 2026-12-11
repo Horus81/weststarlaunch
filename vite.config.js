@@ -54,6 +54,13 @@ function htmlBrand() {
         .replaceAll("__PAGE_DESCRIPTION__", page.description)
         .replaceAll("__THEME_COLOR__", siteConfig.colors.background)
         .replaceAll("__SITE_NAME__", siteConfig.siteName)
+        .replace(
+          "</head>",
+          `<meta property="og:image" content="./hero/ace-og.jpg">
+  <meta property="og:image:alt" content="West Star Launch Ace of Swords">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+</head>`,
+        )
     },
   }
 }

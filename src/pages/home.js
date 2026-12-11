@@ -16,7 +16,21 @@ fill(main, [
   el("section", { class: "hero" }, [
     el("div", { class: "hero-layout" }, [
       el("figure", { class: "ace-card" }, [
-        el("img", { src: "./ace-of-swords.svg", alt: "Ace of Swords: an upright sword, a crown, laurel, stars, and the Aquarius waves." }),
+        el("picture", {}, [
+          el("source", {
+            type: "image/webp",
+            srcset: "./hero/ace-512.webp 512w, ./hero/ace-1024.webp 1024w",
+            sizes: "(min-width: 800px) 280px, 72vw",
+          }),
+          el("img", {
+            src: "./hero/ace-1024.jpg",
+            srcset: "./hero/ace-512.jpg 512w, ./hero/ace-1024.jpg 1024w",
+            sizes: "(min-width: 800px) 280px, 72vw",
+            width: "1024",
+            height: "1024",
+            alt: "West Star Launch Ace of Swords: a silver sword rises through aqua clouds, with a gold crown, laurel, and star inside a gold frame.",
+          }),
+        ]),
       ]),
       el("div", {}, [
         el("p", { class: "kicker" }, "Ace of Swords"),
