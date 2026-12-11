@@ -1,3 +1,4 @@
+import { learnPage } from "../../content/learn.js"
 import { siteConfig } from "../../site.config.js"
 import { addressError, classifyAddressInput } from "../lib/address.js"
 import { getClient } from "../lib/ledger.js"
@@ -8,7 +9,8 @@ import { setupSteps } from "../lib/steps.js"
 import { buildLedgerToml } from "../lib/toml.js"
 import { fetchReserves } from "../lib/verify.js"
 import { fundingGuide } from "../lib/reserves.js"
-import { verifyBlackhole, verifyDefaultRipple, verifySupply, verifyTrustLine } from "../lib/verify.js"
+import { LSF_ALLOW_TRUST_LINE_CLAWBACK, LSF_ALLOW_TRUST_LINE_LOCKING } from "../lib/transactions.js"
+import { verifyAccountFlag, verifyBlackhole, verifyDefaultRipple, verifySupply, verifyTrustLine } from "../lib/verify.js"
 import { copyText, el, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
@@ -211,16 +213,61 @@ async function loadChecks() {
   if (!order?.issuer || !order?.distribution || !order?.currencyCode) return
   try {
     const client = await getClient(order.network || getNetworkId())
-    const [ripple, trust, supply, hole] = await Promise.all([
+    const [ripple, trust, supply, hole, clawback, locking] = await Promise.all([
       verifyDefaultRipple(client, order).catch((error) => ({ ok: false, error: error.message })),
       verifyTrustLine(client, order).catch((error) => ({ ok: false, error: error.message })),
       verifySupply(client, order).catch((error) => ({ ok: false, error: error.message })),
       verifyBlackhole(client, order.issuer).catch((error) => ({ ok: false, error: error.message })),
+      verifyAccountFlag(client, order.issuer, LSF_ALLOW_TRUST_LINE_CLAWBACK).catch((error) => ({ ok: false, error: error.message })),
+      verifyAccountFlag(client, order.issuer, LSF_ALLOW_TRUST_LINE_LOCKING).catch((error) => ({ ok: false, error: error.message })),
     ])
-    checks = { accountset: ripple, trustset: trust, supply, regularKey: { ok: hole.keyOk, error: hole.error }, disableMaster: hole }
+    checks = { accountset: ripple, trustset: trust, supply, clawback, locking, regularKey: { ok: hole.keyOk, error: hole.error }, disableMaster: hole }
   } catch (error) {
     checks = { error: error.message }
   }
+}
+
+function decisionCard(order) {
+  return el("section", { class: "card", id: "decisions" }, [
+    el("h2", {}, "Before the trust line"),
+    el("fieldset", { class: "choice" }, [
+      el("legend", {}, "Clawback"),
+      flagChoice(order, "clawback", "no", "Don't enable", !order.clawback),
+      flagChoice(order, "clawback", "yes", "Enable", Boolean(order.clawback)),
+      el("p", { class: "hint" }, learnPage.clawback.choice),
+      el("p", {}, learnPage.clawback.prompt),
+      el("a", { href: "./learn.html#clawback" }, "Read the clawback guide"),
+      el("p", { class: "hint" }, "You sign this in Xaman before any trust line. It cannot be turned off. On the practice Testnet this site uses, clawback was not turned on when last checked, so that signature is expected to fail there."),
+    ]),
+    el("fieldset", { class: "choice" }, [
+      el("legend", {}, "Allow Trust Line Locking"),
+      flagChoice(order, "locking", "no", "Don't enable", !order.trustLineLocking),
+      flagChoice(order, "locking", "yes", "Enable, so tokens can be escrowed", Boolean(order.trustLineLocking)),
+      el("p", { class: "hint" }, "Needed before a holder can lock your token in an escrow. You can turn it off later. Escrows already open can still be finished."),
+      el("a", { href: "./learn.html#escrow" }, "Read the escrow guide"),
+    ]),
+    order.clawback && order.blackhole
+      ? el("p", { class: "hint" }, "If you later lock the issuer, nobody can sign from it, so a clawback cannot be sent after that lock.")
+      : null,
+  ])
+}
+
+function flagChoice(order, name, value, label, checked) {
+  return el("label", { class: "radio" }, [
+    el("input", {
+      type: "radio",
+      name,
+      value,
+      checked,
+      onChange: () => {
+        if (name === "clawback") order.clawback = value === "yes"
+        if (name === "locking") order.trustLineLocking = value === "yes"
+        saveOrder(order)
+        paintSteps()
+      },
+    }),
+    el("span", {}, label),
+  ])
 }
 
 function paintSteps() {
@@ -233,6 +280,7 @@ function paintSteps() {
     stepsHost.replaceChildren(el("section", { class: "card" }, [
       el("h2", {}, "The signatures"),
       el("ol", { class: "plain" }, [
+        el("li", {}, "Issuer, before any trust line: choose clawback and Allow Trust Line Locking. Both start off."),
         el("li", {}, "Issuer: turn on Default Ripple. Transfer fee and tick size stay at the defaults."),
         el("li", {}, "Distribution: trust the issuer for the full supply."),
         el("li", {}, "Issuer: send the full supply to the distribution account."),
@@ -247,6 +295,7 @@ function paintSteps() {
   const ordinary = steps.filter((step) => step.id !== "regularKey" && step.id !== "disableMaster")
   const locking = steps.filter((step) => step.id === "regularKey" || step.id === "disableMaster")
   stepsHost.replaceChildren(el("section", { class: "stack" }, [
+    decisionCard(order),
     el("div", { class: "card" }, [
       el("h2", {}, order.tokenName || "Your token"),
       el("p", {}, `${order.tickerInput} · ledger code ${order.currencyCode} · supply ${order.supply}`),

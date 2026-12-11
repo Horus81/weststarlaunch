@@ -16,15 +16,21 @@ import { classifyAddressInput } from "../src/lib/address.js"
 import { setupSteps } from "../src/lib/steps.js"
 import { buildLedgerToml } from "../src/lib/toml.js"
 import {
+  ASF_ALLOW_TRUST_LINE_CLAWBACK,
+  ASF_ALLOW_TRUST_LINE_LOCKING,
   ASF_DEFAULT_RIPPLE,
   ASF_DISABLE_MASTER,
   BLACKHOLE_REGULAR_KEY,
+  LSF_ALLOW_TRUST_LINE_CLAWBACK,
+  LSF_ALLOW_TRUST_LINE_LOCKING,
   LSF_DEFAULT_RIPPLE,
   LSF_DISABLE_MASTER,
+  hasLedgerFlag,
   TF_TWO_ASSET,
   buildAmmCreate,
   buildAmmDeposit,
   buildAmmWithdraw,
+  buildAccountFlagSet,
   buildDisableMaster,
   buildFeePayment,
   buildIssuerAccountSet,
@@ -161,6 +167,27 @@ describe("transaction builders", () => {
     assert.deepEqual(locked.map((step) => step.id), ["accountset", "trustset", "supply", "regularKey", "disableMaster"])
     assert.equal(locked[3].transaction.RegularKey, BLACKHOLE_REGULAR_KEY)
     assert.equal(locked[4].transaction.SetFlag, ASF_DISABLE_MASTER)
+
+    const opted = setupSteps({ ...order, clawback: true, trustLineLocking: true }, "West Graphics Digital")
+    assert.deepEqual(opted.map((step) => step.id), ["clawback", "accountset", "locking", "trustset", "supply"])
+    assert.equal(opted[0].transaction.SetFlag, ASF_ALLOW_TRUST_LINE_CLAWBACK)
+    assert.equal(opted[0].transaction.SetFlag, AccountSetAsfFlags.asfAllowTrustLineClawback)
+    assert.equal(opted[2].transaction.SetFlag, ASF_ALLOW_TRUST_LINE_LOCKING)
+    assert.equal(opted[2].transaction.SetFlag, AccountSetAsfFlags.asfAllowTrustLineLocking)
+    assert.equal(opted[1].transaction.SetFlag, ASF_DEFAULT_RIPPLE)
+    assert.equal("ClearFlag" in opted[0].transaction, false)
+    assert.equal(opted[0].transaction.Account, issuer)
+  })
+
+  it("reads the clawback and trust-line-locking ledger flags without a 32-bit overflow", () => {
+    assert.equal(LSF_ALLOW_TRUST_LINE_CLAWBACK, AccountRootFlags.lsfAllowTrustLineClawback)
+    assert.equal(LSF_ALLOW_TRUST_LINE_LOCKING, AccountRootFlags.lsfAllowTrustLineLocking)
+    assert.equal(hasLedgerFlag(AccountRootFlags.lsfAllowTrustLineClawback, LSF_ALLOW_TRUST_LINE_CLAWBACK), true)
+    assert.equal(hasLedgerFlag(AccountRootFlags.lsfAllowTrustLineLocking, LSF_ALLOW_TRUST_LINE_LOCKING), true)
+    assert.equal(hasLedgerFlag(0, LSF_ALLOW_TRUST_LINE_CLAWBACK), false)
+    const tx = buildAccountFlagSet({ account: issuer, flag: ASF_ALLOW_TRUST_LINE_CLAWBACK })
+    assert.equal(tx.TransactionType, "AccountSet")
+    assert.equal(Object.keys(tx).filter((key) => key === "SetFlag").length, 1)
   })
 
   it("does not put signing material in any built transaction", () => {

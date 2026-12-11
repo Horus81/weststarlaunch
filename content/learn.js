@@ -2,7 +2,7 @@
 export const learnPage = {
   title: "Learn",
   kicker: "Background, with the sources attached",
-  lede: "A plain reading of Metal X Lending, Metal Blockchain, FedNow, and what people mean by layer 0, layer 1, and layer 2. Rates and market terms are left on the live sites, because they change.",
+  lede: "A plain reading of Metal X Lending, Metal Blockchain, FedNow, what people mean by layer 0, layer 1, and layer 2, and two XRP Ledger choices: token escrow and clawback. Rates and market terms are left on the live sites, because they change.",
   lending: {
     heading: "Metal X Lending and the farms",
     paragraphs: [
@@ -90,6 +90,84 @@ export const learnPage = {
       ["https://wiki.polkadot.network/docs/learn-architecture", "Polkadot architecture"],
       ["https://docs.metalblockchain.org/intro", "Metal Blockchain overview"],
       ["https://explore.fednow.org/resources/technical-overview-guide.pdf", "FedNow technical guide, where “layer” means redundancy"],
+    ],
+  },
+  escrow: {
+    heading: "Token escrow on the XRP Ledger",
+    paragraphs: [
+      "An escrow locks funds so they cannot be spent until the conditions in the escrow are met. On the XRP Ledger the lock is the ledger itself, not a person holding the money. The escrow page says this can lock XRP or, with the TokenEscrow amendment, fungible tokens.",
+      "XRP escrow is the older form. It locks XRP. It does not need a setting on a token issuer, because XRP is not an issued token. A token escrow is different: for a trust-line token, the issuing account must have Allow Trust Line Locking turned on first. If that flag is off, tokens from that issuer cannot be put in escrow. The issuer cannot escrow its own tokens. A holder, such as the distribution account, creates the escrow. The issuer can still be the recipient.",
+      "Allow Trust Line Locking is not permanent. The escrow page says the issuer can turn it off later. After it is off, new escrows of that issuer's tokens fail, and escrows already created can still be finished or canceled. The issuer can turn the flag back on.",
+      "A time lock uses FinishAfter, the time after which the escrow is allowed to finish. It does not finish by itself. Someone has to submit EscrowFinish after that time. The escrow states on xrpl.org say that for a time-based escrow, anyone can submit that finish once the time has passed. CancelAfter is an optional expiration for an XRP escrow: after that time the escrow can no longer be finished, and someone can submit EscrowCancel so the funds go back. If an XRP escrow has no CancelAfter, the states page says it never expires. A token escrow is stricter: the same page says token escrows must always have a CancelAfter expiration.",
+      "A project can use that time lock so holders can see that tokens stay locked until a date, for a vesting schedule or a series of releases. That follows from the time-based escrow the docs describe. It is not a promise that a lock makes a token valuable.",
+      "On 11 December 2026, a public mainnet server (xrplcluster.com) reported the TokenEscrow amendment enabled on validated ledger 108914345. The same check against the Testnet server this site uses (s.altnet.rippletest.net) also reported TokenEscrow enabled, on ledger 399493. The amendments catalog at xrpl.org lists TokenEscrow, which is XLS-85. Its status line is filled in by that site and was not showing a word when this page was written, so the enabled sentence above is from those server checks. Validators can change an amendment's status later.",
+    ],
+    example: "Example only, not a real schedule: four token escrows, each with its own FinishAfter, six months apart. The first can be finished after 6 months, the second after 12, the third after 18, and the fourth after 24. Each one still needs an EscrowFinish after its date. None of them releases itself. Because these are token escrows, each one also needs a CancelAfter, which the docs require.",
+    links: [
+      ["https://xrpl.org/docs/concepts/payment-types/escrow", "Escrow, including token escrow and FinishAfter"],
+      ["https://xrpl.org/docs/references/protocol/transactions/types/accountset", "AccountSet, including Allow Trust Line Locking (flag 17)"],
+      ["https://xrpl.org/resources/known-amendments", "Known amendments, including TokenEscrow"],
+      ["https://xls.xrpl.org/xls/XLS-0085-token-escrow.html", "XLS-85, token-enabled escrows"],
+    ],
+  },
+  clawback: {
+    heading: "Clawback",
+    paragraphs: [
+      "Clawback lets the issuer take back tokens it has already issued. The clawback page says this is for cases such as tokens sent to an account sanctioned for illegal activity. XRP cannot be clawed back. The feature is off unless the issuer turns on Allow Trust Line Clawback.",
+      "That setting has to be turned on before the account has an owner directory. The docs say the directory must be completely empty: no trust lines, offers, escrows, payment channels, checks, or signer lists. In this setup that means the choice is made before the distribution account opens a trust line. After the flag is on, it cannot be turned off. The account permanently has the ability to claw back tokens it issued.",
+      "Clawback and No Freeze cannot both be on. The clawback page says turning clawback on while No Freeze is already set fails, and turning No Freeze on while clawback is set also fails. No Freeze is the setting where an issuer permanently gives up freezing individual trust lines. This site's setup does not turn No Freeze on.",
+      "A blackholed account cannot send transactions. The blackhole page says that once the master key is disabled and the regular key is a known lock address, nobody can ever send a transaction from that account again. A clawback is a transaction the issuer has to send. After that lock, the clawback cannot be submitted. The blackhole page does not use the word clawback. The practical result is those two rules together. Settings that were already on stay on, but nobody can sign a new clawback.",
+      "On 11 December 2026, xrplcluster.com reported the Clawback amendment enabled on mainnet ledger 108914345. The Testnet server this site uses reported Clawback not enabled, on ledger 399493. A clawback signature on that Testnet is expected to fail until the Testnet enables the amendment. The amendments catalog lists Clawback, from XLS-39. Its status line was not filled in on the web page when this was written, so the enabled sentence is from the server check.",
+    ],
+    sense: "Clawback only makes sense if the token works like store credit, not an investment: loyalty points, gift cards, prepaid service credits, or coupons redeemed at your shop. There it lets you take tokens back after fraud, theft, or promo abuse, reverse a refund, or comply if a court or regulator requires it. That is the same kind of control a business has over its own gift cards. The clawback docs describe a related case: tokens sent to an account sanctioned for illegal activity.",
+    catch: "The catch is trust. It means the issuer could take tokens from anyone's wallet at any time, so people who buy, hold, trade, or add the token to a liquidity pool usually see it as a red flag. Community and meme coins are better off without it. Once it is on, it cannot be undone.",
+    rule: "Turn it on if the token is a tool your business controls and redeems, such as points or credits. Leave it off if you want people to buy, hold, trade, or provide liquidity for it.",
+    prompt: "Think about what you want your token to do.",
+    choice: "Clawback only makes sense if the token works like store credit: loyalty points, a gift card, prepaid credits, or coupons you redeem at your shop. Turn it on for that. Leave it off if you want people to buy, hold, trade, or provide liquidity. Once it is on, it cannot be undone.",
+    links: [
+      ["https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens", "Clawing back tokens"],
+      ["https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes", "Freezing tokens, including No Freeze and clawback"],
+      ["https://xrpl.org/docs/concepts/accounts/blackholed-accounts", "Blackholed accounts"],
+      ["https://xrpl.org/docs/references/protocol/transactions/types/accountset", "AccountSet, including Allow Trust Line Clawback (flag 16)"],
+      ["https://xrpl.org/resources/known-amendments", "Known amendments, including Clawback"],
+      ["https://xls.xrpl.org/xls/XLS-0039-clawback.html", "XLS-39, clawback"],
+    ],
+  },
+  checks: {
+    heading: "Checks, for paying people",
+    paragraphs: [
+      "A Check on the XRP Ledger works like a paper check. The sender creates it with CheckCreate for a maximum amount of XRP or a token. The money is not set aside. It moves only when the recipient cashes the check. If the sender does not have the funds at that moment, cashing fails and the check stays there so the recipient can try again.",
+      "Only the recipient can cash it, with CheckCash. They can ask for an exact amount, or a minimum and then as much as possible up to the maximum. The sender or the recipient can cancel an uncashed check with CheckCancel. If the check has an Expiration and that time has passed, anyone can cancel it, and it can no longer be cashed. Expiration is optional.",
+      "A direct Payment delivers when that transaction validates. A Check waits until the recipient cashes it. An escrow holds the funds until a time, and then someone still has to finish it. For paying a worker or a contractor, a Payment is immediate, a Check lets them cash it when they are ready, and an escrow is for a scheduled release.",
+      "For a token check, the recipient needs a trust line to hold that token. The CheckCash page notes an exception: if you cash a check for a currency you issue yourself, you do not need a trust line to receive it. While the check sits on the ledger, it counts as one item toward the sender's owner reserve. Cashing or canceling it frees that reserve.",
+      "This is not a payroll system. Taxes, withholding, and records are still handled the ordinary way. A check only moves XRP or a token on the ledger.",
+    ],
+    links: [
+      ["https://xrpl.org/docs/concepts/payment-types/checks", "Checks"],
+      ["https://xrpl.org/docs/references/protocol/transactions/types/checkcreate", "CheckCreate"],
+      ["https://xrpl.org/docs/references/protocol/transactions/types/checkcash", "CheckCash"],
+      ["https://xrpl.org/docs/references/protocol/transactions/types/checkcancel", "CheckCancel"],
+      ["https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types/check", "Check reserve"],
+      ["https://xrpl.org/docs/concepts/accounts/reserves", "Reserves, including Checks as an owner item"],
+    ],
+  },
+  taxes: {
+    heading: "Taxes, a short US overview",
+    note: "This is general information, not tax or legal advice. Talk to a tax professional about your situation.",
+    paragraphs: [
+      "The IRS says that for US federal tax, digital assets are property, not currency. Selling them, swapping them for other property or other digital assets, or spending them can be a taxable gain or a loss. The FAQ says you report that on your return even if you do not get a form from a broker.",
+      "Tokens received as pay, or for services, are income. The FAQ says the amount is the fair market value in US dollars when you receive them. If an employer pays wages in digital assets, the FAQ says that is still wages: withholding, Social Security and Medicare tax, unemployment tax, and a Form W-2. If you are paid as an independent contractor, the FAQ says the fair market value is self-employment income.",
+      "Form 1040 asks whether, during the year, you received a digital asset as a reward, award, or payment for property or services, or sold, exchanged, or otherwise disposed of one. Holding a token without one of those transactions is not, by itself, a yes. The IRS page explains how to answer.",
+      "Form 1099-DA is what a broker uses to report proceeds from digital-asset sales to you and the IRS. The IRS says you still report taxable transactions if you do not receive that form. For 2025, the filing rules generally apply to US brokers, so a foreign exchange may not send one.",
+      "Keep records of the dates, the amounts, and the US-dollar values. The IRS page says to keep records of purchases, receipts, sales, exchanges, and other dispositions, and the fair market value of digital assets received as income.",
+      "Notice 2024-57 describes putting digital assets into an automated market maker and later redeeming the pool token, but only to say brokers do not yet have to report those steps on Form 1099-DA. The notice says that description is not a decision about how the steps are taxed. Ask a tax professional before you add liquidity to a pool or take it out.",
+      "These points are about US federal income tax. Other countries have their own rules.",
+    ],
+    links: [
+      ["https://www.irs.gov/filing/digital-assets", "IRS digital assets, including the Form 1040 question and recordkeeping"],
+      ["https://www.irs.gov/individuals/international-taxpayers/frequently-asked-questions-on-digital-asset-transactions", "IRS FAQ on digital asset transactions"],
+      ["https://www.irs.gov/businesses/understanding-your-form-1099-da", "Understanding Form 1099-DA"],
+      ["https://www.irs.gov/pub/irs-drop/n-24-57.pdf", "Notice 2024-57, liquidity-provider transactions and broker reporting"],
     ],
   },
 }

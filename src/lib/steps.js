@@ -1,5 +1,8 @@
 import { siteConfig } from "../../site.config.js"
 import {
+  ASF_ALLOW_TRUST_LINE_CLAWBACK,
+  ASF_ALLOW_TRUST_LINE_LOCKING,
+  buildAccountFlagSet,
   buildDisableMaster,
   buildIssuerAccountSet,
   buildSetRegularKey,
@@ -9,16 +12,39 @@ import {
 
 export function setupSteps(order, siteName = siteConfig.siteName) {
   const domainNote = order.domain ? " It also writes your domain onto the account." : ""
-  const steps = [
-    {
-      id: "accountset",
+  const steps = []
+  if (order.clawback) {
+    steps.push({
+      id: "clawback",
       role: "issuer",
-      title: "Turn on Default Ripple",
-      explanation: `This sets Default Ripple on the issuer account so the token can move between holders and into the AMM. No tokens are sent. The transfer fee and tick size stay at the ledger defaults.${domainNote}`,
-      instruction: `Turn on Default Ripple for your issuer account. ${siteName} does not take custody.${domainNote}`,
+      title: "Allow clawback",
+      explanation: "This lets the issuer take back tokens later. It has to be signed before any trust line exists, and it cannot be turned off. The practice Testnet this site uses did not have clawback turned on when last checked, so this signature is expected to fail there. On the real ledger, the amendment was on.",
+      instruction: `Turn on Allow Trust Line Clawback for your issuer. ${siteName} does not take custody. This cannot be undone.`,
       account: order.issuer,
-      transaction: buildIssuerAccountSet({ account: order.issuer, domain: order.domain || "" }),
-    },
+      transaction: buildAccountFlagSet({ account: order.issuer, flag: ASF_ALLOW_TRUST_LINE_CLAWBACK }),
+    })
+  }
+  steps.push({
+    id: "accountset",
+    role: "issuer",
+    title: "Turn on Default Ripple",
+    explanation: `This sets Default Ripple on the issuer account so the token can move between holders and into the AMM. No tokens are sent. The transfer fee and tick size stay at the ledger defaults.${domainNote}`,
+    instruction: `Turn on Default Ripple for your issuer account. ${siteName} does not take custody.${domainNote}`,
+    account: order.issuer,
+    transaction: buildIssuerAccountSet({ account: order.issuer, domain: order.domain || "" }),
+  })
+  if (order.trustLineLocking) {
+    steps.push({
+      id: "locking",
+      role: "issuer",
+      title: "Allow trust line locking",
+      explanation: "This lets a holder lock your token in an escrow. It has to be on before that escrow is created. You can turn it off later. Escrows already open can still be finished or canceled.",
+      instruction: `Turn on Allow Trust Line Locking for your issuer. ${siteName} does not take custody.`,
+      account: order.issuer,
+      transaction: buildAccountFlagSet({ account: order.issuer, flag: ASF_ALLOW_TRUST_LINE_LOCKING }),
+    })
+  }
+  steps.push(
     {
       id: "trustset",
       role: "distribution",
@@ -47,7 +73,7 @@ export function setupSteps(order, siteName = siteConfig.siteName) {
         supply: order.supply,
       }),
     },
-  ]
+  )
   if (order.blackhole) {
     steps.push(
       {

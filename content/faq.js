@@ -40,6 +40,14 @@ export const faqEntries = [
     a: "Yes. If the price of your token moves against XRP, the pool rebalances. You can end up with a different mix than you started with, and that mix can be worth less than simply holding the original amounts. Trading fees paid by other people go into the pool, and they might not make up the difference. Nothing here promises a gain.",
   },
   {
+    q: "What is token escrow?",
+    a: "It locks tokens on the XRP Ledger until a date. They do not release themselves. After the unlock time, someone has to submit a finish transaction. For your token, the issuer first turns on Allow Trust Line Locking. A longer reading, with the sources, is on the Learn page. Escrow setup coaching is part of the package. The default in the order form is off.",
+  },
+  {
+    q: "What is clawback?",
+    a: "It lets the issuer take tokens back. It only makes sense if the token works like store credit, such as points, a gift card, or coupons you redeem. Leave it off if you want people to buy, hold, trade, or provide liquidity. It has to be chosen before any trust line, and it cannot be turned off. The default is off. The Learn page has the full guide.",
+  },
+  {
     q: "What is the xrp-ledger.toml file?",
     a: "It is a small public text file on your website so wallets can show your account and token details. Preparing and checking that file is part of the package. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
   },

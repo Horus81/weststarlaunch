@@ -3,6 +3,8 @@
 A static website for a one-person launch package:
 
 - An XRPL token the customer issues in their own wallet, including the logo, the supply, and an `xrp-ledger.toml` file.
+- Escrow setup coaching.
+- Clawback decision guidance.
 - AMM liquidity coaching.
 - Coaching for an XPR Network account the customer creates in WebAuth, then uses on Metal X.
 

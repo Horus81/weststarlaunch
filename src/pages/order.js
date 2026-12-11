@@ -1,5 +1,6 @@
 import { siteConfig } from "../../site.config.js"
 import { packageIncludes } from "../../content/package.js"
+import { learnPage } from "../../content/learn.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
 import { describeFee, serviceAmount } from "../lib/fee.js"
 import { normalizeIssuedValue } from "../lib/amount.js"
@@ -78,6 +79,22 @@ function formCard(values = {}) {
       radio("blackhole", "no", "Keep the issuer active", !values.blackhole),
       radio("blackhole", "yes", "I want the option to lock it permanently", Boolean(values.blackhole)),
       el("p", { class: "hint" }, "Locking is a separate step with its own warning. Choosing it here does not lock anything yet."),
+    ]),
+    el("fieldset", { class: "choice", id: "clawback-choice" }, [
+      el("legend", {}, "Clawback"),
+      radio("clawback", "no", "Don't enable", !values.clawback),
+      radio("clawback", "yes", "Enable", Boolean(values.clawback)),
+      el("p", { class: "hint" }, learnPage.clawback.choice),
+      el("p", {}, learnPage.clawback.prompt),
+      el("a", { href: "./learn.html#clawback" }, "Read the clawback guide"),
+      el("p", { class: "hint" }, "This has to be signed before any trust line exists, and it cannot be turned off. On the practice Testnet this site uses, clawback was not turned on when last checked, so that signature is expected to fail there."),
+    ]),
+    el("fieldset", { class: "choice", id: "locking-choice" }, [
+      el("legend", {}, "Allow Trust Line Locking"),
+      radio("locking", "no", "Don't enable", !values.trustLineLocking),
+      radio("locking", "yes", "Enable, so tokens can be escrowed", Boolean(values.trustLineLocking)),
+      el("p", { class: "hint" }, "Needed before a holder can lock your token in an escrow. You can turn it off later. Escrows already open can still be finished. The longer reading is on the Learn page."),
+      el("a", { href: "./learn.html#escrow" }, "Read the escrow guide"),
     ]),
     el("p", { class: "form-error", id: "form-error", role: "alert" }),
     el("div", { class: "actions" }, [
@@ -238,6 +255,8 @@ function readForm(form) {
     domain: String(data.get("domain") || "").trim(),
     logoUrl: String(data.get("logoUrl") || "").trim(),
     blackhole: data.get("blackhole") === "yes",
+    clawback: data.get("clawback") === "yes",
+    trustLineLocking: data.get("locking") === "yes",
   }
 }
 
@@ -278,6 +297,8 @@ function validate(input) {
       domain: input.domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase(),
       logoUrl,
       blackhole: input.blackhole,
+      clawback: input.clawback,
+      trustLineLocking: input.trustLineLocking,
     },
   }
 }
@@ -296,6 +317,8 @@ function summaryText(order) {
     `Domain: ${order.domain || "(none)"}`,
     `Logo: ${order.logoUrl || "(none)"}`,
     `Lock issuer: ${order.blackhole ? "yes, after confirmation" : "no"}`,
+    `Clawback: ${order.clawback ? "enable" : "off"}`,
+    `Allow Trust Line Locking: ${order.trustLineLocking ? "enable" : "off"}`,
     `Fee transaction: ${order.payment?.hash || "(not paid)"}`,
   ].join("\n")
 }

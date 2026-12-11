@@ -1,6 +1,6 @@
 import { encodeDomain } from "./transactions.js"
 import { issuedAtLeast, sameIssuedValue } from "./amount.js"
-import { BLACKHOLE_REGULAR_KEY, LSF_DEFAULT_RIPPLE, LSF_DISABLE_MASTER } from "./transactions.js"
+import { BLACKHOLE_REGULAR_KEY, LSF_DEFAULT_RIPPLE, LSF_DISABLE_MASTER, hasLedgerFlag } from "./transactions.js"
 import { parseReserves } from "./reserves.js"
 
 export async function fetchReserves(client) {
@@ -43,6 +43,11 @@ export async function verifyDefaultRipple(client, { issuer, domain = "" }) {
     transferRate: info.account_data.TransferRate,
     tickSize: info.account_data.TickSize,
   }
+}
+
+export async function verifyAccountFlag(client, address, flag) {
+  const info = await readAccount(client, address)
+  return { ok: hasLedgerFlag(info.account_data.Flags || 0, flag) }
 }
 
 export async function readTrustLine(client, input) {

@@ -3,8 +3,12 @@ import { textToHex } from "./hex.js"
 export const BLACKHOLE_REGULAR_KEY = "rrrrrrrrrrrrrrrrrrrrBZbvji"
 export const ASF_DEFAULT_RIPPLE = 8
 export const ASF_DISABLE_MASTER = 4
+export const ASF_ALLOW_TRUST_LINE_CLAWBACK = 16
+export const ASF_ALLOW_TRUST_LINE_LOCKING = 17
 export const LSF_DEFAULT_RIPPLE = 0x00800000
 export const LSF_DISABLE_MASTER = 0x00100000
+export const LSF_ALLOW_TRUST_LINE_CLAWBACK = 0x80000000
+export const LSF_ALLOW_TRUST_LINE_LOCKING = 0x40000000
 export const TF_TWO_ASSET = 0x00100000
 
 export function encodeDomain(domain) {
@@ -16,6 +20,18 @@ export function encodeDomain(domain) {
     throw new Error("Use a plain domain such as example.com, without https:// or a path.")
   }
   return textToHex(value)
+}
+
+export function hasLedgerFlag(flags, flag) {
+  return (BigInt(flags || 0) & BigInt(flag)) === BigInt(flag)
+}
+
+export function buildAccountFlagSet({ account, flag }) {
+  return {
+    TransactionType: "AccountSet",
+    Account: account,
+    SetFlag: flag,
+  }
 }
 
 export function buildIssuerAccountSet({ account, domain = "" }) {
