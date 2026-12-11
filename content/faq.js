@@ -12,7 +12,7 @@ export const faqEntries = [
   },
   {
     q: "What am I paying for?",
-    a: "One package, and one fee in XRP. The amount is feeXrp in the config file. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
+    a: "One package, and one fee in XRP. The amount is shown on the order page before you pay. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
     items: packageIncludes,
   },
   {

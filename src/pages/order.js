@@ -133,7 +133,10 @@ function payCard(order) {
     fee.ok ? el("p", { class: "fee-figure" }, [
       el("span", { class: "fee-amount" }, `${fee.amount} XRP`),
       el("span", { class: "mono" }, fee.address),
-    ]) : el("div", {}, fee.gaps.map((gap) => statusBox("bad", "Config", gap))),
+    ]) : el("div", {}, [
+      statusBox("wait", "Payment", "Payment isn't open yet. West Star Launch's XRP address will be shown here before you sign."),
+      ...(import.meta.env?.DEV ? fee.gaps.map((gap) => statusBox("bad", "Config", gap)) : []),
+    ]),
     wrongNetwork ? statusBox("bad", "Network", `This order was saved on ${network.label}. Switch the toggle before you pay.`) : null,
     !session ? statusBox("wait", "Wallet", "Connect the account that will pay the fee.") : null,
     ...signatureBits("fee"),
@@ -314,8 +317,12 @@ function serviceLabel() {
 
 function serviceFeeSentence() {
   const amount = serviceAmount("package")
-  if (!amount) return "The package fee is not set in site.config.js yet. You can still save the order. Payment stays off until the amount and address are filled in."
-  return `The package fee is ${amount} XRP, paid to the address in site.config.js.`
+  if (!amount) {
+    return import.meta.env?.DEV
+      ? "The package fee is not set in site.config.js yet. You can still save the order. Payment stays off until the amount and address are filled in."
+      : "The package fee will be shown before you sign. You can still save the order."
+  }
+  return `The package fee is ${amount} XRP, paid to West Star Launch's XRP address (shown before you sign).`
 }
 
 function nextLinks() {
@@ -333,7 +340,7 @@ function reserveNote() {
   }
   const guide = fundingGuide(reserves, "0")
   const network = NETWORKS[getNetworkId()] || NETWORKS.testnet
-  return el("p", {}, `On ${network.label} right now, server_info reports a base reserve of ${reserves.baseXrp} XRP and an owner reserve of ${reserves.ownerXrp} XRP for each item an account owns. A working plan, before any XRP goes into the pool, is about ${guide.issuerMin} XRP on the issuer and ${guide.distributionMin} XRP on the distribution account. Those figures were just read from the ledger.`)
+  return el("p", {}, `On ${network.label}, the XRP Ledger currently requires a reserve of ${reserves.baseXrp} XRP for each account, plus ${reserves.ownerXrp} XRP for each item the account owns, such as a trust line. Before any XRP goes into the pool, plan on about ${guide.issuerMin} XRP in the issuer account and ${guide.distributionMin} XRP in the distribution account. You cannot spend the reserve itself.`)
 }
 
 async function loadReserves() {

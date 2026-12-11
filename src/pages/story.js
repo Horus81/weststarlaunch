@@ -13,7 +13,7 @@ setPageMeta({
 if (!siteConfig.showOurStory) {
   main.append(el("section", { class: "page-intro" }, [
     el("h1", {}, "Our Story"),
-    el("p", {}, "This page is turned off. The draft copy is still in the project, and showOurStory in site.config.js can publish it later."),
+    el("p", {}, "This page is not published."),
   ]))
 } else {
 renderStory()

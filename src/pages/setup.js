@@ -82,7 +82,7 @@ function paintReserves(reserves) {
   const network = NETWORKS[getNetworkId()]
   reserveHost.replaceChildren(el("section", { class: "card" }, [
     el("h2", {}, "XRP reserve"),
-    el("p", {}, `These numbers were just read from ${network.label} with server_info. They are not a fixed guess.`),
+    el("p", {}, `On ${network.label}, the XRP Ledger currently requires these reserves. They come from the ledger, not from a fixed guess.`),
     el("dl", { class: "stats" }, [
       stat("Base reserve", `${reserves.baseXrp} XRP`),
       stat("Owner reserve", `${reserves.ownerXrp} XRP each`),

@@ -34,7 +34,9 @@ export function mountWallet(parent, onChange) {
         : statusBox("wait", "Not connected", "Xaman is the phone flow. GemWallet and Crossmark are optional browser extensions."),
       mismatch ? statusBox("bad", "Different network", `The wallet says ${session.networkId}. The toggle above is ${network.label}.`) : null,
       error ? statusBox("bad", "Could not connect", error) : null,
-      !xamanKeyReady() ? el("p", { class: "hint" }, "The Xaman button stays off until the public API key is in site.config.js.") : null,
+      !xamanKeyReady() ? el("p", { class: "hint" }, import.meta.env?.DEV
+        ? "The Xaman button stays off until the public API key is in site.config.js."
+        : "Xaman sign-in isn't turned on yet.") : null,
       xamanError() ? el("p", { class: "hint" }, xamanError()) : null,
       el("div", { class: "actions" }, actions),
     ])

@@ -13,7 +13,9 @@ export function xamanKeyReady(config = siteConfig) {
 
 export async function xamanClient() {
   if (!xamanKeyReady()) {
-    throw new Error("Add your Xaman public API key in site.config.js. Do not add the API secret.")
+    throw new Error(import.meta.env?.DEV
+      ? "Add your Xaman public API key in site.config.js. Do not add the API secret."
+      : "Xaman sign-in isn't turned on yet.")
   }
   if (!xumm) {
     const imported = await import("xumm/dist/browser.js")

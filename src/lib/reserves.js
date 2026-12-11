@@ -3,7 +3,7 @@ import { addXrp, dropsToXrp } from "./amount.js"
 export function parseReserves(payload) {
   const root = payload?.result ?? payload
   const ledger = root?.info?.validated_ledger
-  if (!ledger) throw new Error("server_info did not include a validated ledger.")
+  if (!ledger) throw new Error("The ledger did not include the current reserve.")
   if (ledger.reserve_base_xrp != null && ledger.reserve_inc_xrp != null) {
     return {
       baseXrp: String(ledger.reserve_base_xrp),
@@ -16,7 +16,7 @@ export function parseReserves(payload) {
       ownerXrp: dropsToXrp(ledger.reserve_inc),
     }
   }
-  throw new Error("server_info did not include reserve amounts.")
+  throw new Error("The ledger did not include reserve amounts.")
 }
 
 export function fundingGuide(reserves, poolXrp = "0") {

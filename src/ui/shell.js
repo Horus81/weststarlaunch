@@ -35,7 +35,7 @@ export function mountPage(active) {
     el("div", { class: "star-rule", ariaHidden: true }),
     sign,
     main,
-    renderFooter(),
+    renderFooter(active),
   )
   window.addEventListener("wgd-sign", (event) => showSignBanner(sign, event.detail))
   if (loadPending()) {
@@ -106,7 +106,7 @@ function logoMark() {
   return el("span", { class: "brand-mark", ariaHidden: true }, siteConfig.logo.monogram)
 }
 
-function renderFooter() {
+function renderFooter(active) {
   const gaps = setupGaps()
   const email = String(siteConfig.contact?.email || "").trim()
   return el("footer", { class: "site-footer" }, [
@@ -115,7 +115,9 @@ function renderFooter() {
       `${siteConfig.contact.label || "Email"}: `,
       el("a", { href: `mailto:${email}` }, email),
     ]) : null,
-    gaps.length ? el("p", { class: "setup-note" }, `Still to fill in site.config.js: ${gaps.join(", ")}.`) : null,
+    (import.meta.env?.DEV || active === "owner") && gaps.length
+      ? el("p", { class: "setup-note" }, `Still to fill in site.config.js: ${gaps.join(", ")}.`)
+      : null,
     siteConfig.tribute ? el("p", { class: "tribute" }, siteConfig.tribute) : null,
     el("p", { class: "disclaimer" }, siteConfig.disclaimer),
   ])
