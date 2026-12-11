@@ -44,11 +44,11 @@ export const siteConfig = {
   // Public XRP classic address that receives the fee. It starts with r.
   feeAddress: "",
   contact: {
-    email: "",
+    email: "aquarianstar2018@gmail.com",
     label: "Email",
   },
-  // Mobile number customers can call or text. Leave blank until you are ready to publish it.
-  contactPhone: "",
+  // Shown to customers as (314) 635-8326. Call and text links use the +1 number.
+  contactPhone: "+1 314 635 8326",
   // Public API key from https://apps.xumm.dev — not the API secret.
   xamanApiKey: "",
   // Public chain endpoints for the read-only WebAuth connection. Testnet is the default.

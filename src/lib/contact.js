@@ -20,5 +20,11 @@ function normalizePhone(value) {
   if (digits.length < 7 || digits.length > 15) return null
   if (!/^\+?[\d\s().-]+$/.test(display)) return null
   const dial = `${display.startsWith("+") ? "+" : ""}${digits}`
-  return { display, tel: `tel:${dial}`, sms: `sms:${dial}` }
+  return { display: nationalDisplay(digits, display), tel: `tel:${dial}`, sms: `sms:${dial}` }
+}
+
+function nationalDisplay(digits, fallback) {
+  const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits.length === 10 ? digits : ""
+  if (!local) return fallback
+  return `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`
 }
