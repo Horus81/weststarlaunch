@@ -5,11 +5,12 @@ const WALLET_KEY = "wgd.wallet"
 const PENDING_KEY = "wgd.pending"
 const RESULT_KEY = "wgd.signResult"
 
+// Mainnet is the default. Testnet is used only when the visitor picked it with the toggle.
 export function getNetworkId() {
   try {
-    return localStorage.getItem(NETWORK_KEY) === "mainnet" ? "mainnet" : "testnet"
+    return localStorage.getItem(NETWORK_KEY) === "testnet" ? "testnet" : "mainnet"
   } catch {
-    return "testnet"
+    return "mainnet"
   }
 }
 
