@@ -432,6 +432,25 @@ input, textarea {
 .check.fail { border-color: color-mix(in srgb, var(--danger) 75%, var(--line)); }
 .check.fail strong { color: #ffb4c0; }
 
+#what-youll-pay, #why-now { scroll-margin-top: 5rem; }
+
+.founder-note {
+  margin-top: 1.25rem;
+  padding: 1rem 1rem 0.4rem;
+  border: 1px solid var(--gold);
+  border-radius: 1rem;
+  background:
+    radial-gradient(420px 160px at 50% 0%, rgba(231, 215, 168, 0.16), transparent 70%),
+    rgba(7, 11, 24, 0.55);
+}
+.founder-note p:first-of-type { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.45; }
+.signoff {
+  color: var(--gold-bright);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+}
+
 pre, .toml {
   overflow: auto;
   padding: 0.8rem;

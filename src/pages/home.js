@@ -53,7 +53,7 @@ fill(main, [
         ? "The package fee is not set yet (feeXrp in site.config.js)."
         : "The package fee is shown before you pay.")),
     el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
-    el("a", { class: "text-link", href: "./order.html" }, "Order the package"),
+    el("a", { class: "text-link", href: "./order.html#what-youll-pay" }, "What you'll pay and what to expect"),
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "You keep the keys"),

@@ -1,4 +1,5 @@
 import { learnPage } from "../../content/learn.js"
+import { whyNow } from "../../content/why-now.js"
 import { siteConfig } from "../../site.config.js"
 import { el } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
@@ -6,7 +7,7 @@ import { mountPage, setPageMeta } from "../ui/shell.js"
 const main = mountPage("learn")
 setPageMeta({
   title: `Learn · ${siteConfig.siteName}`,
-  description: "Lending, escrow, clawback, checks, a short US tax overview, Metal Blockchain, FedNow, and a plain layer 0, 1, and 2 explainer.",
+  description: "Lending, escrow, clawback, checks, a short US tax overview, how payments are changing, Metal Blockchain, FedNow, and a plain layer explainer.",
 })
 
 const { lending, metal, fednow, layers, escrow, clawback, checks, taxes } = learnPage
@@ -15,8 +16,9 @@ const pageNav = [
   ["#escrow", "Escrow"],
   ["#clawback", "Clawback"],
   ["#checks", "Checks"],
-  ["#taxes", "Taxes"],
-  ["#metal", "Metal Blockchain"],
+    ["#taxes", "Taxes"],
+    ["#why-now", "Why now"],
+    ["#metal", "Metal Blockchain"],
   ["#fednow", "FedNow"],
   ["#layers", "Layers"],
 ]
@@ -62,6 +64,28 @@ main.append(
     el("p", { class: "status wait" }, taxes.note),
     ...taxes.paragraphs.map((text) => el("p", {}, text)),
     links(taxes.links),
+  ]),
+  section(whyNow.heading, "why-now", [
+    el("p", { class: "status wait" }, whyNow.note),
+    el("h3", {}, "The GENIUS Act"),
+    ...whyNow.genius.map((text) => el("p", {}, text)),
+    el("h3", {}, "Treasuries"),
+    ...whyNow.treasuries.map((text) => el("p", {}, text)),
+    el("h3", {}, "DTCC and tokenization"),
+    ...whyNow.dtcc.map((text) => el("p", {}, text)),
+    el("h3", {}, "Where the XRP Ledger fits"),
+    ...whyNow.xrpl.map((text) => el("p", {}, text)),
+    links(whyNow.links),
+    el("div", { class: "founder-note" }, [
+      el("h3", {}, "A note from the founder"),
+      el("p", {}, [
+        "This isn't just about making money or turning a profit. It's about stepping into what President Trump has called America's ",
+        el("a", { href: whyNow.founder.quoteHref, rel: "noopener noreferrer" }, whyNow.founder.quoteLabel),
+        ", and what I call the New Earth Kingdom. What you build now can be part of a legacy for your family and your bloodline, carrying them into the next hundred years.",
+      ]),
+      el("p", { class: "signoff" }, whyNow.founder.sign),
+      el("p", { class: "hint" }, whyNow.note),
+    ]),
   ]),
   section(metal.heading, "metal", [
     ...metal.paragraphs.map((text) => el("p", {}, text)),

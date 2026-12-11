@@ -16,6 +16,11 @@ export const faqEntries = [
     a: "No. There is nowhere to type one. XRPL transactions are signed in Xaman, or in GemWallet or Crossmark if you use those. An XPR Network account is created in the official WebAuth app. If a page asks you to paste a recovery phrase into this site, stop.",
   },
   {
+    q: "What will I pay, and what happens next?",
+    a: "The package fee is 1,000 XRP, and its dollar value moves with the price of XRP. You also need your own XRP for account reserves, small ledger fees, and any liquidity you choose to add. An XPMarket logo refresh is optional and is not in the package. A website for the toml file is optional, and hosting is yours if you want one. You sign in your own wallet. The order page lists every one of these before you pay.",
+    link: { href: "./order.html#what-youll-pay", label: "What you'll pay and what to expect" },
+  },
+  {
     q: "What am I paying for?",
     a: "One package, and one fee in XRP. The amount is shown on the order page before you pay. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
     items: packageIncludes,

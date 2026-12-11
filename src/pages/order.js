@@ -1,6 +1,8 @@
 import { siteConfig } from "../../site.config.js"
 import { packageIncludes } from "../../content/package.js"
 import { learnPage } from "../../content/learn.js"
+import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
+import { whyNow } from "../../content/why-now.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
 import { describeFee, serviceAmount } from "../lib/fee.js"
 import { normalizeIssuedValue } from "../lib/amount.js"
@@ -19,7 +21,7 @@ import { mountWallet } from "../ui/wallet.js"
 const main = mountPage("order")
 setPageMeta({
   title: `Order · ${siteConfig.siteName}`,
-  description: `Order an XRPL token launch or XPR Network coaching from ${siteConfig.siteName}. You keep the keys and sign the fee in your own wallet.`,
+  description: `Order the West Star Launch package. You keep the keys and sign the fee in your own wallet.`,
 })
 
 const walletHost = el("div")
@@ -52,13 +54,59 @@ function render() {
       el("p", { class: "kicker" }, "Order"),
       el("h1", {}, "Launch package"),
       el("p", {}, "Your name and email stay in this browser. The ledger only sees the XRP payment and a short order id."),
-      el("p", {}, "The fee is priced in XRP, so its dollar value changes with the price of XRP. You also need your own XRP beyond this fee, for account reserves, the small transaction fees the ledger charges, and the XRP you choose to add to your pool."),
-      reserveNote(),
+      el("p", { id: "why-teaser" }, [
+        whyNow.teaser,
+        " ",
+        el("a", { href: "./learn.html#why-now" }, "Why now: how payments are changing"),
+      ]),
+      expectBox(),
     ]),
     order?.payment ? paidCard(order) : formCard(draft || order || {}),
     order && !order.payment ? payCard(order) : null,
     order?.payment ? el("div", { class: "actions" }, nextLinks(order)) : null,
   ])
+}
+
+function expectBox() {
+  const amount = serviceAmount("package")
+  return el("section", { class: "card", id: "what-youll-pay" }, [
+    el("h2", {}, "What you'll pay and what to expect"),
+    el("ul", { class: "plain" }, [
+      el("li", {}, amount
+        ? `The package fee is ${amount} XRP, paid to West Star Launch. It is one flat fee. Its dollar value moves when the price of XRP moves. The address is shown before you sign.`
+        : "The package fee will be shown here before you sign. It is one flat fee in XRP, so its dollar value moves with the price of XRP."),
+      el("li", {}, reserveLine()),
+      el("li", {}, "The ledger also charges a small transaction fee each time you sign. That fee is separate from the package, and it is tiny next to the reserve."),
+      el("li", {}, poolLine()),
+      el("li", {}, xpmarketLogoNote),
+      el("li", {}, "A website for the toml file is optional. If you want explorers to match the file to a domain, you need a domain and a host of your own. West Star Launch prepares and checks the file. It does not sell a domain or include hosting."),
+      el("li", {}, "You sign every XRP Ledger step in Xaman, or in GemWallet or Crossmark if you use those. This site never holds your keys, and it has nowhere to paste a recovery phrase. The XPR account is created in the official WebAuth app."),
+    ]),
+    el("h3", {}, "After you order"),
+    el("ol", { class: "plain" }, [
+      el("li", {}, "You save the order: your name, email, token details, and the clawback and escrow choices. Those choices start off."),
+      el("li", {}, "You connect your wallet and approve the package fee. Nothing is spent until you approve it, and the page waits until the ledger validates the payment."),
+      el("li", {}, "You copy two public addresses from Xaman, an issuer and a distribution account, and you sign each setup step yourself."),
+      el("li", {}, "The liquidity page explains the pool. If you add liquidity, you choose the amounts and you sign that too."),
+      el("li", {}, "The XPR Network and Metal X part is coaching. You create the WebAuth account yourself."),
+      el("li", {}, "We prepare the toml file. You publish it only if you have a site, or you decide to get one."),
+    ]),
+    el("p", {}, el("a", { href: xpmarketSite, rel: "noopener noreferrer" }, "XPMarket, for the current logo-refresh price")),
+  ])
+}
+
+function poolLine() {
+  const base = "If you open a liquidity pool, you choose how much XRP, or another asset such as a stablecoin, to put in. That amount is yours. It is not part of the package fee, and this site does not set it. Creating the pool also burns one owner-reserve amount of XRP as its transaction cost. A normal signature costs a tiny fraction of an XRP."
+  if (!reserves) return base
+  return `${base} The owner reserve just read from the ledger is ${reserves.ownerXrp} XRP, so that is the burn for opening a pool right now. It can change when the network votes.`
+}
+
+function reserveLine() {
+  if (reservesLoading) return "Your own XRP, beyond the fee, also covers account reserves. The current reserve numbers are loading from the ledger."
+  if (reserveError || !reserves) return "Your own XRP, beyond the fee, also covers account reserves and the ledger's small transaction fees. The reserve numbers could not be read just now. The setup page reads the same figures."
+  const guide = fundingGuide(reserves, "0")
+  const network = NETWORKS[getNetworkId()] || NETWORKS.testnet
+  return `Your own XRP, beyond the fee. On ${network.label}, the ledger currently requires a reserve of ${reserves.baseXrp} XRP for each account, plus ${reserves.ownerXrp} XRP for each item an account owns. Before any XRP goes into a pool, plan on about ${guide.issuerMin} XRP in the issuer account and ${guide.distributionMin} XRP in the distribution account. You cannot spend the reserve itself.`
 }
 
 function formCard(values = {}) {
@@ -72,7 +120,7 @@ function formCard(values = {}) {
     field("Ticker", input("ticker", "text", values.ticker || values.tickerInput, { maxlength: "20", autocapitalize: "characters", spellcheck: "false" }), "Three characters such as WGD stay as a standard code. A longer name becomes a 40-character hex code."),
     el("p", { class: "hint", id: "ticker-preview" }, "The code appears here as you type."),
     field("Total supply", input("supply", "text", values.supply, { inputmode: "decimal" }), "The full amount the issuer will send to your distribution account."),
-    field("Domain (optional)", input("domain", "text", values.domain, { autocapitalize: "off", spellcheck: "false", placeholder: "example.com" }), "Published on the issuer account so it can match an xrp-ledger.toml file."),
+    field("Domain (optional)", input("domain", "text", values.domain, { autocapitalize: "off", spellcheck: "false", placeholder: "example.com" }), "Only if you already have a website, or you choose to buy a domain and hosting yourself. We prepare the file. We do not register a domain or host it."),
     field("Logo URL (optional)", input("logoUrl", "url", values.logoUrl, { placeholder: "https://" }), "The custom logo for the package. It is not stored on the ledger."),
     el("fieldset", { class: "choice" }, [
       el("legend", {}, "Issuer account after the supply is sent"),
@@ -354,16 +402,6 @@ function nextLinks() {
     el("a", { class: "btn ghost", href: "./liquidity.html" }, "Liquidity lesson"),
     el("a", { class: "btn ghost", href: "./xpr.html" }, "XPR and Metal X guide"),
   ]
-}
-
-function reserveNote() {
-  if (reservesLoading) return el("p", {}, "Reading the current reserve from the ledger…")
-  if (reserveError || !reserves) {
-    return el("p", {}, "The reserve numbers could not be read just now. You still need your own XRP for the reserves, the ledger's transaction fees, and the XRP you put in the pool. The setup page reads the same figures.")
-  }
-  const guide = fundingGuide(reserves, "0")
-  const network = NETWORKS[getNetworkId()] || NETWORKS.testnet
-  return el("p", {}, `On ${network.label}, the XRP Ledger currently requires a reserve of ${reserves.baseXrp} XRP for each account, plus ${reserves.ownerXrp} XRP for each item the account owns, such as a trust line. Before any XRP goes into the pool, plan on about ${guide.issuerMin} XRP in the issuer account and ${guide.distributionMin} XRP in the distribution account. You cannot spend the reserve itself.`)
 }
 
 async function loadReserves() {
