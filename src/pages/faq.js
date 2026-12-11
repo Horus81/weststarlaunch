@@ -18,6 +18,7 @@ main.append(
   el("div", { class: "faq" }, faqEntries.map((entry) => el("details", {}, [
     el("summary", {}, entry.q),
     el("p", {}, entry.a),
+    entry.link ? el("p", {}, el("a", { href: entry.link.href, rel: "noopener noreferrer" }, entry.link.label)) : null,
     entry.items ? el("ul", { class: "plain" }, entry.items.map((item) => el("li", {}, item))) : null,
   ]))),
 )

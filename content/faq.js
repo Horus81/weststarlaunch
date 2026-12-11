@@ -1,5 +1,10 @@
 import { packageIncludes } from "./package.js"
 
+export const xpmarketSite = "https://xpmarket.com/"
+
+/** Shown beside the toml logo note and in the FAQ. The $300 figure was not found on XPMarket's public pages. */
+export const xpmarketLogoNote = "Explorers such as XPMarket read the logo from the xrp-ledger.toml file, and they can take time to pick it up. To get the logo showing quickly, XPMarket charges a fee, about $300 at last check. Check their site for the current price. That fee is paid to XPMarket. It is optional, and it is not included in the 1,000 XRP West Star Launch package."
+
 /** FAQ copy. Edit the questions and answers here. */
 export const faqEntries = [
   {
@@ -50,6 +55,11 @@ export const faqEntries = [
   {
     q: "What is the xrp-ledger.toml file?",
     a: "It is a small public text file on your website so wallets can show your account and token details. Preparing and checking that file is part of the package. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
+  },
+  {
+    q: "When will my logo show on XPMarket?",
+    a: xpmarketLogoNote,
+    link: { href: xpmarketSite, label: "XPMarket" },
   },
   {
     q: "What is the XPR service?",
