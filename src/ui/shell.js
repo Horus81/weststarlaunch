@@ -11,6 +11,7 @@ import { getNetworkId, loadPending, setNetworkId } from "../lib/storage.js"
 import { safeMediaSrc } from "../lib/order.js"
 import { applyTheme } from "./theme.js"
 import { el } from "./dom.js"
+import { contactBlock } from "./contact.js"
 
 const NAV = [
   ["index.html", "Home", "home"],
@@ -108,13 +109,9 @@ function logoMark() {
 
 function renderFooter(active) {
   const gaps = setupGaps()
-  const email = String(siteConfig.contact?.email || "").trim()
   return el("footer", { class: "site-footer" }, [
     el("nav", { ariaLabel: "Footer" }, NAV.map(([href, label]) => el("a", { href: `./${href}` }, label))),
-    email ? el("p", {}, [
-      `${siteConfig.contact.label || "Email"}: `,
-      el("a", { href: `mailto:${email}` }, email),
-    ]) : null,
+    contactBlock(),
     (import.meta.env?.DEV || active === "owner") && gaps.length
       ? el("p", { class: "setup-note" }, `Still to fill in site.config.js: ${gaps.join(", ")}.`)
       : null,

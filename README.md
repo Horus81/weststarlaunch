@@ -22,7 +22,8 @@ Open `site.config.js` and set:
 | `xamanApiKey` | The **public** API key from the Xaman developer console. Not the secret. |
 | `feeXrp` | The one package fee, in XRP. It is `"1000"` unless you change it. |
 | `feeAddress` | Your public XRP address. It starts with `r`. The package fee is paid here. |
-| `contact.email` | The email customers can use to send you an order summary. |
+| `contact.email` | The email customers can use to send you an order summary. Leave it blank and the email line stays hidden. |
+| `contactPhone` | Your mobile number, such as `"+1 555 010 1234"`. Leave it blank and the phone and text links stay hidden. |
 | `showOurStory` | `false` for now. Set it to `true` later if you want `content/our-story.js` linked again. |
 | `xpr.testnet` and `xpr.mainnet` | Public chain id and RPC for the read-only WebAuth connection. Already filled from the XPR docs. |
 

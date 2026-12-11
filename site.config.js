@@ -47,6 +47,8 @@ export const siteConfig = {
     email: "",
     label: "Email",
   },
+  // Mobile number customers can call or text. Leave blank until you are ready to publish it.
+  contactPhone: "",
   // Public API key from https://apps.xumm.dev — not the API secret.
   xamanApiKey: "",
   // Public chain endpoints for the read-only WebAuth connection. Testnet is the default.

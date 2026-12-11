@@ -15,6 +15,7 @@ import { getClient } from "../lib/ledger.js"
 import { fetchReserves } from "../lib/verify.js"
 import { fundingGuide } from "../lib/reserves.js"
 import { copyText, el, field, fill, statusBox, txPreview } from "../ui/dom.js"
+import { contactBlock } from "../ui/contact.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
 
@@ -60,6 +61,7 @@ function render() {
         el("a", { href: "./learn.html#why-now" }, "Why now: how payments are changing"),
       ]),
       expectBox(),
+      contactBlock(),
     ]),
     order?.payment ? paidCard(order) : formCard(draft || order || {}),
     order && !order.payment ? payCard(order) : null,
