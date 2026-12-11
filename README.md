@@ -45,14 +45,14 @@ Xaman only sends people back to origins you list.
 
 1. In the same application on [apps.xumm.dev](https://apps.xumm.dev), find **Origin / Redirect URIs**.
 2. Put each origin on its own line. Include every address you will actually use:
+   - `https://weststarlaunch.com`
    - `http://localhost:5173`
    - `http://127.0.0.1:5173`
-   - Your GitHub Pages origin, once you have it, such as `https://yourname.github.io`
 3. Save.
 
-An origin is the scheme, host, and port. `http://localhost:5173` and `https://yourname.github.io` are different. Opening the HTML file directly (`file://`) will not work with Xaman.
+An origin is the scheme, host, and port. `https://weststarlaunch.com` and `http://localhost:5173` are different. Opening the HTML file directly (`file://`) will not work with Xaman.
 
-While you are only practicing, you can skip the GitHub origin and add it after the first deploy.
+The live site is [https://weststarlaunch.com](https://weststarlaunch.com). The publish folder includes a `CNAME` file with `weststarlaunch.com`, which is what GitHub Pages uses for that domain. Point the domain's DNS at GitHub Pages from GoDaddy. The package-fee payment is always a Mainnet payment, even while the token-setup toggle stays on Testnet.
 
 ## 2. Run it on your computer
 
@@ -85,8 +85,8 @@ The website does not include this script, and it never asks a customer to do thi
 3. On GitHub, open **Settings → Pages**.
 4. Under **Build and deployment**, set **Source** to **GitHub Actions**.
 5. Open the **Actions** tab and wait until **Deploy GitHub Pages** finishes.
-6. GitHub shows the site URL, usually `https://yourname.github.io/your-repo/` or `https://yourname.github.io/`.
-7. Add that origin (not the full page path) to the Xaman allowed origins from step 1, and save.
+6. The live address is [https://weststarlaunch.com](https://weststarlaunch.com). The build writes `CNAME` into the published folder.
+7. Add `https://weststarlaunch.com` to the Xaman allowed origins from step 1, and save.
 8. Open the live site on your phone and confirm the Testnet banner, the order form, and that **Connect Xaman** opens Xaman.
 
 The workflow file is `.github/workflows/pages.yml`. It runs the unit tests, builds the site, and publishes the `dist` folder. It does not run the Testnet script.
@@ -98,13 +98,13 @@ npm run build
 npm run preview
 ```
 
-Assets use relative paths, so the same build works at a user site (`https://yourname.github.io/`) and a project site (`https://yourname.github.io/your-repo/`).
+Assets use relative paths, and the canonical and social links use `https://weststarlaunch.com`.
 
 ## How a customer uses it
 
 1. They stay on **Testnet** while learning. The banner is always visible. The same toggle selects the XRP Ledger network and the XPR Network used by Connect WebAuth.
 2. They order the one launch package. The fee is a flat amount of XRP from `feeXrp`. The page says that the dollar value moves with the XRP price, and that they still need their own XRP for reserves, transaction fees, and the liquidity they add.
-3. They connect Xaman and approve an XRP payment of that fee. The memo is the order id. Their email is not written on the ledger. The site waits until the ledger validates the payment.
+3. They connect Xaman and approve a **Mainnet** XRP payment of that fee to the address in `feeAddress`. The page stays on Testnet for practice setup, but the fee itself is never sent on Testnet. The memo is the order id. Their email is not written on the ledger. The site waits until the Mainnet ledger validates the payment. The pay button stays off until `xamanApiKey` is set.
 4. They copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
 5. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
 6. For the XPR part of the same package they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.

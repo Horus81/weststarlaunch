@@ -47,6 +47,11 @@ const pages = {
   },
 }
 
+function pageUrl(filename) {
+  const path = !filename || filename === "index.html" ? "" : filename
+  return `${siteConfig.siteUrl}/${path}`
+}
+
 function htmlBrand() {
   return {
     name: "html-brand",
@@ -60,7 +65,9 @@ function htmlBrand() {
         .replaceAll("__SITE_NAME__", siteConfig.siteName)
         .replace(
           "</head>",
-          `<meta property="og:image" content="./hero/ace-og.jpg">
+          `<link rel="canonical" href="${pageUrl(name)}">
+  <meta property="og:url" content="${pageUrl(name)}">
+  <meta property="og:image" content="${siteConfig.siteUrl}/hero/ace-og.jpg">
   <meta property="og:image:alt" content="West Star Launch Ace of Swords">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>`,

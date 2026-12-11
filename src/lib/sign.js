@@ -47,8 +47,14 @@ export async function disconnectProvider() {
 export async function requestSignature({ purpose, label, tx, instruction, networkId = getNetworkId() }) {
   const session = await readSession()
   if (!session?.account) throw new Error("Connect a wallet first.")
-  if (session.networkId && session.networkId !== networkId) {
-    throw new Error(`Your wallet is on ${session.networkId}, and this page is set to ${networkId}. Switch one of them before you sign.`)
+  if (purpose === "fee" && networkId !== "mainnet") {
+    throw new Error("The service fee is a Mainnet payment. It is not sent on Testnet.")
+  }
+  const xamanFee = purpose === "fee" && session.provider === "xaman"
+  if (!xamanFee && session.networkId && session.networkId !== networkId) {
+    throw new Error(purpose === "fee"
+      ? "The service fee is a real Mainnet payment. Switch your wallet to Mainnet before you sign. It is not sent on Testnet."
+      : `Your wallet is on ${session.networkId}, and this page is set to ${networkId}. Switch one of them before you sign.`)
   }
   if (session.provider !== "xaman" && tx.Account && tx.Account !== session.account) {
     throw new Error("This step has to be signed by a different account. Switch to that account in your wallet, then connect again.")

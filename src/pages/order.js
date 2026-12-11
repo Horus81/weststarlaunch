@@ -4,13 +4,14 @@ import { learnPage } from "../../content/learn.js"
 import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
 import { whyNow } from "../../content/why-now.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
-import { describeFee, serviceAmount } from "../lib/fee.js"
+import { describeFee, feePaymentPlan, serviceAmount } from "../lib/fee.js"
 import { normalizeIssuedValue } from "../lib/amount.js"
 import { getNetworkId, clearDraft, clearOrder, clearSignResult, loadDraft, loadOrder, loadPending, loadSignResult, saveDraft, saveOrder } from "../lib/storage.js"
 import { NETWORKS } from "../lib/network.js"
 import { createOrderId, safeMediaSrc } from "../lib/order.js"
 import { requestSignature } from "../lib/sign.js"
-import { buildFeePayment, encodeDomain, feeMemo } from "../lib/transactions.js"
+import { xamanKeyReady } from "../lib/xaman.js"
+import { encodeDomain, feeMemo } from "../lib/transactions.js"
 import { getClient } from "../lib/ledger.js"
 import { fetchReserves } from "../lib/verify.js"
 import { fundingGuide } from "../lib/reserves.js"
@@ -74,9 +75,9 @@ function expectBox() {
   return el("section", { class: "card", id: "what-youll-pay" }, [
     el("h2", {}, "What you'll pay and what to expect"),
     el("ul", { class: "plain" }, [
-      el("li", {}, amount
-        ? `The package fee is ${amount} XRP, paid to West Star Launch. It is one flat fee. Its dollar value moves when the price of XRP moves. The address is shown before you sign.`
-        : "The package fee will be shown here before you sign. It is one flat fee in XRP, so its dollar value moves with the price of XRP."),
+      el("li", {}, amount && describeFee().address
+        ? `The package fee is ${amount} XRP, paid on Mainnet to ${describeFee().address}. It is one flat fee. Its dollar value moves when the price of XRP moves. It is not sent on Testnet. You will see this amount and address again before you sign.`
+        : "The package fee will be shown here before you sign. It is one flat fee in XRP, paid on Mainnet, so its dollar value moves with the price of XRP. It is not sent on Testnet."),
       el("li", {}, reserveLine()),
       el("li", {}, "The ledger also charges a small transaction fee each time you sign. That fee is separate from the package, and it is tiny next to the reserve."),
       el("li", {}, poolLine()),
@@ -188,32 +189,33 @@ function formCard(values = {}) {
 function payCard(order) {
   const service = order.service || "package"
   const fee = describeFee(siteConfig, service)
-  const network = NETWORKS[order.network] || NETWORKS.testnet
-  const wrongNetwork = getNetworkId() !== order.network
-  const memo = feeMemo(`${order.id}-${service}`, order.network)
-  const tx = fee.ok && session?.account
-    ? buildFeePayment({ account: session.account, destination: fee.address, drops: fee.drops, memo })
+  const xamanReady = xamanKeyReady()
+  const memo = feeMemo(`${order.id}-${service}`, "mainnet")
+  const plan = fee.ok && session?.account
+    ? feePaymentPlan({ account: session.account, memo })
     : null
   return el("section", { class: "card" }, [
     el("h2", {}, "Pay the service fee"),
-    el("p", {}, `Order ${order.id}. Service: ${serviceLabel(service)}. The public memo will be ${memo}. Your email is not included.`),
+    el("p", {}, `Order ${order.id}. The public memo will be ${memo}. Your email is not included.`),
     fee.ok ? el("p", { class: "fee-figure" }, [
       el("span", { class: "fee-amount" }, `${fee.amount} XRP`),
+      el("span", {}, "Mainnet payment to"),
       el("span", { class: "mono" }, fee.address),
     ]) : el("div", {}, [
       statusBox("wait", "Payment", "Payment isn't open yet. West Star Launch's XRP address will be shown here before you sign."),
       ...(import.meta.env?.DEV ? fee.gaps.map((gap) => statusBox("bad", "Config", gap)) : []),
     ]),
-    wrongNetwork ? statusBox("bad", "Network", `This order was saved on ${network.label}. Switch the toggle before you pay.`) : null,
-    !session ? statusBox("wait", "Wallet", "Connect the account that will pay the fee.") : null,
+    fee.ok ? el("p", {}, `This is a real Mainnet payment of ${fee.amount} XRP to ${fee.address}. It is not sent on Testnet. Token setup stays on ${NETWORKS[getNetworkId()].label} until you change the toggle.`) : null,
+    !xamanReady ? statusBox("wait", "Payment", "The pay button stays off until Xaman sign-in is turned on. The amount and address above are the Mainnet payment you will sign.") : null,
+    xamanReady && !session ? statusBox("wait", "Wallet", "Connect the account that will pay the fee.") : null,
     ...signatureBits("fee"),
-    tx ? txPreview(tx) : null,
+    plan ? txPreview(plan.tx) : null,
     el("div", { class: "actions" }, [
       el("button", {
         type: "button",
         class: "btn primary",
-        disabled: !fee.ok || !session || wrongNetwork || Boolean(loadPending()),
-        onClick: () => pay(order, fee, memo),
+        disabled: !fee.ok || !xamanReady || !session || Boolean(loadPending()),
+        onClick: () => pay(order, memo),
       }, `Pay ${fee.amount || ""} XRP`.trim()),
       el("button", { type: "button", class: "btn ghost", onClick: resetOrder }, "Start over"),
     ]),
@@ -221,20 +223,16 @@ function payCard(order) {
   ])
 }
 
-async function pay(order, fee, memo) {
+async function pay(order, memo) {
   clearSignResult()
   try {
+    const plan = feePaymentPlan({ account: session.account, memo })
     await requestSignature({
       purpose: "fee",
       label: "Service fee",
-      instruction: `Pay the ${siteConfig.siteName} service fee. The public memo is your order id. Your email is not on this transaction.`,
-      networkId: order.network,
-      tx: buildFeePayment({
-        account: session.account,
-        destination: fee.address,
-        drops: fee.drops,
-        memo,
-      }),
+      instruction: `Pay ${describeFee().amount} XRP on Mainnet to ${plan.tx.Destination}. The public memo is your order id. Your email is not on this transaction. This is not a Testnet payment.`,
+      networkId: plan.networkId,
+      tx: plan.tx,
     })
     render()
   } catch (error) {

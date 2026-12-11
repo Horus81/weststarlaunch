@@ -39,10 +39,11 @@ export const siteConfig = {
     success: "#8ee9c4",
     warning: "#e7d7a8",
   },
-  // One package fee, in XRP. Change this when the price changes.
+  // Live site. GitHub Pages reads public/CNAME. Xaman must allow this origin.
+  siteUrl: "https://weststarlaunch.com",
   feeXrp: "1000",
   // Public XRP classic address that receives the fee. It starts with r.
-  feeAddress: "",
+  feeAddress: "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N",
   contact: {
     email: "aquarianstar2018@gmail.com",
     label: "Email",
