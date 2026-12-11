@@ -12,7 +12,7 @@ export const siteConfig = {
   siteName: "West Star Launch",
   tagline: "A clear launch for your token, and a guided path onto XPR Network.",
   description:
-    "West Star Launch walks you through an XRPL token you control, and through creating your own XPR Network account for Metal X. You pay a service fee, then you sign in your own wallet.",
+    "West Star Launch is one package: an XRPL token you control, a toml file for it, AMM coaching, and a guided path onto XPR Network and Metal X. You pay a single fee in XRP, then you sign in your own wallet.",
   // Leave blank to hide the footer line. Our Story stays off while showOurStory is false.
   tribute: "",
   showOurStory: false,
@@ -39,11 +39,9 @@ export const siteConfig = {
     success: "#8ee9c4",
     warning: "#e7d7a8",
   },
-  // XRPL token launch fee, in XRP. Example: "25".
-  feeXrp: "",
-  // XPR Network and Metal X coaching fee, also paid in XRP. Example: "25".
-  feeXprXrp: "",
-  // Public XRP classic address that receives either fee. It starts with r.
+  // One package fee, in XRP. Change this when the price changes.
+  feeXrp: "1000",
+  // Public XRP classic address that receives the fee. It starts with r.
   feeAddress: "",
   contact: {
     email: "",

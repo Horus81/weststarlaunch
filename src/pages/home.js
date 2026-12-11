@@ -1,4 +1,5 @@
 import { siteConfig } from "../../site.config.js"
+import { packageIncludes } from "../../content/package.js"
 import { serviceAmount } from "../lib/fee.js"
 import { setupGaps } from "../lib/gaps.js"
 import { el, fill } from "../ui/dom.js"
@@ -8,8 +9,7 @@ const main = mountPage("home")
 setPageMeta({ title: siteConfig.siteName, description: siteConfig.description })
 
 const gaps = setupGaps()
-const xrplFee = serviceAmount("xrpl")
-const xprFee = serviceAmount("xpr")
+const fee = serviceAmount("package")
 const address = String(siteConfig.feeAddress || "").trim()
 
 fill(main, [
@@ -37,7 +37,7 @@ fill(main, [
         el("h1", {}, siteConfig.logo.wordmark),
         el("p", { class: "hero-sub" }, siteConfig.logo.mark),
         el("p", { class: "lede" }, siteConfig.tagline),
-        el("p", {}, "Two guided services. You keep every account. An XRPL token is signed in your wallet. An XPR Network account is created in the official WebAuth app, then used on Metal X."),
+        el("p", {}, "One package. You keep every account. The XRPL token is signed in your wallet. The XPR Network account is created in the official WebAuth app, then used on Metal X."),
         el("div", { class: "actions row" }, [
           el("a", { class: "btn primary", href: "./order.html" }, "Start an order"),
           el("a", { class: "btn ghost", href: "./xpr.html" }, "XPR and Metal X"),
@@ -46,16 +46,10 @@ fill(main, [
     ]),
   ]),
   el("section", { class: "card" }, [
-    el("h2", {}, "XRPL token launch"),
-    el("p", {}, "Issue a token on the XRP Ledger, deliver the supply to an account you hold, and learn the AMM. Every signature happens in Xaman, or in GemWallet or Crossmark if you use those."),
-    el("p", {}, feeLine(xrplFee, "feeXrp")),
-    el("a", { class: "text-link", href: "./setup.html" }, "Open the XRPL setup"),
-  ]),
-  el("section", { class: "card" }, [
-    el("h2", {}, "XPR Network and Metal X"),
-    el("p", {}, "Coaching for a WebAuth account you create yourself, a bridge deposit of XRP, and Metal X Lending. The connect button only reads your account name and public balances."),
-    el("p", {}, feeLine(xprFee, "feeXprXrp")),
-    el("a", { class: "text-link", href: "./xpr.html" }, "Open the XPR guide"),
+    el("h2", {}, "Launch package"),
+    el("p", {}, fee ? `One fee of ${fee} XRP covers the whole package.` : "The package fee is not set yet (feeXrp in site.config.js)."),
+    el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
+    el("a", { class: "text-link", href: "./order.html" }, "Order the package"),
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "You keep the keys"),
@@ -63,14 +57,15 @@ fill(main, [
       el("li", {}, "This site does not generate a wallet and it has nowhere to paste a recovery phrase."),
       el("li", {}, "XRPL transactions are signed in your wallet."),
       el("li", {}, "The XPR account is created at WebAuth.com or in the WebAuth app."),
-      el("li", {}, "The fee is an XRP payment you can read before you approve it."),
+      el("li", {}, "The fee is one XRP payment you can read before you approve it."),
     ]),
   ]),
   el("section", { class: "card" }, [
-    el("h2", {}, "Service fees"),
+    el("h2", {}, "The fee"),
     address
-      ? el("p", {}, ["Both fees are paid in XRP to ", el("span", { class: "mono" }, address), "."])
+      ? el("p", {}, ["The package fee is paid in XRP to ", el("span", { class: "mono" }, address), "."])
       : el("p", {}, "The receiving address is not filled in yet. It will show here, and again before you sign, once it is set in the config file."),
+    el("p", {}, "The fee is priced in XRP, so its dollar value changes with the price of XRP."),
     gaps.length ? el("p", { class: "hint" }, `Waiting on: ${gaps.join(", ")}.`) : null,
   ]),
   siteConfig.showOurStory ? el("section", { class: "card" }, [
@@ -78,8 +73,3 @@ fill(main, [
     el("a", { class: "text-link", href: "./story.html" }, "Read our story"),
   ]) : null,
 ])
-
-function feeLine(amount, field) {
-  if (!amount) return `The fee for this service is not set yet (${field} in site.config.js).`
-  return `The configured fee is ${amount} XRP.`
-}

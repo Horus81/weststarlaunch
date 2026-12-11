@@ -1,3 +1,5 @@
+import { packageIncludes } from "./package.js"
+
 /** FAQ copy. Edit the questions and answers here. */
 export const faqEntries = [
   {
@@ -10,7 +12,8 @@ export const faqEntries = [
   },
   {
     q: "What am I paying for?",
-    a: "You are paying the service fee shown before you sign. One fee is for the XRPL token launch. A separate fee is for XPR Network and Metal X coaching. Neither fee is an investment or a promise that a token or a loan will earn anything.",
+    a: "One package, and one fee in XRP. The amount is feeXrp in the config file. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
+    items: packageIncludes,
   },
   {
     q: "Why are there two accounts?",
@@ -38,10 +41,10 @@ export const faqEntries = [
   },
   {
     q: "What is the xrp-ledger.toml file?",
-    a: "It is a small text file you can publish on your own website so wallets can show your account and token details. The setup page can draft it. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
+    a: "It is a small public text file on your website so wallets can show your account and token details. Preparing and checking that file is part of the package. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
   },
   {
     q: "What is the XPR service?",
-    a: "It is coaching for an XPR Network account you create in WebAuth, a bridge deposit of XRP on Metal X, and an explanation of Metal X Lending. The connect button only reads a public account name and balances. Lending can liquidate collateral. Rates change. It is not a promise of interest.",
+    a: "It is coaching, included in the same package, for an XPR Network account you create in WebAuth, a bridge deposit of XRP on Metal X, and an explanation of Metal X Lending. The connect button only reads a public account name and balances. Lending can liquidate collateral. Rates change. It is not a promise of interest.",
   },
 ]

@@ -18,5 +18,6 @@ main.append(
   el("div", { class: "faq" }, faqEntries.map((entry) => el("details", {}, [
     el("summary", {}, entry.q),
     el("p", {}, entry.a),
+    entry.items ? el("ul", { class: "plain" }, entry.items.map((item) => el("li", {}, item))) : null,
   ]))),
 )

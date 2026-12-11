@@ -1,4 +1,5 @@
 import { siteConfig } from "../../site.config.js"
+import { packageIncludes } from "../../content/package.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
 import { describeFee, serviceAmount } from "../lib/fee.js"
 import { normalizeIssuedValue } from "../lib/amount.js"
@@ -7,6 +8,9 @@ import { NETWORKS } from "../lib/network.js"
 import { createOrderId, safeMediaSrc } from "../lib/order.js"
 import { requestSignature } from "../lib/sign.js"
 import { buildFeePayment, encodeDomain, feeMemo } from "../lib/transactions.js"
+import { getClient } from "../lib/ledger.js"
+import { fetchReserves } from "../lib/verify.js"
+import { fundingGuide } from "../lib/reserves.js"
 import { copyText, el, field, fill, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
@@ -21,12 +25,16 @@ const walletHost = el("div")
 const body = el("div")
 main.append(walletHost, body)
 let session = null
+let reserves = null
+let reserveError = ""
+let reservesLoading = true
 mountWallet(walletHost, (next) => {
   session = next
 })
 
 applyFeeResult()
 render()
+loadReserves()
 window.addEventListener("wgd-sign", (event) => {
   if (event.detail?.purpose !== "fee" && event.detail?.phase !== "done") return
   if (event.detail?.purpose === "fee" || event.detail?.result?.purpose === "fee") {
@@ -41,8 +49,10 @@ function render() {
   fill(body, [
     el("section", { class: "page-intro" }, [
       el("p", { class: "kicker" }, "Order"),
-      el("h1", {}, "Choose a service"),
+      el("h1", {}, "Launch package"),
       el("p", {}, "Your name and email stay in this browser. The ledger only sees the XRP payment and a short order id."),
+      el("p", {}, "The fee is priced in XRP, so its dollar value changes with the price of XRP. You also need your own XRP beyond this fee, for account reserves, the small transaction fees the ledger charges, and the XRP you choose to add to your pool."),
+      reserveNote(),
     ]),
     order?.payment ? paidCard(order) : formCard(draft || order || {}),
     order && !order.payment ? payCard(order) : null,
@@ -53,28 +63,21 @@ function render() {
 function formCard(values = {}) {
   const form = el("form", { class: "card", novalidate: "true" }, [
     el("h2", {}, values?.id ? "Order details" : "New order"),
-    el("fieldset", { class: "choice" }, [
-      el("legend", {}, "Service"),
-      radio("service", "xrpl", "XRPL token launch", (values.service || "xrpl") === "xrpl"),
-      radio("service", "xpr", "XPR Network account and Metal X setup coaching", values.service === "xpr"),
-      radio("service", "both", "Both services", values.service === "both"),
-      el("p", { class: "hint", id: "service-fee-hint" }, serviceFeeSentence(values.service || "xrpl")),
-    ]),
+    el("p", {}, serviceFeeSentence()),
+    el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
     field("Your name", input("customerName", "text", values.customerName, { autocomplete: "name", required: "true", maxlength: "80" })),
     field("Email", input("email", "email", values.email, { autocomplete: "email", required: "true", maxlength: "120" }), "Used only if you choose to email the order. It is not written on the ledger."),
-    el("div", { id: "token-fields", hidden: (values.service || "xrpl") === "xpr" }, [
-      field("Token name", input("tokenName", "text", values.tokenName, { maxlength: "40" }), "The display name. The ledger itself stores the ticker, not this sentence."),
-      field("Ticker", input("ticker", "text", values.ticker || values.tickerInput, { maxlength: "20", autocapitalize: "characters", spellcheck: "false" }), "Three characters such as WGD stay as a standard code. A longer name becomes a 40-character hex code."),
-      el("p", { class: "hint", id: "ticker-preview" }, "The code appears here as you type."),
-      field("Total supply", input("supply", "text", values.supply, { inputmode: "decimal" }), "The full amount the issuer will send to your distribution account."),
-      field("Domain (optional)", input("domain", "text", values.domain, { autocapitalize: "off", spellcheck: "false", placeholder: "example.com" }), "Published on the issuer account so it can match an xrp-ledger.toml file."),
-      field("Logo URL (optional)", input("logoUrl", "url", values.logoUrl, { placeholder: "https://" }), "Used in the toml note. It is not stored on the ledger."),
-      el("fieldset", { class: "choice" }, [
-        el("legend", {}, "Issuer account after the supply is sent"),
-        radio("blackhole", "no", "Keep the issuer active", !values.blackhole),
-        radio("blackhole", "yes", "I want the option to lock it permanently", Boolean(values.blackhole)),
-        el("p", { class: "hint" }, "Locking is a separate step with its own warning. Choosing it here does not lock anything yet."),
-      ]),
+    field("Token name", input("tokenName", "text", values.tokenName, { maxlength: "40" }), "The display name. The ledger itself stores the ticker, not this sentence."),
+    field("Ticker", input("ticker", "text", values.ticker || values.tickerInput, { maxlength: "20", autocapitalize: "characters", spellcheck: "false" }), "Three characters such as WGD stay as a standard code. A longer name becomes a 40-character hex code."),
+    el("p", { class: "hint", id: "ticker-preview" }, "The code appears here as you type."),
+    field("Total supply", input("supply", "text", values.supply, { inputmode: "decimal" }), "The full amount the issuer will send to your distribution account."),
+    field("Domain (optional)", input("domain", "text", values.domain, { autocapitalize: "off", spellcheck: "false", placeholder: "example.com" }), "Published on the issuer account so it can match an xrp-ledger.toml file."),
+    field("Logo URL (optional)", input("logoUrl", "url", values.logoUrl, { placeholder: "https://" }), "The custom logo for the package. It is not stored on the ledger."),
+    el("fieldset", { class: "choice" }, [
+      el("legend", {}, "Issuer account after the supply is sent"),
+      radio("blackhole", "no", "Keep the issuer active", !values.blackhole),
+      radio("blackhole", "yes", "I want the option to lock it permanently", Boolean(values.blackhole)),
+      el("p", { class: "hint" }, "Locking is a separate step with its own warning. Choosing it here does not lock anything yet."),
     ]),
     el("p", { class: "form-error", id: "form-error", role: "alert" }),
     el("div", { class: "actions" }, [
@@ -89,12 +92,6 @@ function formCard(values = {}) {
   }
   ticker.addEventListener("input", showTicker)
   showTicker()
-  form.addEventListener("change", () => {
-    const service = new FormData(form).get("service") || "xrpl"
-    form.querySelector("#token-fields").hidden = service === "xpr"
-    const hint = form.querySelector("#service-fee-hint")
-    if (hint) hint.textContent = serviceFeeSentence(service)
-  })
   form.addEventListener("input", () => saveDraft(readForm(form)))
   form.addEventListener("submit", (event) => {
     event.preventDefault()
@@ -122,7 +119,7 @@ function formCard(values = {}) {
 }
 
 function payCard(order) {
-  const service = order.service || "xrpl"
+  const service = order.service || "package"
   const fee = describeFee(siteConfig, service)
   const network = NETWORKS[order.network] || NETWORKS.testnet
   const wrongNetwork = getNetworkId() !== order.network
@@ -231,7 +228,7 @@ function readForm(form) {
   return {
     customerName: String(data.get("customerName") || "").trim(),
     email: String(data.get("email") || "").trim(),
-    service: String(data.get("service") || "xrpl"),
+    service: "package",
     tokenName: String(data.get("tokenName") || "").trim(),
     ticker: String(data.get("ticker") || "").trim(),
     supply: String(data.get("supply") || "").trim(),
@@ -244,42 +241,32 @@ function readForm(form) {
 function validate(input) {
   if (input.customerName.length < 1 || input.customerName.length > 80) return { error: "Enter your name." }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return { error: "Enter an email address." }
-  const service = ["xrpl", "xpr", "both"].includes(input.service) ? input.service : ""
-  if (!service) return { error: "Choose a service." }
-  const wantsToken = service !== "xpr"
-  let token = {
-    tokenName: "",
-    tickerInput: "",
-    currencyCode: "",
-    currencyForm: "",
-    supply: "",
-    domain: "",
-    logoUrl: "",
-    blackhole: false,
+  if (input.tokenName.length < 1 || input.tokenName.length > 40) return { error: "Enter a token name, up to 40 characters." }
+  const currency = encodeCurrencyCode(input.ticker)
+  if (!currency.ok) return { error: currency.error }
+  let supply = ""
+  try {
+    supply = normalizeIssuedValue(input.supply)
+  } catch (error) {
+    return { error: error.message }
   }
-  if (wantsToken) {
-    if (input.tokenName.length < 1 || input.tokenName.length > 40) return { error: "Enter a token name, up to 40 characters." }
-    const currency = encodeCurrencyCode(input.ticker)
-    if (!currency.ok) return { error: currency.error }
-    let supply = ""
+  if (input.domain) {
     try {
-      supply = normalizeIssuedValue(input.supply)
+      encodeDomain(input.domain)
     } catch (error) {
       return { error: error.message }
     }
-    if (input.domain) {
-      try {
-        encodeDomain(input.domain)
-      } catch (error) {
-        return { error: error.message }
-      }
-    }
-    let logoUrl = ""
-    if (input.logoUrl) {
-      logoUrl = safeMediaSrc(input.logoUrl)
-      if (!logoUrl.startsWith("https://")) return { error: "The logo URL must start with https://." }
-    }
-    token = {
+  }
+  let logoUrl = ""
+  if (input.logoUrl) {
+    logoUrl = safeMediaSrc(input.logoUrl)
+    if (!logoUrl.startsWith("https://")) return { error: "The logo URL must start with https://." }
+  }
+  return {
+    value: {
+      customerName: input.customerName,
+      email: input.email,
+      service: "package",
       tokenName: input.tokenName,
       tickerInput: currency.ticker,
       currencyCode: currency.code,
@@ -288,14 +275,6 @@ function validate(input) {
       domain: input.domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase(),
       logoUrl,
       blackhole: input.blackhole,
-    }
-  }
-  return {
-    value: {
-      customerName: input.customerName,
-      email: input.email,
-      service,
-      ...token,
     },
   }
 }
@@ -329,24 +308,46 @@ function input(name, type, value, attrs = {}) {
   return el("input", { name, id: name, type, value: value || "", ...attrs })
 }
 
-function serviceLabel(service) {
-  if (service === "xpr") return "XPR Network and Metal X coaching"
-  if (service === "both") return "XRPL token launch and XPR coaching"
-  return "XRPL token launch"
+function serviceLabel() {
+  return "Launch package"
 }
 
-function serviceFeeSentence(service) {
-  const amount = serviceAmount(service)
-  if (!amount) return "That fee is not set in site.config.js yet. You can still save the order. Payment stays off until the amount and address are filled in."
-  return `The fee for this choice is ${amount} XRP, paid to the address in site.config.js.`
+function serviceFeeSentence() {
+  const amount = serviceAmount("package")
+  if (!amount) return "The package fee is not set in site.config.js yet. You can still save the order. Payment stays off until the amount and address are filled in."
+  return `The package fee is ${amount} XRP, paid to the address in site.config.js.`
 }
 
-function nextLinks(order) {
-  const service = order.service || "xrpl"
+function nextLinks() {
   return [
-    service !== "xpr" ? el("a", { class: "btn primary", href: "./setup.html" }, "Continue to XRPL setup") : null,
-    service !== "xrpl" ? el("a", { class: "btn primary", href: "./xpr.html" }, "Open the XPR guide") : null,
+    el("a", { class: "btn primary", href: "./setup.html" }, "Continue to XRPL setup"),
+    el("a", { class: "btn ghost", href: "./liquidity.html" }, "Liquidity lesson"),
+    el("a", { class: "btn ghost", href: "./xpr.html" }, "XPR and Metal X guide"),
   ]
+}
+
+function reserveNote() {
+  if (reservesLoading) return el("p", {}, "Reading the current reserve from the ledger…")
+  if (reserveError || !reserves) {
+    return el("p", {}, "The reserve numbers could not be read just now. You still need your own XRP for the reserves, the ledger's transaction fees, and the XRP you put in the pool. The setup page reads the same figures.")
+  }
+  const guide = fundingGuide(reserves, "0")
+  const network = NETWORKS[getNetworkId()] || NETWORKS.testnet
+  return el("p", {}, `On ${network.label} right now, server_info reports a base reserve of ${reserves.baseXrp} XRP and an owner reserve of ${reserves.ownerXrp} XRP for each item an account owns. A working plan, before any XRP goes into the pool, is about ${guide.issuerMin} XRP on the issuer and ${guide.distributionMin} XRP on the distribution account. Those figures were just read from the ledger.`)
+}
+
+async function loadReserves() {
+  reservesLoading = true
+  try {
+    const client = await getClient(getNetworkId())
+    reserves = await fetchReserves(client)
+    reserveError = ""
+  } catch (error) {
+    reserveError = error.message || "The ledger did not respond."
+  } finally {
+    reservesLoading = false
+    render()
+  }
 }
 
 function radio(name, value, label, checked) {

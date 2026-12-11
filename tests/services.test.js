@@ -3,12 +3,12 @@ import { describe, it } from "node:test"
 import { serviceAmount } from "../src/lib/fee.js"
 
 describe("service fees", () => {
-  const config = { feeXrp: "10", feeXprXrp: "15" }
-
-  it("keeps the XRPL fee and the XPR coaching fee separate, and adds them when both are chosen", () => {
-    assert.equal(serviceAmount("xrpl", config), "10")
-    assert.equal(serviceAmount("xpr", config), "15")
-    assert.equal(serviceAmount("both", config), "25")
-    assert.equal(serviceAmount("both", { feeXrp: "10", feeXprXrp: "" }), "")
+  it("uses the single package fee in feeXrp", () => {
+    const config = { feeXrp: "1000", feeXprXrp: "15" }
+    assert.equal(serviceAmount("package", config), "1000")
+    assert.equal(serviceAmount("xrpl", config), "1000")
+    assert.equal(serviceAmount("xpr", config), "1000")
+    assert.equal(serviceAmount("both", config), "1000")
+    assert.equal(serviceAmount("package", { feeXrp: "" }), "")
   })
 })

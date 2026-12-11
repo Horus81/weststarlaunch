@@ -41,6 +41,10 @@ const pages = {
     title: `FAQ · ${siteConfig.siteName}`,
     description: `Questions about custody, fees, reserves, and the AMM at ${siteConfig.siteName}.`,
   },
+  "owner-toml.html": {
+    title: `Owner toml · ${siteConfig.siteName}`,
+    description: "Owner tool for preparing an xrp-ledger.toml file. Not part of the public menu.",
+  },
 }
 
 function htmlBrand() {

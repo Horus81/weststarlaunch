@@ -1,13 +1,14 @@
 # West Star Launch
 
-A static website for a one-person service with two offers:
+A static website for a one-person launch package:
 
-- An XRPL token the customer issues in their own wallet, plus an AMM lesson.
+- An XRPL token the customer issues in their own wallet, including the logo, the supply, and an `xrp-ledger.toml` file.
+- AMM liquidity coaching.
 - Coaching for an XPR Network account the customer creates in WebAuth, then uses on Metal X.
 
 The customer creates their own Xaman wallet and their own WebAuth account. This site does not generate, ask for, or store secret keys, seeds, or recovery phrases.
 
-The name, colors, both fees, XRP address, contact email, and Xaman public API key live in `site.config.js`. The XPR guide copy lives in `content/xpr.js`.
+The name, colors, the single package fee, XRP address, contact email, and Xaman public API key live in `site.config.js`. The XPR guide copy lives in `content/xpr.js`. The checklist of what the package includes lives in `content/package.js`.
 
 ## What you need to fill in
 
@@ -17,14 +18,13 @@ Open `site.config.js` and set:
 | --- | --- |
 | `siteName`, `tagline`, `logo`, `colors` | Already set for West Star Launch. Change any of them if you want. |
 | `xamanApiKey` | The **public** API key from the Xaman developer console. Not the secret. |
-| `feeXrp` | The XRPL token-launch fee in XRP, such as `"25"`. |
-| `feeXprXrp` | The XPR Network and Metal X coaching fee, also in XRP. |
-| `feeAddress` | Your public XRP address. It starts with `r`. Both fees are paid here. |
+| `feeXrp` | The one package fee, in XRP. It is `"1000"` unless you change it. |
+| `feeAddress` | Your public XRP address. It starts with `r`. The package fee is paid here. |
 | `contact.email` | The email customers can use to send you an order summary. |
 | `showOurStory` | `false` for now. Set it to `true` later if you want `content/our-story.js` linked again. |
 | `xpr.testnet` and `xpr.mainnet` | Public chain id and RPC for the read-only WebAuth connection. Already filled from the XPR docs. |
 
-Until the fees, address, and API key are filled in, the site still opens and says what is missing. Payment stays off until the amount for the chosen service and the address are real.
+Until the fee, address, and API key are filled in, the site still opens and says what is missing. Payment stays off until `feeXrp` and the address are real. The address and email start empty. `feeXrp` is already `1000`.
 
 ## 1. Get a free Xaman API key
 
@@ -100,11 +100,11 @@ Assets use relative paths, so the same build works at a user site (`https://your
 ## How a customer uses it
 
 1. They stay on **Testnet** while learning. The banner is always visible. The same toggle selects the XRP Ledger network and the XPR Network used by Connect WebAuth.
-2. They choose a service on the order page: XRPL token launch, XPR Network and Metal X coaching, or both.
-3. They connect Xaman and approve an XRP payment of the matching fee. The memo is the order id plus the service. Their email is not written on the ledger. The site waits until the ledger validates the payment.
-4. For an XRPL launch they copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
+2. They order the one launch package. The fee is a flat amount of XRP from `feeXrp`. The page says that the dollar value moves with the XRP price, and that they still need their own XRP for reserves, transaction fees, and the liquidity they add.
+3. They connect Xaman and approve an XRP payment of that fee. The memo is the order id. Their email is not written on the ledger. The site waits until the ledger validates the payment.
+4. They copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
 5. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
-6. For the XPR service they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.
+6. For the XPR part of the same package they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.
 
 Switching the toggle to **Mainnet** asks for confirmation. Mainnet uses real XRP and the live XPR Network.
 
