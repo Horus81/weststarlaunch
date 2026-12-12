@@ -432,7 +432,7 @@ input, textarea {
 .check.fail { border-color: color-mix(in srgb, var(--danger) 75%, var(--line)); }
 .check.fail strong { color: #ffb4c0; }
 
-#what-youll-pay, #why-now { scroll-margin-top: 5rem; }
+#what-youll-pay, #why-now, #calculator { scroll-margin-top: 5rem; }
 
 .founder-note {
   margin-top: 1.25rem;
@@ -604,3 +604,13 @@ pre, .toml {
   .ace-card { width: min(100%, 280px); flex: none; }
 }
 
+
+/* Starting price calculator */
+.calc-stats { grid-template-columns: 1fr; }
+.calc-stats dd { overflow-wrap: anywhere; }
+.calc-stats dt { margin-top: 0.2rem; }
+.calc-note { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.82rem; font-weight: 400; }
+#calculator h3 { margin-top: 1.1rem; font-size: 1.15rem; }
+@media (min-width: 800px) {
+  .calc-stats { grid-template-columns: 1fr 1fr; gap: 0.5rem 1.5rem; }
+}

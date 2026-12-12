@@ -11,6 +11,7 @@ import { requestSignature } from "../lib/sign.js"
 import { el, field, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+import { calculatorCard } from "../ui/calculator.js"
 
 const main = mountPage("liquidity")
 setPageMeta({
@@ -30,6 +31,7 @@ main.append(
     el("h2", {}, section.heading),
     ...section.paragraphs.map((paragraph) => el("p", {}, paragraph)),
   ])),
+  calculatorCard(),
   walletHost,
   toolHost,
 )

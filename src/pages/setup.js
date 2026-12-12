@@ -93,6 +93,7 @@ function paintReserves(reserves) {
       stat("Distribution, plan on", `${guide.distributionMin} XRP`),
     ]),
     el("p", { class: "hint" }, `Each account must keep the base reserve. Each trust line or similar item adds an owner reserve, charged to whichever account owns it. The distribution plan includes two of those (the token trust line, and later the LP token) plus ${guide.bufferXrp} XRP of margin. XRP you put in a pool is extra. You cannot spend the reserve itself.`),
+    el("p", { class: "hint" }, ["Deciding how many tokens to pair with how much XRP? Try the ", el("a", { href: "./liquidity.html#calculator" }, "starting price calculator"), "."]),
   ]))
 }
 
