@@ -1,4 +1,5 @@
 import { liquidityLesson } from "../../content/liquidity.js"
+import { isPaid } from "../lib/payment.js"
 import { siteConfig } from "../../site.config.js"
 import { dropsToXrp, normalizeIssuedValue, xrpToDrops } from "../lib/amount.js"
 import { encodeCurrencyCode } from "../lib/currency.js"
@@ -54,11 +55,11 @@ window.addEventListener("wgd-sign", (event) => {
 
 function paintTool() {
   const order = loadOrder()
-  const paid = order?.payment?.engineResult === "tesSUCCESS"
+  const paid = isPaid(order)
   toolHost.replaceChildren(el("section", { class: "card" }, [
     el("h2", {}, "Sign the pool"),
     el("p", {}, "Use the distribution account: it should hold the token and the XRP you are adding. The issuer needs Default Ripple on before the first signature will succeed."),
-    paid ? null : statusBox("wait", "Fee", "The lesson is free to read. The signatures below open after the service fee validates."),
+    paid ? null : statusBox("wait", "Fee", "The lesson is free to read. The signatures below open after the service fee is paid."),
     field("Issuer address", textInput("lp-issuer", order?.issuer || "")),
     field("Ticker or 40-character code", textInput("lp-ticker", order?.tickerInput || order?.currencyCode || "")),
     field("Token amount", textInput("lp-token", "", { inputmode: "decimal" })),
@@ -150,8 +151,8 @@ async function refreshPosition() {
 async function sendPool(kind) {
   const order = loadOrder()
   const errorNode = toolHost.querySelector("#lp-error")
-  if (order?.payment?.engineResult !== "tesSUCCESS") {
-    errorNode.textContent = "Validate the service fee before signing a pool transaction."
+  if (!isPaid(order)) {
+    errorNode.textContent = "Pay the service fee before signing a pool transaction."
     return
   }
   if (getNetworkId() !== order.network) {

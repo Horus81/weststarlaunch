@@ -20,14 +20,15 @@ Open `site.config.js` and set:
 | --- | --- |
 | `siteName`, `tagline`, `logo`, `colors` | Already set for West Star Launch. Change any of them if you want. |
 | `xamanApiKey` | The **public** API key from the Xaman developer console. Not the secret. |
-| `feeXrp` | The one package fee, in XRP. It is `"1000"` unless you change it. |
-| `feeAddress` | Your public XRP address. It starts with `r`. The package fee is paid here. |
+| `feeUsd` | The one package fee, in US dollars. It is `"1000"`. `xpmarketListingUsd` (`"300"`) is the part of it that pays for the customer's XPMarket logo listing. |
+| `payment` | Every way to pay: the XRP buffer percent, the accepted XRPL tokens (Circle USDC and Ripple RLUSD, each with its issuer and hex currency code), the Ethereum USDC address and contract, and the XPR Network account and tokens. Only these are accepted. |
+| `feeAddress` | Your public XRP address. It starts with `r`. XRP, USDC and RLUSD on the XRP Ledger are paid here. |
 | `contact.email` | The email customers can use to send you an order summary. Leave it blank and the email line stays hidden. |
 | `contactPhone` | Your mobile number. A US number such as `"+1 314 635 8326"` is shown as `(314) 635-8326`. Leave it blank and the phone and text links stay hidden. |
 | `showOurStory` | `false` for now. Set it to `true` later if you want `content/our-story.js` linked again. |
 | `xpr.testnet` and `xpr.mainnet` | Public chain id and RPC for the read-only WebAuth connection. Already filled from the XPR docs. |
 
-`feeXrp`, `feeAddress`, the contact email and phone, and the public `xamanApiKey` are already set. Leave the API secret out of this project. Payment stays off only if the fee amount or the receiving address is removed.
+`feeUsd`, `feeAddress`, `payment`, the contact email and phone, and the public `xamanApiKey` are already set. Leave the API secret out of this project. XRP, USDC and RLUSD payments stay off only if the fee amount or the receiving address is removed.
 
 ## 1. Get a free Xaman API key
 
@@ -88,7 +89,7 @@ After the GitHub repository exists:
 5. Return to **Settings → Pages**. In **Custom domain**, enter `weststarlaunch.com` and save. The published `CNAME` file sets the same name.
 6. When GitHub finishes the domain check, turn on **Enforce HTTPS** and save.
 7. Add `https://weststarlaunch.com` to the Xaman allowed origins from step 1, and save.
-8. Open the live site on your phone and confirm the Testnet banner, the order form, and that **Pay 1000 XRP** opens Xaman for a Mainnet payment.
+8. Open the live site on your phone and confirm the order form and the payment options. Check that **Pay with Xaman** opens Xaman for a Mainnet payment.
 
 The workflow does not run the Testnet script.
 
@@ -104,8 +105,14 @@ Assets use relative paths, and the canonical and social links use `https://wests
 ## How a customer uses it
 
 1. They stay on **Testnet** while learning. The banner is always visible. The same toggle selects the XRP Ledger network and the XPR Network used by Connect WebAuth.
-2. They order the one launch package. The fee is a flat amount of XRP from `feeXrp`. The page says that the dollar value moves with the XRP price, and that they still need their own XRP for reserves, transaction fees, and the liquidity they add.
-3. They tap **Pay 1000 XRP**. The page shows 1000 XRP and the Mainnet address before Xaman opens. They approve that Mainnet payment in Xaman. The page stays on Testnet for practice setup, but the fee itself is never sent on Testnet. The memo is the order id. Their email is not written on the ledger. The site waits until the Mainnet ledger validates the payment. Sign-in returns to `https://weststarlaunch.com`.
+2. They order the one launch package. The fee is $1,000 and includes their XPMarket logo listing ($300 value, paid by West Star Launch). They still need their own XRP for reserves, transaction fees, and the liquidity they add.
+3. They pick one way to pay. Each option has a red warning box with the exact network, coin, issuer or contract, address and memo, and a copy button.
+   - **XRP on the XRP Ledger.** The amount is $1,000 at the live XRP price (CoinGecko, then Bitstamp, then Kraken, never older than 3 minutes) plus a 1% buffer, rounded up to 0.01 XRP. It is locked when they tap pay and saved with the order. With no live price this option is off.
+   - **USDC (Circle) or RLUSD (Ripple) on the XRP Ledger.** 1,000 of the token, from the issuer in `site.config.js` only. The page reads the receiving account's trust lines and switches an option off if the account has no trust line for that issuer yet.
+   - **Sign and check.** XRP Ledger payments are signed in Xaman with the order id as the memo. After the ledger validates the payment, the page reads it back and checks the destination, the sender, the memo, the currency and issuer, and that `delivered_amount` is at least what was required. Only then is the order marked paid.
+   - **USDC on Ethereum, and XMD or XUSDT on XPR Network.** The customer ticks "I understand I must use this exact network" before the address shows. They send from their own wallet and paste the transaction hash or id. The order is saved as payment submitted, awaiting the owner's confirmation, and setup opens. Check each one on Etherscan or the XPR explorer yourself.
+   The site has no server, so a browser check is not proof. Always confirm manual payments, and confirm XRP Ledger payments on the ledger, before you do paid work.
+   Their email is not written on the ledger. Sign-in returns to `https://weststarlaunch.com`.
 4. They copy two public addresses from Xaman, an issuer and a distribution account. The setup page reads the current base reserve and owner reserve from the ledger, then they sign Default Ripple, the trust line, the supply, and, only if they confirm it, the permanent issuer lock.
 5. The liquidity page explains LP tokens, the trading fee, and impermanent loss, then they sign `AMMCreate` and, if they want, `AMMDeposit` or `AMMWithdraw`.
 6. For the XPR part of the same package they create the account themselves at [WebAuth.com](https://webauth.com) or in the WebAuth app. The guide links the official bridge and Metal X Lending pages. Connect WebAuth only displays the account name and public XPR and XXRP balances.

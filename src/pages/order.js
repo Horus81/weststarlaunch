@@ -4,9 +4,13 @@ import { learnPage } from "../../content/learn.js"
 import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
 import { whyNow } from "../../content/why-now.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
-import { describeFee, feePaymentPlan, serviceAmount } from "../lib/fee.js"
-import { normalizeIssuedValue } from "../lib/amount.js"
-import { getNetworkId, clearDraft, clearOrder, clearSignResult, loadDraft, loadOrder, loadPending, loadSignResult, saveDraft, saveOrder } from "../lib/storage.js"
+import { describeFee, feePaymentPlan, tokenPaymentPlan } from "../lib/fee.js"
+import { dropsToXrp, normalizeIssuedValue } from "../lib/amount.js"
+import { fetchXrpUsd } from "../lib/price.js"
+import {
+  checkFeePayment, extractTxId, formatUsd, formatXrpAmount, isAwaiting, priceUsable, tokenIntent, xrpIntent, xrpQuote,
+} from "../lib/payment.js"
+import { getNetworkId, clearDraft, clearOrder, clearSignResult, loadDraft, loadOrder, loadPending, loadSignResult, saveDraft, saveOrder, saveSignResult } from "../lib/storage.js"
 import { NETWORKS } from "../lib/network.js"
 import { createOrderId, safeMediaSrc } from "../lib/order.js"
 import { connectProvider, requestSignature } from "../lib/sign.js"
@@ -19,6 +23,19 @@ import { copyText, el, field, fill, statusBox, txPreview } from "../ui/dom.js"
 import { contactBlock } from "../ui/contact.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+
+const ALERT_LINE = "Double-check the address. Crypto payments can't be reversed."
+let priceQuote = null
+let priceError = ""
+let priceLoading = true
+let verifying = false
+let verifyError = ""
+let ackEth = false
+let ackXpr = false
+let xprSymbol = "XMD"
+const typed = { eth: "", xpr: "" }
+const manualError = { eth: "", xpr: "" }
+const tokenLines = {}
 
 const main = mountPage("order")
 setPageMeta({
@@ -38,14 +55,14 @@ mountWallet(walletHost, (next) => {
   render()
 })
 
-applyFeeResult()
 render()
+applyFeeResult()
 loadReserves()
 window.addEventListener("wgd-sign", (event) => {
   if (event.detail?.purpose !== "fee" && event.detail?.phase !== "done") return
   if (event.detail?.purpose === "fee" || event.detail?.result?.purpose === "fee") {
-    applyFeeResult()
     render()
+    applyFeeResult()
   }
 })
 
@@ -56,7 +73,7 @@ function render() {
     el("section", { class: "page-intro" }, [
       el("p", { class: "kicker" }, "Order"),
       el("h1", {}, "Launch package"),
-      el("p", {}, "Your name and email stay in this browser. The ledger only sees the XRP payment and a short order id."),
+      el("p", {}, "Your name and email stay in this browser. A payment on a blockchain only shows your wallet, the amount and a short order id."),
       el("p", { id: "why-teaser" }, [
         whyNow.teaser,
         " ",
@@ -72,13 +89,11 @@ function render() {
 }
 
 function expectBox() {
-  const amount = serviceAmount("package")
   return el("section", { class: "card", id: "what-youll-pay" }, [
     el("h2", {}, "What you'll pay and what to expect"),
     el("ul", { class: "plain" }, [
-      el("li", {}, amount && describeFee().address
-        ? `The package fee is ${amount} XRP, paid on Mainnet to ${describeFee().address}. It is one flat fee. Its dollar value moves when the price of XRP moves. It is not sent on Testnet. You will see this amount and address again before you sign.`
-        : "The package fee will be shown here before you sign. It is one flat fee in XRP, paid on Mainnet, so its dollar value moves with the price of XRP. It is not sent on Testnet."),
+      el("li", {}, "The package fee is $1,000. It is one flat fee. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket."),
+      el("li", {}, "You can pay in XRP, USDC or RLUSD on the XRP Ledger, USDC on Ethereum, or XMD or XUSDT on XPR Network. Each option shows its exact network, coin, address and a warning. The XRP amount is the dollar fee at the live price plus a 1% buffer, and it is locked when you tap Pay."),
       el("li", {}, reserveLine()),
       el("li", {}, "The ledger also charges a small transaction fee each time you sign. That fee is separate from the package, and it is tiny next to the reserve."),
       el("li", {}, poolLine()),
@@ -89,13 +104,13 @@ function expectBox() {
     el("h3", {}, "After you order"),
     el("ol", { class: "plain" }, [
       el("li", {}, "You save the order: your name, email, token details, and the clawback and escrow choices. Those choices start off."),
-      el("li", {}, "You connect your wallet and approve the package fee. Nothing is spent until you approve it, and the page waits until the ledger validates the payment."),
+      el("li", {}, "You pick one way to pay. For XRP, USDC or RLUSD on the XRP Ledger you approve the payment in Xaman, and the page checks the ledger for the right destination, coin, issuer and amount before it counts. For USDC on Ethereum or XMD or XUSDT on XPR Network you send from your own wallet and paste the transaction id. That order waits for the owner to confirm it, and setup is open meanwhile."),
       el("li", {}, "You copy two public addresses from Xaman, an issuer and a distribution account, and you sign each setup step yourself."),
       el("li", {}, "The liquidity page explains the pool. If you add liquidity, you choose the amounts and you sign that too."),
       el("li", {}, "The XPR Network and Metal X part is coaching. You create the WebAuth account yourself."),
       el("li", {}, "We prepare the toml file. You publish it only if you have a site, or you decide to get one."),
     ]),
-    el("p", {}, el("a", { href: xpmarketSite, rel: "noopener noreferrer" }, "XPMarket, for the current logo-refresh price")),
+    el("p", {}, el("a", { href: xpmarketSite, rel: "noopener noreferrer" }, "XPMarket")),
   ])
 }
 
@@ -187,71 +202,381 @@ function formCard(values = {}) {
   return form
 }
 
+// ---- Payment options -------------------------------------------------------------------------
+function payConfig() {
+  return siteConfig.payment || {}
+}
+
+function repaintPay() {
+  const host = document.getElementById("pay-card")
+  const order = loadOrder()
+  if (host && order && !order.payment) host.replaceWith(payCard(order))
+}
+
+async function refreshPrice() {
+  try {
+    priceQuote = await fetchXrpUsd()
+    priceError = ""
+  } catch (error) {
+    priceError = error?.message || "No price source answered."
+  }
+  priceLoading = false
+  repaintPay()
+}
+
+async function loadTokenLines() {
+  const address = siteConfig.feeAddress
+  for (const token of payConfig().xrplTokens || []) {
+    try {
+      const client = await getClient("mainnet")
+      const response = await client.request({ command: "account_lines", account: address, peer: token.issuer, ledger_index: "validated" })
+      const line = (response.result.lines || []).find((item) => String(item.currency).toUpperCase() === token.currency)
+      tokenLines[token.id] = line && Number(line.limit) > 0 ? "ok" : "missing"
+    } catch {
+      tokenLines[token.id] = "unknown"
+    }
+  }
+  repaintPay()
+}
+
+refreshPrice()
+loadTokenLines()
+setInterval(() => {
+  refreshPrice()
+}, 45000)
+
+function copyButton(value, label) {
+  return el("button", {
+    type: "button",
+    class: "btn ghost copy",
+    ariaLabel: "Copy " + (label || "value"),
+    onClick: (event) => copyText(value, event.currentTarget),
+  }, "Copy")
+}
+
+function factRow(label, value, { copy = false, mono = false } = {}) {
+  return [
+    el("dt", {}, label),
+    el("dd", {}, [
+      el("span", { class: mono ? "mono" : "" }, value),
+      copy ? copyButton(value, label) : null,
+    ]),
+  ]
+}
+
+// The high-contrast box that sits at the top of every payment option.
+function warnBox(title, lines, facts) {
+  return el("div", { class: "warn-box", role: "alert" }, [
+    el("p", { class: "warn-title" }, "WARNING: " + title),
+    el("ul", { class: "warn-list" }, [...lines, ALERT_LINE].map((line) => el("li", {}, line))),
+    el("dl", { class: "warn-facts" }, facts),
+  ])
+}
+
 function payCard(order) {
-  const service = order.service || "package"
-  const fee = describeFee(siteConfig, service)
-  const xamanReady = xamanKeyReady()
-  const memo = feeMemo(`${order.id}-${service}`, "mainnet")
-  const plan = fee.ok && session?.account
-    ? feePaymentPlan({ account: session.account, memo })
-    : null
-  return el("section", { class: "card" }, [
-    el("h2", {}, "Pay the service fee"),
-    el("p", {}, `Order ${order.id}. The public memo will be ${memo}. Your email is not included.`),
-    fee.ok ? el("p", { class: "fee-figure" }, [
-      el("span", { class: "fee-amount" }, `${fee.amount} XRP`),
-      el("span", {}, "Mainnet payment to"),
-      el("span", { class: "mono" }, fee.address),
-    ]) : el("div", {}, [
-      statusBox("wait", "Payment", "Payment isn't open yet. West Star Launch's XRP address will be shown here before you sign."),
+  const fee = describeFee()
+  const memo = feeMemo(order.id + "-" + (order.service || "package"), "mainnet")
+  const pending = loadPending()
+  const waiting = pending?.purpose === "fee"
+  const usd = fee.amount
+  const listing = siteConfig.xpmarketListingUsd
+  return el("section", { class: "card", id: "pay-card" }, [
+    el("h2", {}, "Pay the " + formatUsd(usd) + " fee"),
+    el("p", {}, "Order " + order.id + ". The order id is the memo on every payment: " + memo + ". Your email is not included."),
+    el("p", {}, "The fee is " + formatUsd(usd) + ". Includes your XPMarket logo listing (" + formatUsd(listing) + " value). We pay XPMarket for you so your logo shows up on XPMarket."),
+    el("p", { class: "warn-note" }, "Pick ONE way to pay. Each option below lists the exact network, coin and address. " + ALERT_LINE),
+    fee.ok ? null : el("div", {}, [
+      statusBox("wait", "Payment", "Payment isn't open yet. The fee settings need attention before anyone can pay."),
       ...(import.meta.env?.DEV ? fee.gaps.map((gap) => statusBox("bad", "Config", gap)) : []),
     ]),
-    fee.ok ? el("p", {}, `This is a real Mainnet payment of ${fee.amount} XRP to ${fee.address}. It is not sent on Testnet. You will see this amount and address in Xaman before you sign. Token setup stays on ${NETWORKS[getNetworkId()].label} until you change the toggle.`) : null,
-    !xamanReady ? statusBox("wait", "Payment", "The pay button stays off until Xaman sign-in is turned on. The amount and address above are the Mainnet payment you will sign.") : null,
-    xamanReady && !session ? el("p", {}, "Pay opens Xaman. The amount and address above are the Mainnet payment you will approve.") : null,
-    ...signatureBits("fee"),
-    plan ? txPreview(plan.tx) : null,
+    fee.ok ? el("div", { class: "pay-options" }, [
+      xrpOption(order, memo, waiting),
+      ...(payConfig().xrplTokens || []).map((token) => tokenOption(order, token, memo, waiting)),
+      ethereumOption(order),
+      xprOption(order, memo),
+    ]) : null,
+    el("div", { class: "actions" }, [
+      el("button", { type: "button", class: "btn ghost", onClick: resetOrder }, "Start over"),
+    ]),
+  ])
+}
+
+function xrpOption(order, memo, waiting) {
+  const fee = describeFee()
+  const usable = priceUsable(priceQuote) ? priceQuote : null
+  const intent = order.paymentIntent?.method === "xrp" && waiting ? order.paymentIntent : null
+  const buffer = payConfig().xrpBufferPercent ?? 1
+  let quote = null
+  if (intent) quote = { drops: intent.minDrops, xrp: dropsToXrp(intent.minDrops), price: intent.priceUsd }
+  else if (usable) quote = xrpQuote({ usd: fee.amount, price: usable.price, bufferPercent: buffer })
+  const facts = [
+    ...factRow("Network", "XRP Ledger Mainnet"),
+    ...factRow("Coin", "XRP (the native coin, not a token)"),
+    ...factRow("Send to", fee.address, { copy: true, mono: true }),
+    ...factRow("Memo / order id", memo, { copy: true, mono: true }),
+    ...factRow("Amount", quote ? formatXrpAmount(quote.xrp) + " XRP" + (intent ? " (locked)" : " (estimate until you tap Pay)") : "Not available right now"),
+  ]
+  const priceLine = intent
+    ? "Locked at $" + Number(intent.priceUsd).toFixed(4) + " per XRP (" + intent.priceSource + ")."
+    : usable
+      ? "Live price used: $" + Number(usable.price).toFixed(4) + " per XRP (" + usable.source + ", " + new Date(usable.at).toLocaleTimeString() + ")."
+      : ""
+  return el("article", { class: "pay-option" }, [
+    el("h3", {}, "1. XRP on the XRP Ledger"),
+    warnBox("XRP on XRP Ledger Mainnet only", [
+      "The XRP amount is locked at the live price shown when you tap Pay. The price is " + formatUsd(fee.amount) + " worth of XRP.",
+      "Send native XRP on the XRP Ledger Mainnet only. Not a token, not another network.",
+    ], facts),
+    quote ? el("p", {}, [
+      priceLine + " Amount: " + formatXrpAmount(quote.xrp) + " XRP, which includes a " + buffer + "% buffer so a small price move does not leave you short. ",
+      "The amount is rounded up to 0.01 XRP.",
+    ]) : (priceLoading
+      ? statusBox("wait", "XRP price", "Reading the live XRP price…")
+      : statusBox("bad", "No live XRP price", "There is no live XRP price right now, so paying in XRP is switched off. Pay with USDC or RLUSD on the XRP Ledger, USDC on Ethereum, or XMD or XUSDT on XPR Network instead.")),
+    ...signatureBitsFor("xrp"),
     el("div", { class: "actions" }, [
       el("button", {
         type: "button",
         class: "btn primary",
-        disabled: !fee.ok || !xamanReady || Boolean(loadPending()),
-        onClick: () => pay(order, memo),
-      }, `Pay ${fee.amount || ""} XRP`.trim()),
-      el("button", { type: "button", class: "btn ghost", onClick: resetOrder }, "Start over"),
+        disabled: !quote || waiting || !xamanKeyReady(),
+        onClick: () => payXrpl(order, "xrp"),
+      }, quote ? "Pay " + formatXrpAmount(quote.xrp) + " XRP with Xaman" : "XRP payment unavailable"),
     ]),
-    fee.email ? el("p", { class: "hint" }, "After the payment validates, you can email the summary. Nothing is sent until you choose to.") : null,
   ])
 }
 
-async function pay(order, memo) {
+function tokenOption(order, token, memo, waiting) {
+  const fee = describeFee()
+  const line = tokenLines[token.id]
+  const closed = line === "missing"
+  const facts = [
+    ...factRow("Network", "XRP Ledger Mainnet"),
+    ...factRow("Coin", token.label),
+    ...factRow("Currency code", token.currency, { mono: true }),
+    ...factRow("Issuer (only this one counts)", token.issuer, { copy: true, mono: true }),
+    ...factRow("Send to", fee.address, { copy: true, mono: true }),
+    ...factRow("Memo / order id", memo, { copy: true, mono: true }),
+    ...factRow("Amount", formatNumberText(fee.amount) + " " + token.symbol),
+  ]
+  return el("article", { class: "pay-option" }, [
+    el("h3", {}, (token.id === "usdc" ? "2" : "3") + ". " + token.label + " on the XRP Ledger"),
+    warnBox(token.symbol + " from " + token.issuerName + " on XRP Ledger Mainnet only", [
+      "Only " + token.symbol + " from the " + token.issuerName + " issuer shown below is accepted. A lookalike token with the same name from any other issuer is NOT payment and will not be credited.",
+      "Send exactly " + formatNumberText(fee.amount) + " " + token.symbol + " on the XRP Ledger Mainnet.",
+    ], facts),
+    el("p", { class: "hint" }, [
+      "Issuer checked against ",
+      el("a", { href: token.source, rel: "noopener noreferrer" }, token.issuerName + "'s official page"),
+      ". You need a " + token.symbol + " trust line and balance in your own wallet.",
+    ]),
+    closed ? statusBox("wait", "Not open yet", token.symbol + " payments are not switched on for this address yet. Please use another option.") : null,
+    ...signatureBitsFor("xrpl-" + token.id),
+    el("div", { class: "actions" }, [
+      el("button", {
+        type: "button",
+        class: "btn primary",
+        disabled: closed || waiting || !xamanKeyReady(),
+        onClick: () => payXrpl(order, "xrpl-" + token.id),
+      }, "Pay " + formatNumberText(fee.amount) + " " + token.symbol + " with Xaman"),
+    ]),
+  ])
+}
+
+function formatNumberText(value) {
+  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 })
+}
+
+function ethereumOption(order) {
+  const eth = payConfig().ethereum
+  const fee = describeFee()
+  const facts = [
+    ...factRow("Network", eth.network + " ONLY"),
+    ...factRow("Coin", eth.coin + " (Circle's official USDC)"),
+    ...factRow("USDC contract", eth.contract, { copy: true, mono: true }),
+    ...factRow("Amount", formatNumberText(fee.amount) + " " + eth.coin),
+    ...(ackEth
+      ? factRow("Send to", eth.address, { copy: true, mono: true })
+      : factRow("Send to", "Hidden until you tick the box below")),
+    ...factRow("Order id", order.id + " (Ethereum has no memo field, so paste your transaction hash below and we match it to this order)"),
+  ]
+  return el("article", { class: "pay-option" }, [
+    el("h3", {}, "4. USDC on Ethereum"),
+    warnBox("Ethereum network ONLY", [
+      "Ethereum network ONLY. Sending on Base, Solana, Polygon, Tron or any other network may be lost forever.",
+      "Send USDC on the Ethereum network only. Other networks may be lost.",
+    ], facts),
+    ackBox("eth-ack", ackEth, (checked) => { ackEth = checked; repaintPay() }),
+    ackEth ? manualForm("eth", order, "Transaction hash", "0x…", "After you send, paste the Ethereum transaction hash (it starts with 0x), or the Etherscan link.") : null,
+  ])
+}
+
+function xprOption(order, memo) {
+  const xpr = payConfig().xpr
+  const fee = describeFee()
+  const chosen = xpr.tokens.find((token) => token.symbol === xprSymbol) || xpr.tokens[0]
+  const facts = [
+    ...factRow("Network", xpr.network + " ONLY (not XRP Ledger, not Ethereum)"),
+    ...factRow("Coin", xpr.tokens.map((token) => token.symbol + " (" + token.name + ", contract " + token.contract + ")").join(" or ")),
+    ...factRow("Chosen coin", chosen.symbol + " (contract " + chosen.contract + ")"),
+    ...factRow("Amount", formatNumberText(fee.amount) + " " + chosen.symbol),
+    ...(ackXpr
+      ? factRow("Send to account", xpr.account, { copy: true, mono: true })
+      : factRow("Send to account", "Hidden until you tick the box below")),
+    ...factRow("Memo / order id", order.id, { copy: true, mono: true }),
+  ]
+  return el("article", { class: "pay-option" }, [
+    el("h3", {}, "5. Metal Dollar (XMD) or USDT (XUSDT) on XPR Network"),
+    warnBox("XPR Network, XMD or XUSDT only", [
+      "XMD or XUSDT only, to the XPR Network account " + xpr.account + ". Do not send XPR, XUSDC, or any other token.",
+      "Put the order id " + order.id + " in the memo field of the transfer.",
+    ], facts),
+    el("fieldset", { class: "choice" }, [
+      el("legend", {}, "Which coin will you send?"),
+      ...xpr.tokens.map((token) => el("label", {}, [
+        el("input", {
+          type: "radio",
+          name: "xpr-coin",
+          value: token.symbol,
+          checked: token.symbol === chosen.symbol,
+          onChange: () => { xprSymbol = token.symbol; repaintPay() },
+        }),
+        " " + token.symbol + " (" + token.name + ")",
+      ])),
+    ]),
+    ackBox("xpr-ack", ackXpr, (checked) => { ackXpr = checked; repaintPay() }),
+    ackXpr ? manualForm("xpr", order, "Transaction ID", "64-character transaction id", "After you send, paste the XPR Network transaction id, or the explorer link.") : null,
+  ])
+}
+
+function ackBox(id, checked, onToggle) {
+  return el("label", { class: "ack", for: id }, [
+    el("input", { type: "checkbox", id, checked, onChange: (event) => onToggle(event.currentTarget.checked) }),
+    " I understand I must use this exact network",
+  ])
+}
+
+function manualForm(kind, order, label, placeholder, hint) {
+  const method = kind === "eth" ? "eth-usdc" : "xpr"
+  const input = el("input", {
+    type: "text",
+    id: kind + "-hash",
+    value: typed[kind],
+    placeholder,
+    autocomplete: "off",
+    spellcheck: "false",
+    autocapitalize: "off",
+    onInput: (event) => { typed[kind] = event.currentTarget.value },
+  })
+  return el("div", { class: "manual" }, [
+    field(label, input, hint),
+    manualError[kind] ? el("p", { class: "form-error", role: "alert" }, manualError[kind]) : null,
+    el("button", { type: "button", class: "btn primary", onClick: () => submitManual(order, kind, method) }, "I sent it: submit the " + label.toLowerCase()),
+    el("p", { class: "hint" }, "This saves your order as payment submitted, awaiting the owner's confirmation. Setup opens now. The owner checks the blockchain and confirms."),
+  ])
+}
+
+function submitManual(order, kind, method) {
+  const id = extractTxId(method, typed[kind])
+  if (!id) {
+    manualError[kind] = kind === "eth"
+      ? "That is not an Ethereum transaction hash. It starts with 0x and has 64 more characters."
+      : "That is not an XPR Network transaction id. It is 64 letters and numbers."
+    repaintPay()
+    return
+  }
+  manualError[kind] = ""
+  const fee = describeFee()
+  const current = loadOrder()
+  const coin = kind === "eth" ? "USDC on Ethereum" : xprSymbol + " on XPR Network"
+  current.payment = {
+    method,
+    status: "awaiting",
+    engineResult: "awaiting",
+    hash: id,
+    coin,
+    amount: fee.amount,
+    at: new Date().toISOString(),
+  }
+  saveOrder(current)
+  render()
+}
+
+function signatureBitsFor(optionId) {
+  const pending = loadPending()
+  const result = loadSignResult()
+  const intent = loadOrder()?.paymentIntent
+  const mine = intent?.method === optionId
+  const nodes = []
+  if (!mine) return nodes
+  if (pending?.purpose === "fee" || (result?.purpose === "fee" && result.status !== "validated")) nodes.push(...signatureBits("fee"))
+  if (verifying) nodes.push(statusBox("wait", "Checking the ledger", "Your payment validated. Checking the destination, coin, issuer and amount before it counts."))
+  if (verifyError) nodes.push(statusBox("bad", "Could not check the payment", verifyError))
+  return nodes
+}
+
+async function payXrpl(order, optionId) {
   clearSignResult()
+  verifyError = ""
   try {
     if (!session?.account) {
       session = await connectProvider("xaman")
       render()
       if (!session?.account) return
     }
-    const plan = feePaymentPlan({ account: session.account, memo })
+    const fee = describeFee()
+    const memo = feeMemo(order.id + "-" + (order.service || "package"), "mainnet")
+    let plan
+    let intent
+    let instruction
+    if (optionId === "xrp") {
+      let live = null
+      try {
+        live = await fetchXrpUsd()
+        priceQuote = live
+        priceError = ""
+      } catch {
+        live = priceUsable(priceQuote) ? priceQuote : null
+      }
+      if (!live || !priceUsable(live)) {
+        throw new Error("There is no live XRP price right now, so paying in XRP is switched off. Pay with USDC or RLUSD on the XRP Ledger, or another option.")
+      }
+      const quote = xrpQuote({ usd: fee.amount, price: live.price, bufferPercent: payConfig().xrpBufferPercent ?? 1 })
+      plan = feePaymentPlan({ account: session.account, memo, drops: quote.drops })
+      intent = xrpIntent({ memo, quote, source: live.source, at: live.at })
+      instruction = "Pay " + quote.xrp + " XRP (" + formatUsd(fee.amount) + " at $" + live.price.toFixed(4) + " per XRP, locked) on XRPL Mainnet to " + plan.tx.Destination + ". Memo: " + memo + "."
+    } else {
+      const tokenId = optionId.replace(/^xrpl-/, "")
+      plan = tokenPaymentPlan({ account: session.account, memo, tokenId })
+      intent = tokenIntent({ token: plan.token, memo })
+      instruction = "Pay " + fee.amount + " " + plan.token.symbol + " (issuer " + plan.token.issuer + ") on XRPL Mainnet to " + plan.tx.Destination + ". Memo: " + memo + "."
+    }
+    intent.sender = session.account
+    const current = loadOrder()
+    current.paymentIntent = intent
+    saveOrder(current)
     await requestSignature({
       purpose: "fee",
       label: "Service fee",
-      instruction: `Pay ${describeFee().amount} XRP on Mainnet to ${plan.tx.Destination}. The public memo is your order id. Your email is not on this transaction. This is not a Testnet payment.`,
+      instruction,
       networkId: plan.networkId,
       tx: plan.tx,
     })
     render()
   } catch (error) {
     if (/redirect|authorize/i.test(error?.message || "")) return
-    const card = body.querySelector(".card:last-of-type")
+    const card = body.querySelector("#pay-card")
     card?.prepend(statusBox("bad", "Payment", error.message))
   }
 }
 
 function paidCard(order) {
   const summary = summaryText(order)
+  const payment = order.payment
+  const awaiting = isAwaiting(order)
   return el("section", { class: "card" }, [
-    statusBox("ok", "Fee validated", `${order.payment.engineResult} · ${order.payment.hash}`),
+    awaiting
+      ? statusBox("wait", "Payment submitted, awaiting the owner's confirmation", (payment.coin || "Payment") + ". Transaction: " + payment.hash + ". Setup is open now. The owner confirms this payment on the blockchain. If it cannot be found, you will be contacted at your email.")
+      : statusBox("ok", "Payment verified on the ledger", (payment.delivered ? payment.delivered + ". " : "") + "Transaction: " + payment.hash),
     el("h2", {}, order.tokenName || serviceLabel(order.service || "xrpl")),
     el("p", {}, summary),
     el("div", { class: "actions" }, [
@@ -279,14 +604,41 @@ function signatureBits(purpose) {
   return nodes
 }
 
-function applyFeeResult() {
+async function applyFeeResult() {
   const result = loadSignResult()
   const order = loadOrder()
-  if (!result || result.purpose !== "fee" || !order) return
-  if (result.status === "validated" && result.engineResult === "tesSUCCESS") {
-    order.payment = { hash: result.hash, engineResult: result.engineResult, at: new Date().toISOString() }
-    saveOrder(order)
-    clearSignResult()
+  if (!result || result.purpose !== "fee" || !order || order.payment || verifying) return
+  if (result.status !== "validated" || result.engineResult !== "tesSUCCESS") return
+  verifying = true
+  verifyError = ""
+  repaintPay()
+  try {
+    const intent = order.paymentIntent
+    if (!intent) throw new Error("This payment was not started from this order, so it was not counted. Contact us with the transaction hash " + result.hash + ".")
+    const client = await getClient("mainnet")
+    const response = await client.request({ command: "tx", transaction: result.hash })
+    const check = checkFeePayment(response.result, intent, { sender: intent.sender })
+    const latest = loadOrder()
+    if (!latest || latest.id !== order.id) return
+    if (check.ok) {
+      latest.payment = {
+        method: intent.method,
+        status: "verified",
+        engineResult: "tesSUCCESS",
+        hash: result.hash,
+        delivered: check.delivered,
+        at: new Date().toISOString(),
+      }
+      saveOrder(latest)
+      clearSignResult()
+    } else {
+      saveSignResult({ purpose: "fee", status: "failed", engineResult: "Not accepted", message: check.reason, hash: result.hash })
+    }
+  } catch (error) {
+    verifyError = error?.message || "The ledger could not be read. Reload this page to check again."
+  } finally {
+    verifying = false
+    render()
   }
 }
 
@@ -374,8 +726,15 @@ function summaryText(order) {
     `Lock issuer: ${order.blackhole ? "yes, after confirmation" : "no"}`,
     `Clawback: ${order.clawback ? "enable" : "off"}`,
     `Allow Trust Line Locking: ${order.trustLineLocking ? "enable" : "off"}`,
-    `Fee transaction: ${order.payment?.hash || "(not paid)"}`,
+    "Payment: " + paymentLine(order),
   ].join("\n")
+}
+
+function paymentLine(order) {
+  const payment = order.payment
+  if (!payment) return "(not paid)"
+  const status = payment.status === "awaiting" ? "submitted, awaiting the owner's confirmation" : "verified on the ledger"
+  return (payment.coin || payment.method) + ", " + status + ", transaction " + payment.hash
 }
 
 function mailto(order, summary) {
@@ -394,13 +753,7 @@ function serviceLabel() {
 }
 
 function serviceFeeSentence() {
-  const amount = serviceAmount("package")
-  if (!amount) {
-    return import.meta.env?.DEV
-      ? "The package fee is not set in site.config.js yet. You can still save the order. Payment stays off until the amount and address are filled in."
-      : "The package fee will be shown before you sign. You can still save the order."
-  }
-  return `The package fee is ${amount} XRP, paid to West Star Launch's XRP address (shown before you sign).`
+  return "The package fee is $1,000. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. You pick how to pay after you save the order."
 }
 
 function nextLinks() {

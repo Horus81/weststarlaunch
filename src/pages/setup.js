@@ -1,4 +1,5 @@
 import { learnPage } from "../../content/learn.js"
+import { isPaid } from "../lib/payment.js"
 import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
 import { siteConfig } from "../../site.config.js"
 import { addressError, classifyAddressInput } from "../lib/address.js"
@@ -146,7 +147,7 @@ function paintAccounts() {
       el("button", { type: "button", class: "btn ghost", onClick: () => useConnected("distribution") }, "Use connected account as holder"),
     ]) : null,
     accountNote ? statusBox(accountNote.kind, "Address", accountNote.text) : null,
-    order.payment ? null : statusBox("wait", "Fee", "You can read the steps now. Signing opens after the fee validates."),
+    order.payment ? null : statusBox("wait", "Fee", "You can read the steps now. Signing opens after the fee is verified, or after you submit a manual payment transaction id."),
     getNetworkId() !== order.network ? statusBox("bad", "Network", `This order is on ${NETWORKS[order.network].label}. The toggle does not match.`) : null,
   ]))
 }
@@ -292,7 +293,7 @@ function paintSteps() {
     return
   }
   const steps = setupSteps(order)
-  const paid = order.payment?.engineResult === "tesSUCCESS"
+  const paid = isPaid(order)
   const networkOk = getNetworkId() === order.network
   const ordinary = steps.filter((step) => step.id !== "regularKey" && step.id !== "disableMaster")
   const locking = steps.filter((step) => step.id === "regularKey" || step.id === "disableMaster")
@@ -327,7 +328,7 @@ function stepCard(step, order, { paid, networkOk }) {
   const keyReady = checks.regularKey?.ok
   const can = paid && networkOk && !done && (!locked || armed()) && (step.id !== "disableMaster" || keyReady)
   let reason = ""
-  if (!paid) reason = "The fee is not validated yet."
+  if (!paid) reason = "The fee is not paid yet."
   else if (!networkOk) reason = "Switch the network toggle to match the order."
   else if (locked && !armed()) reason = "Confirm the warning before this signature is offered."
   else if (step.id === "disableMaster" && !keyReady) reason = "The regular-key step has to validate first."

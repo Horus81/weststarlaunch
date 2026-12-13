@@ -1,27 +1,20 @@
 import { siteConfig } from "../../site.config.js"
-import { xrpToDrops } from "./amount.js"
 import { addressError, classifyAddressInput } from "./address.js"
 import { NETWORKS } from "./network.js"
-import { buildFeePayment } from "./transactions.js"
+import { buildFeePayment, buildTokenFeePayment } from "./transactions.js"
 
 export const FEE_NETWORK_ID = "mainnet"
 
+// The package fee in US dollars, as text such as "1000".
 export function serviceAmount(_service, config = siteConfig) {
-  return String(config.feeXrp ?? "").trim()
+  return String(config.feeUsd ?? "").trim()
 }
 
 export function describeFee(config = siteConfig) {
   const gaps = []
-  let drops = ""
   const amount = serviceAmount("package", config)
-  if (!amount) {
-    gaps.push("Set feeXrp in site.config.js to the package fee in XRP, such as 1000.")
-  } else {
-    try {
-      drops = xrpToDrops(amount)
-    } catch (error) {
-      gaps.push(error.message)
-    }
+  if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+    gaps.push("Set feeUsd in site.config.js to the package fee in dollars, such as 1000.")
   }
   const classified = classifyAddressInput(config.feeAddress || "")
   if (!classified.ok) {
@@ -36,7 +29,6 @@ export function describeFee(config = siteConfig) {
   return {
     ok: gaps.length === 0,
     gaps,
-    drops,
     amount,
     address: classified.ok ? classified.address : "",
     email: gaps.some((gap) => gap.startsWith("Set contact.email")) ? "" : email,
@@ -44,19 +36,46 @@ export function describeFee(config = siteConfig) {
   }
 }
 
-export function feePaymentPlan({ account, memo, config = siteConfig }) {
-  const fee = describeFee(config)
+function mainnetOrThrow() {
   const network = NETWORKS[FEE_NETWORK_ID]
-  if (!fee.ok || !network || network.xamanNetwork !== "MAINNET") {
+  if (!network || network.xamanNetwork !== "MAINNET") {
     throw new Error("The service fee is a Mainnet payment. It is not sent on Testnet.")
+  }
+  return network
+}
+
+// XRP payment for a locked amount of drops.
+export function feePaymentPlan({ account, memo, drops, config = siteConfig }) {
+  const fee = describeFee(config)
+  const network = mainnetOrThrow()
+  if (!fee.ok) throw new Error("The service fee is not set up. " + fee.gaps[0])
+  if (!/^\d+$/.test(String(drops || "")) || BigInt(drops) <= 0n) {
+    throw new Error("There is no locked XRP amount for this payment.")
   }
   return {
     networkId: network.id,
     forceNetwork: network.xamanNetwork,
-    tx: buildFeePayment({
+    tx: buildFeePayment({ account, destination: fee.address, drops, memo }),
+  }
+}
+
+// USDC or RLUSD on the XRP Ledger. Only the issuers listed in site.config.js are allowed.
+export function tokenPaymentPlan({ account, memo, tokenId, config = siteConfig }) {
+  const fee = describeFee(config)
+  const network = mainnetOrThrow()
+  if (!fee.ok) throw new Error("The service fee is not set up. " + fee.gaps[0])
+  const token = (config.payment?.xrplTokens || []).find((item) => item.id === tokenId)
+  if (!token) throw new Error("That token is not accepted.")
+  return {
+    networkId: network.id,
+    forceNetwork: network.xamanNetwork,
+    token,
+    tx: buildTokenFeePayment({
       account,
       destination: fee.address,
-      drops: fee.drops,
+      currency: token.currency,
+      issuer: token.issuer,
+      value: fee.amount,
       memo,
     }),
   }

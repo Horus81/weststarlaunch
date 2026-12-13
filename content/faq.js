@@ -2,14 +2,14 @@ import { packageIncludes } from "./package.js"
 
 export const xpmarketSite = "https://xpmarket.com/"
 
-/** Shown beside the toml logo note and in the FAQ. The $300 figure was not found on XPMarket's public pages. */
-export const xpmarketLogoNote = "Explorers such as XPMarket read the logo from the xrp-ledger.toml file, and they can take time to pick it up. To get the logo showing quickly, XPMarket charges a fee, about $300 at last check. Check their site for the current price. That fee is paid to XPMarket. It is optional, and it is not included in the 1,000 XRP West Star Launch package."
+/** Shown beside the toml logo note and in the FAQ. */
+export const xpmarketLogoNote = "Explorers such as XPMarket read the logo from the xrp-ledger.toml file, and they can take time to pick it up. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. $300 of the $1,000 package fee goes to that listing."
 
 /** FAQ copy. Edit the questions and answers here. */
 export const faqEntries = [
   {
     q: "Do you hold my token or my XRP?",
-    a: "No. You create the accounts in your own wallet. The tokens are issued to an account you control. The service fee is a normal XRP payment you approve. After that, the site does not hold a balance for you.",
+    a: "No. You create the accounts in your own wallet. The tokens are issued to an account you control. The service fee is a payment you approve. After that, the site does not hold a balance for you.",
   },
   {
     q: "Will you ask for my secret key or recovery phrase?",
@@ -17,12 +17,24 @@ export const faqEntries = [
   },
   {
     q: "What will I pay, and what happens next?",
-    a: "The package fee is 1,000 XRP, and its dollar value moves with the price of XRP. You also need your own XRP for account reserves, small ledger fees, and any liquidity you choose to add. An XPMarket logo refresh is optional and is not in the package. A website for the toml file is optional, and hosting is yours if you want one. You sign in your own wallet. The order page lists every one of these before you pay.",
+    a: "The package fee is $1,000. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. You also need your own XRP for account reserves, small ledger fees, and any liquidity you choose to add. A website for the toml file is optional, and hosting is yours if you want one. You sign in your own wallet. The order page lists every one of these before you pay.",
     link: { href: "./order.html#what-youll-pay", label: "What you'll pay and what to expect" },
   },
   {
+    q: "How can I pay?",
+    a: "The fee is $1,000. Pay in any ONE of these ways, and check the network before you send. Double-check the address. Crypto payments can't be reversed.",
+    items: [
+      "XRP on the XRP Ledger Mainnet, to rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N. The amount is $1,000 at the live XRP price plus a 1% buffer, rounded up to 0.01 XRP. It is locked when you tap Pay. If there is no live price, XRP payment is switched off and you use another option.",
+      "USDC (Circle) on the XRP Ledger Mainnet: 1,000 USDC to rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N. Only Circle's issuer rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE counts. A lookalike token named USDC from another issuer is not payment.",
+      "RLUSD (Ripple) on the XRP Ledger Mainnet: 1,000 RLUSD to rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N. Only Ripple's issuer rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De counts. A lookalike token named RLUSD from another issuer is not payment.",
+      "USDC on Ethereum, Ethereum network ONLY: 1,000 USDC. Sending on Base, Solana, Polygon, Tron or any other network may be lost forever. The address is shown on the order page after you confirm the network. You paste the transaction hash, and the order is saved as payment submitted, awaiting the owner's confirmation.",
+      "Metal Dollar (XMD) or USDT (XUSDT) on XPR Network only: 1,000 of either to the account christopherw, with your order id as the memo. You paste the transaction id, and the order is saved as payment submitted, awaiting the owner's confirmation.",
+      "For the XRP Ledger options you approve the payment in Xaman. The site then reads the ledger and checks the destination, the coin and issuer, and that the amount delivered is at least what is required. Only then is the order marked paid.",
+    ],
+  },
+  {
     q: "What am I paying for?",
-    a: "One package, and one fee in XRP. The amount is shown on the order page before you pay. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
+    a: "One package, and one fee of $1,000. The amount is shown on the order page before you pay. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
     items: packageIncludes,
   },
   {
@@ -60,6 +72,11 @@ export const faqEntries = [
   {
     q: "What is the xrp-ledger.toml file?",
     a: "It is a small public text file on your website so wallets can show your account and token details. Preparing and checking that file is part of the package. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
+  },
+  {
+    q: "Is the XPMarket logo listing included in the fee?",
+    a: "Yes. The $1,000 package fee includes your XPMarket logo listing ($300 value). $300 of the $1,000 goes to that listing, and we pay XPMarket for you so your logo shows up on XPMarket.",
+    link: { href: xpmarketSite, label: "XPMarket" },
   },
   {
     q: "When will my logo show on XPMarket?",

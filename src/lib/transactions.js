@@ -87,6 +87,25 @@ export function buildFeePayment({ account, destination, drops, memo }) {
   }
 }
 
+// A fee payment in an issued token such as USDC or RLUSD. The memo carries the order id.
+export function buildTokenFeePayment({ account, destination, currency, issuer, value, memo }) {
+  return {
+    TransactionType: "Payment",
+    Account: account,
+    Destination: destination,
+    Amount: { currency, issuer, value: String(value) },
+    Memos: [
+      {
+        Memo: {
+          MemoType: textToHex("order"),
+          MemoData: textToHex(memo),
+          MemoFormat: textToHex("text/plain"),
+        },
+      },
+    ],
+  }
+}
+
 export function buildSetRegularKey({ account }) {
   return {
     TransactionType: "SetRegularKey",

@@ -12,7 +12,7 @@ export const siteConfig = {
   siteName: "West Star Launch",
   tagline: "A clear launch for your token, and a guided path onto XPR Network.",
   description:
-    "West Star Launch is one package: an XRPL token you control, a toml file for it, AMM coaching, and a guided path onto XPR Network and Metal X. You pay a single fee in XRP, then you sign in your own wallet.",
+    "West Star Launch is one package: an XRPL token you control, a toml file for it, AMM coaching, and a guided path onto XPR Network and Metal X. You pay a single fee of $1,000, then you sign in your own wallet.",
   // Leave blank to hide the footer line. Our Story stays off while showOurStory is false.
   tribute: "",
   showOurStory: false,
@@ -41,9 +41,53 @@ export const siteConfig = {
   },
   // Live site. GitHub Pages reads public/CNAME. Xaman must allow this origin.
   siteUrl: "https://weststarlaunch.com",
-  feeXrp: "1000",
-  // Public XRP classic address that receives the fee. It starts with r.
+  // The one package fee, in US dollars. $300 of it pays for the customer's XPMarket logo listing.
+  feeUsd: "1000",
+  xpmarketListingUsd: "300",
+  // Public XRP classic address that receives XRP, USDC and RLUSD on the XRP Ledger. It starts with r.
   feeAddress: "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N",
+  // Every way to pay. Only these issuers, contracts and addresses are accepted.
+  payment: {
+    // The XRP amount is the dollar fee at the live price, plus this buffer, rounded up to 0.01 XRP.
+    xrpBufferPercent: 1,
+    xrplTokens: [
+      {
+        id: "usdc",
+        symbol: "USDC",
+        label: "USDC (Circle)",
+        // The currency is the 40-character hex form of USDC.
+        currency: "5553444300000000000000000000000000000000",
+        issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+        issuerName: "Circle",
+        source: "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+      },
+      {
+        id: "rlusd",
+        symbol: "RLUSD",
+        label: "RLUSD (Ripple)",
+        // The currency is the 40-character hex form of RLUSD.
+        currency: "524C555344000000000000000000000000000000",
+        issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+        issuerName: "Ripple",
+        source: "https://docs.ripple.com/products/stablecoin/developer-resources/rlusd-on-the-xrpl",
+      },
+    ],
+    ethereum: {
+      coin: "USDC",
+      network: "Ethereum mainnet",
+      address: "0x124D5a12d2f16A45899DC29C50dBc506B912B898",
+      contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      contractSource: "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+    },
+    xpr: {
+      network: "XPR Network mainnet",
+      account: "christopherw",
+      tokens: [
+        { symbol: "XMD", name: "Metal Dollar", contract: "xmd.token" },
+        { symbol: "XUSDT", name: "USDT on XPR Network", contract: "xtokens" },
+      ],
+    },
+  },
   contact: {
     email: "aquarianstar2018@gmail.com",
     label: "Email",
