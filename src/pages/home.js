@@ -93,6 +93,13 @@ fill(main, [
     el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
     el("a", { class: "text-link", href: "./order.html#what-youll-pay" }, "What you'll pay and what to expect"),
   ]),
+  el("section", { class: "card", id: "xpmarket-pools-callout" }, [
+    el("p", { class: "kicker" }, "After your token is live"),
+    el("h2", {}, "XPMarket's Liquidity Pools"),
+    el("p", {}, "XPMarket gives token creators a visual way to use the XRP Ledger's built-in liquidity pools, where your token is paired with XRP or a stablecoin such as USDC or RLUSD so people can trade it on-chain, 24/7, from day one."),
+    el("p", {}, "See how a pool helps a new launch, and the risks to weigh, on the Liquidity page."),
+    el("a", { class: "text-link", href: "./liquidity.html#xpmarket-pools" }, "Read about XPMarket's Liquidity Pools"),
+  ]),
   el("section", { class: "card" }, [
     el("h2", {}, "You keep the keys"),
     el("ul", { class: "plain" }, [
