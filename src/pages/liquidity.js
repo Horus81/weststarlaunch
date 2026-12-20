@@ -13,7 +13,7 @@ import { el, field, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
 import { calculatorCard } from "../ui/calculator.js"
-import { xpmarketPoolsSection } from "../ui/xpmarket-pools.js"
+import { xpmarketFarmingSection } from "../ui/xpmarket-farming.js"
 
 const main = mountPage("liquidity")
 setPageMeta({
@@ -28,13 +28,13 @@ main.append(
     el("p", { class: "kicker" }, liquidityLesson.kicker),
     el("h1", {}, liquidityLesson.title),
     el("p", { class: "lede" }, liquidityLesson.lede),
-    el("p", {}, el("a", { href: "#xpmarket-pools" }, "XPMarket's Liquidity Pools: how they help a new token")),
+    el("p", {}, el("a", { href: "#xpmarket-farming" }, "XPMarket Liquidity Farming: how it works and how it can help")),
   ]),
   ...liquidityLesson.sections.map((section) => el("section", { class: "card", id: section.id }, [
     el("h2", {}, section.heading),
     ...section.paragraphs.map((paragraph) => el("p", {}, paragraph)),
   ])),
-  xpmarketPoolsSection(),
+  xpmarketFarmingSection(),
   calculatorCard(),
   walletHost,
   toolHost,

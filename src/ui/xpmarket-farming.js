@@ -1,9 +1,9 @@
 import { el } from "./dom.js"
-import { xpmarketPools } from "../../content/xpmarket-pools.js"
+import { xpmarketFarming } from "../../content/xpmarket-farming.js"
 
-export function xpmarketPoolsSection() {
-  const c = xpmarketPools
-  return el("section", { class: "card xp-pools", id: c.id }, [
+export function xpmarketFarmingSection() {
+  const c = xpmarketFarming
+  return el("section", { class: "card xp-farming", id: c.id }, [
     el("p", { class: "kicker" }, c.kicker),
     el("h2", {}, c.heading),
     ...c.intro.map((text) => el("p", {}, text)),

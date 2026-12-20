@@ -666,7 +666,7 @@ pre, .toml {
 .pay-address .btn.copy { margin-left: 0.2rem; }
 
 /* XPMarket liquidity pools section */
-.xp-pools h3 { margin: 1.1rem 0 0.6rem; color: var(--gold-bright); }
+.xp-farming h3 { margin: 1.1rem 0 0.6rem; color: var(--gold-bright); }
 .xp-benefits { display: grid; grid-template-columns: 1fr; gap: 0.7rem; margin: 0 0 0.6rem; }
 @media (min-width: 760px) { .xp-benefits { grid-template-columns: 1fr 1fr; } }
 .xp-benefit {
@@ -685,4 +685,4 @@ pre, .toml {
   background: color-mix(in srgb, var(--gold) 7%, transparent);
 }
 .xp-risk h3 { margin-top: 0.5rem; }
-.xp-pools .actions { margin: 0.6rem 0 0.8rem; flex-wrap: wrap; }
+.xp-farming .actions { margin: 0.6rem 0 0.8rem; flex-wrap: wrap; }
