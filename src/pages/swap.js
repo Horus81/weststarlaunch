@@ -756,7 +756,7 @@ async function copyText(text, button) {
 function linkButton(href, label, kind) {
   if (!href || !/^https:\/\//.test(href)) return null
   return el("a", { class: "info-link info-link-" + kind, href, target: "_blank", rel: "noopener noreferrer" }, [
-    el("span", { class: "info-link-icon", ariaHidden: true }, kind === "x" ? "𝕏" : kind === "toml" ? "≡" : "↗"),
+    el("span", { class: "info-link-icon", ariaHidden: true }, kind === "x" ? "𝕏" : "↗"),
     label,
   ])
 }
@@ -793,7 +793,6 @@ function tokenInfoCard() {
     linkButton(info.website, official ? "Official Website" : "Company Website", "web"),
     linkButton(info.githubSite, "GitHub / Project Site", "site"),
     linkButton(info.xUrl, xHandle(info.xUrl) ? "X · " + xHandle(info.xUrl) : "X (Twitter)", "x"),
-    linkButton(info.toml, "xrp-ledger.toml", "toml"),
   ].filter(Boolean)
 
   const issuerRow = token.native

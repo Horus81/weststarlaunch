@@ -214,20 +214,20 @@ describe("swap transactions", () => {
 describe("swap token info card", () => {
   const all = [...SWAP_TOKENS, WSTAR]
   const byId = (id) => all.find((item) => item.id === id)
-  const LINK_FIELDS = ["website", "githubSite", "xUrl", "toml"]
-  // Links checked over HTTP on Dec 21, 2026 (TOML files, project sites, official sites).
+  const LINK_FIELDS = ["website", "githubSite", "xUrl"]
+  // Links checked over HTTP on Dec 21, 2026 (project sites, official sites).
   const VERIFIED = {
-    xrp: { website: "https://xrpl.org", githubSite: "", xUrl: "", toml: "" },
-    rlusd: { website: "https://ripple.com/solutions/stablecoin/", githubSite: "", xUrl: "https://x.com/Ripple", toml: "" },
-    usdc: { website: "https://www.circle.com/usdc", githubSite: "", xUrl: "https://x.com/circle", toml: "" },
-    rch: { website: "", githubSite: "https://horus81.github.io/", xUrl: "", toml: "https://horus81.github.io/.well-known/xrp-ledger.toml" },
-    mccoy: { website: "https://www.realmccoybodyworx.com/", githubSite: "https://clouserbryan13-bot.github.io/mccoycoin/", xUrl: "https://x.com/RealMcCoybodywo", toml: "https://clouserbryan13-bot.github.io/.well-known/xrp-ledger.toml" },
-    slhi: { website: "", githubSite: "https://clouserbryan13-bot.github.io/slhi/", xUrl: "https://x.com/RealMcCoybodywo", toml: "https://clouserbryan13-bot.github.io/.well-known/xrp-ledger.toml" },
-    mch: { website: "", githubSite: "https://dparrbusch.github.io/", xUrl: "", toml: "https://dparrbusch.github.io/.well-known/xrp-ledger.toml" },
-    wstar: { website: "https://weststarlaunch.com", githubSite: "", xUrl: "", toml: "" },
+    xrp: { website: "https://xrpl.org", githubSite: "", xUrl: "" },
+    rlusd: { website: "https://ripple.com/solutions/stablecoin/", githubSite: "", xUrl: "https://x.com/Ripple" },
+    usdc: { website: "https://www.circle.com/usdc", githubSite: "", xUrl: "https://x.com/circle" },
+    rch: { website: "", githubSite: "https://horus81.github.io/", xUrl: "" },
+    mccoy: { website: "https://www.realmccoybodyworx.com/", githubSite: "https://clouserbryan13-bot.github.io/mccoycoin/", xUrl: "https://x.com/RealMcCoybodywo" },
+    slhi: { website: "", githubSite: "https://clouserbryan13-bot.github.io/slhi/", xUrl: "https://x.com/RealMcCoybodywo" },
+    mch: { website: "", githubSite: "https://dparrbusch.github.io/", xUrl: "" },
+    wstar: { website: "https://weststarlaunch.com", githubSite: "", xUrl: "" },
   }
 
-  it("gives every token an info block with a category, a description and the four link fields", () => {
+  it("gives every token an info block with a category, a description and the three link fields", () => {
     for (const item of all) {
       assert.ok(item.info, item.id + " needs an info block")
       assert.ok(item.info.category, item.id + " needs a category")
@@ -241,7 +241,7 @@ describe("swap token info card", () => {
     for (const id of ["rch", "mccoy", "slhi", "mch"]) assert.equal(byId(id).info.category, "Community Token")
   })
 
-  it("links only the verified websites, project sites, X accounts and TOML files", () => {
+  it("links only the verified websites, project sites and X accounts", () => {
     for (const [id, links] of Object.entries(VERIFIED)) {
       for (const field of LINK_FIELDS) assert.equal(byId(id).info[field], links[field], id + "." + field)
     }
@@ -251,15 +251,21 @@ describe("swap token info card", () => {
         if (url) assert.match(url, /^https:\/\/[^\s]+$/, item.id + "." + field + " must be an https URL")
       }
       if (item.info.xUrl) assert.match(item.info.xUrl, /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}$/, item.id + " X link")
-      if (item.info.toml) assert.match(item.info.toml, /^https:\/\/[a-z0-9.-]+\/\.well-known\/xrp-ledger\.toml$/)
     }
   })
 
-  it("points each token's TOML link at its issuer's own domain", () => {
-    assert.equal(new URL(byId("mccoy").info.toml).hostname, "clouserbryan13-bot.github.io")
-    assert.equal(new URL(byId("slhi").info.toml).hostname, "clouserbryan13-bot.github.io")
-    assert.equal(new URL(byId("mch").info.toml).hostname, "dparrbusch.github.io")
-    assert.equal(new URL(byId("rch").info.toml).hostname, "horus81.github.io")
+  it("does not offer xrp-ledger.toml links in the Token Info card", () => {
+    for (const item of all) {
+      assert.equal(item.info.toml, undefined, item.id + " still has a toml field")
+      for (const value of Object.values(item.info)) {
+        if (typeof value === "string" && /^https:/.test(value)) assert.doesNotMatch(value, /\.toml(\b|$)|\.well-known\//i, item.id + " links a TOML file")
+      }
+    }
+    const page = read("src/pages/swap.js")
+    assert.doesNotMatch(page, /xrp-ledger\.toml/i)
+    assert.doesNotMatch(page, /info\.toml|\.toml"|toml:/i)
+    assert.doesNotMatch(page, /download/i)
+    assert.doesNotMatch(read("content/swap.js"), /toml:/)
   })
 
   it("renders the Token Info card with safe external links, copy and the token list spotlight", () => {
@@ -269,6 +275,9 @@ describe("swap token info card", () => {
     assert.match(page, /target: "_blank", rel: "noopener noreferrer"/)
     assert.match(page, /navigator\.clipboard\.writeText/)
     assert.match(page, /https:\/\/xrpscan\.com\/account\//)
+    assert.match(page, /linkButton\(info\.website,/)
+    assert.match(page, /linkButton\(info\.githubSite,/)
+    assert.match(page, /linkButton\(info\.xUrl,/)
     assert.match(page, /class: "legend-btn"/)
     assert.match(page, /state\.infoId = token\.id/)
     assert.match(read("src/styles/swap.css"), /\.token-info \{/)

@@ -37,7 +37,6 @@ export const WSTAR = {
     website: "https://weststarlaunch.com",
     githubSite: "",
     xUrl: "",
-    toml: "",
   },
 }
 
@@ -49,7 +48,6 @@ export const SWAP_TOKENS = [
       website: "https://xrpl.org",
       githubSite: "",
       xUrl: "",
-      toml: "",
     } },
   { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.png",
     info: {
@@ -58,7 +56,6 @@ export const SWAP_TOKENS = [
       website: "https://ripple.com/solutions/stablecoin/",
       githubSite: "",
       xUrl: "https://x.com/Ripple",
-      toml: "",
     } },
   { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg",
     info: {
@@ -67,7 +64,6 @@ export const SWAP_TOKENS = [
       website: "https://www.circle.com/usdc",
       githubSite: "",
       xUrl: "https://x.com/circle",
-      toml: "",
     } },
   { id: "rch", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg",
     info: {
@@ -76,7 +72,6 @@ export const SWAP_TOKENS = [
       website: "",
       githubSite: "https://horus81.github.io/",
       xUrl: "",
-      toml: "https://horus81.github.io/.well-known/xrp-ledger.toml",
     } },
   // McCoyCoin's currency is the 40-character hex form of "McCoyCoin", checked on Mainnet on Dec 21, 2026.
   { id: "mccoy", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png",
@@ -86,7 +81,6 @@ export const SWAP_TOKENS = [
       website: "https://www.realmccoybodyworx.com/",
       githubSite: "https://clouserbryan13-bot.github.io/mccoycoin/",
       xUrl: "https://x.com/RealMcCoybodywo",
-      toml: "https://clouserbryan13-bot.github.io/.well-known/xrp-ledger.toml",
     } },
   // SLHI (Sleepy Hollow Investments): issuer and currency checked on Mainnet and in the issuer domain TOML on Dec 21, 2026.
   { id: "slhi", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg",
@@ -97,7 +91,6 @@ export const SWAP_TOKENS = [
       website: "",
       githubSite: "https://clouserbryan13-bot.github.io/slhi/",
       xUrl: "https://x.com/RealMcCoybodywo",
-      toml: "https://clouserbryan13-bot.github.io/.well-known/xrp-ledger.toml",
     } },
   // MCH (Ark Angel Michael): currency MCH and logo from the issuer domain TOML at dparrbusch.github.io, checked Dec 21, 2026.
   { id: "mch", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg",
@@ -107,7 +100,6 @@ export const SWAP_TOKENS = [
       website: "",
       githubSite: "https://dparrbusch.github.io/",
       xUrl: "",
-      toml: "https://dparrbusch.github.io/.well-known/xrp-ledger.toml",
     } },
 ]
 
@@ -139,6 +131,5 @@ export const PHASE2_FEATURES = [
  *   website      company website (button "Company Website"; "Official Website" for XRP and stablecoins)
  *   githubSite   GitHub Pages or project site (button "GitHub / Project Site")
  *   xUrl         X (Twitter) profile, only when verified (button "X (Twitter)")
- *   toml         the issuer's xrp-ledger.toml (button "xrp-ledger.toml")
  * Leave any link "" and its button is hidden. Only add links you have checked.
  */
