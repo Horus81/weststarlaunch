@@ -41,6 +41,10 @@ const pages = {
     title: `FAQ · ${siteConfig.siteName}`,
     description: `Questions about custody, fees, reserves, and the AMM at ${siteConfig.siteName}.`,
   },
+  "swap.html": {
+    title: `Swap (Private Preview) · ${siteConfig.siteName}`,
+    description: "Private preview of the West Star Launch swap page. Not publicly listed.",
+  },
   "owner-toml.html": {
     title: `Owner toml · ${siteConfig.siteName}`,
     description: "Owner tool for preparing an xrp-ledger.toml file. Not part of the public menu.",
