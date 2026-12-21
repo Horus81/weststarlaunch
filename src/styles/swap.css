@@ -102,7 +102,10 @@
   background: transparent; border: 0; outline: none; padding: 0.2rem 0;
   font-family: var(--font-body);
 }
-.receive-amount { overflow-wrap: anywhere; }
+.receive-amount { overflow-wrap: normal; white-space: nowrap; }
+.receive-amount.len-lg { font-size: 1.5rem; }
+.receive-amount.len-xl { font-size: 1.2rem; }
+@media (max-width: 480px) { .receive-amount.len-lg { font-size: 1.25rem; } .receive-amount.len-xl { font-size: 1.05rem; } }
 .swap-amount::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); }
 
 .tok-pick {
@@ -296,3 +299,23 @@
 @media (prefers-reduced-motion: reduce) {
   .tok-badge, .flip-btn, .btn.primary, .phase2-item, .chip { transition: none; }
 }
+
+/* ---- Real token logos in round badges ---- */
+.tok-badge.has-logo {
+  padding: 0; overflow: hidden;
+  background: #0a0f20;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 85%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.tok-logo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.tok-badge.lg.has-logo { border-width: 2px; }
+.pair-icons .tok-badge.overlap.has-logo { box-shadow: 0 0 0 3px #0a0f20, 0 0 0 4.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.tok-pick .tok-badge.has-logo { width: 1.9rem; height: 1.9rem; }
+
+.phase2-glyph.has-logo {
+  width: 3rem; height: 3rem; padding: 0; overflow: hidden; border-radius: 50%;
+  background: #0a0f20;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.phase2-logo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }

@@ -50,8 +50,16 @@ const state = {
 // ---- small UI helpers ---------------------------------------------------------------------------
 function badge(token, size = "") {
   const accent = token.accent || "#d6def5"
+  const id = token.id || "custom"
+  if (token.logo) {
+    return el("span", {
+      class: "tok-badge has-logo " + size + " tok-" + id,
+      style: "--accent:" + accent,
+      ariaHidden: true,
+    }, el("img", { class: "tok-logo", src: "./" + token.logo, alt: "", decoding: "async", draggable: "false" }))
+  }
   return el("span", {
-    class: "tok-badge " + size + " tok-" + token.id,
+    class: "tok-badge " + size + " tok-" + id,
     style: "--accent:" + accent,
     ariaHidden: true,
   }, token.glyph || token.symbol.slice(0, 1))
@@ -119,7 +127,7 @@ function featuredWstar() {
   const live = Boolean(WSTAR.live)
   return el("section", { class: "card featured-wstar" + (live ? " live" : ""), style: "--accent:" + WSTAR.accent }, [
     el("div", { class: "featured-row" }, [
-      el("span", { class: "tok-badge lg tok-wstar", style: "--accent:" + WSTAR.accent, ariaHidden: true }, WSTAR.glyph),
+      badge({ ...WSTAR, id: "wstar" }, "lg"),
       el("div", { class: "featured-text" }, [
         el("p", { class: "kicker" }, "Featured platform token"),
         el("h2", {}, [WSTAR.symbol + " ", el("span", { class: "featured-name" }, "(" + WSTAR.name + ")")]),
@@ -313,27 +321,34 @@ function quotePanel() {
   return el("div", { class: "quote-panel", id: "quote-panel", ariaLive: "polite" })
 }
 
+// Long estimates (millions of tokens) shrink so they never break across lines.
+function setReceive(node, text) {
+  node.textContent = text
+  node.classList.toggle("len-lg", text.length > 10 && text.length <= 14)
+  node.classList.toggle("len-xl", text.length > 14)
+}
+
 function paintQuote() {
   const host = document.getElementById("quote-panel")
   if (!host) return
   const receive = document.getElementById("receive-amount")
   const quote = state.quote
   if (state.quoting) {
-    if (receive) receive.textContent = "…"
+    if (receive) setReceive(receive, "…")
     fill(host, [el("p", { class: "hint" }, "Reading live order books and AMM pools…")])
     return
   }
   if (!quote) {
-    if (receive) receive.textContent = "0"
+    if (receive) setReceive(receive, "0")
     fill(host, [state.quoteError ? el("p", { class: "form-error" }, state.quoteError) : el("p", { class: "hint" }, "Enter an amount to see a live quote.")])
     return
   }
   if (!quote.ok) {
-    if (receive) receive.textContent = "0"
+    if (receive) setReceive(receive, "0")
     fill(host, [el("div", { class: "status wait" }, [el("strong", {}, "No quote"), el("p", {}, quote.message)])])
     return
   }
-  if (receive) receive.textContent = formatAmount(quote.amountOut)
+  if (receive) setReceive(receive, formatAmount(quote.amountOut))
   const min = minReceived(quote.amountOut, state.slippage)
   const fromSym = tokenLabel(state.from)
   const toSym = tokenLabel(state.to)
@@ -668,7 +683,9 @@ function phase2Panel() {
     el("h2", {}, "XPR Network / Metal"),
     el("p", {}, "Phase 2 will bring swaps on XPR Network through the Metal ecosystem. It is a preview only for now. Phase 1, on the XRP Ledger with Xaman, is live for quotes."),
     el("div", { class: "phase2-grid" }, PHASE2_FEATURES.map((item) => el("article", { class: "phase2-item p2-" + item.id, style: "--accent:" + item.accent }, [
-      el("span", { class: "phase2-glyph", ariaHidden: true }, item.glyph),
+      el("span", { class: "phase2-glyph" + (item.logo ? " has-logo" : ""), ariaHidden: true }, item.logo
+        ? el("img", { class: "phase2-logo", src: "./" + item.logo, alt: "", decoding: "async", draggable: "false" })
+        : item.glyph),
       el("span", { class: "phase2-tag" }, item.role),
       el("h3", {}, item.name),
       el("p", {}, item.text),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { readFileSync, readdirSync, existsSync } from "node:fs"
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import path from "node:path"
 import { encodeCurrencyCode, decodeCurrencyCode } from "../src/lib/currency.js"
@@ -37,15 +37,21 @@ describe("swap page is an unlisted private preview", () => {
 })
 
 describe("swap token config", () => {
-  it("lists XRP, RLUSD, USDC, RCH and McCoyCoin with verified issuers and currency codes", () => {
-    assert.deepEqual(SWAP_TOKENS.map((item) => item.id), ["xrp", "rlusd", "usdc", "rch", "mccoy"])
+  it("lists XRP, RLUSD, USDC, RCH, McCoyCoin, SLHI and MCH with verified issuers and currency codes", () => {
+    assert.deepEqual(SWAP_TOKENS.map((item) => item.id), ["xrp", "rlusd", "usdc", "rch", "mccoy", "slhi", "mch"])
     assert.equal(token("rlusd").issuer, "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De")
     assert.equal(token("rlusd").currency, encodeCurrencyCode("RLUSD").code)
     assert.equal(token("usdc").issuer, "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE")
     assert.equal(token("usdc").currency, encodeCurrencyCode("USDC").code)
     assert.equal(token("rch").issuer, "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f")
     assert.equal(token("rch").currency, "RCH")
-    assert.equal(token("mccoy").issuer, "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3")
+    assert.equal(token("mccoy").issuer, "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF")
+    assert.equal(token("slhi").issuer, "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4")
+    assert.equal(token("slhi").currency, encodeCurrencyCode("SLHI").code)
+    assert.equal(token("slhi").currency, "534C484900000000000000000000000000000000")
+    assert.equal(token("mch").issuer, "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6")
+    assert.equal(token("mch").currency, "MCH")
+    assert.equal(token("mch").name, "Ark Angel Michael")
     assert.equal(token("mccoy").currency, "4D63436F79436F696E0000000000000000000000")
     assert.equal(decodeCurrencyCode(token("mccoy").currency), "McCoyCoin")
   })
@@ -74,6 +80,36 @@ describe("swap token config", () => {
     const page = read("src/pages/swap.js")
     assert.doesNotMatch(page, /phase2[^"]*"\s*,\s*disabled|disabled:\s*true/)
     assert.match(page, /tab\("xpr", "XPR Network \/ Metal", "Phase 2"\)/)
+  })
+})
+
+describe("swap page logos", () => {
+  const entries = [...SWAP_TOKENS, WSTAR, ...PHASE2_FEATURES]
+
+  it("gives every token and Phase 2 card a local logo file in public/ and in the build output", () => {
+    assert.ok(existsSync(path.join(root, "dist")), "run the build before the tests")
+    for (const item of entries) {
+      assert.ok(item.logo, item.id + " needs a logo")
+      assert.match(item.logo, /^logos\/[a-z0-9-]+\.(svg|png|jpg)$/)
+      for (const dir of ["public", "dist"]) {
+        const file = path.join(root, dir, item.logo)
+        assert.ok(existsSync(file), dir + "/" + item.logo + " is missing")
+        assert.ok(statSync(file).size > 200, dir + "/" + item.logo + " looks empty")
+      }
+    }
+  })
+
+  it("does not hotlink any logo from another site", () => {
+    for (const item of entries) assert.doesNotMatch(item.logo, /^https?:|\/\//)
+    const page = read("src/pages/swap.js")
+    assert.match(page, /class: "tok-logo", src: "\.\/" \+ token\.logo/)
+    assert.match(page, /class: "phase2-logo", src: "\.\/" \+ item\.logo/)
+  })
+
+  it("never mentions the retired McCoyCoin issuer", () => {
+    for (const file of ["content/swap.js", "src/pages/swap.js", "src/lib/swap-quote.js", "src/lib/swap-tx.js", "swap.html"]) {
+      assert.doesNotMatch(read(file), /rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3/, file)
+    }
   })
 })
 

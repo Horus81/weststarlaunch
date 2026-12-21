@@ -30,15 +30,20 @@ export const WSTAR = {
   live: false,
   accent: "#f3d27a",
   glyph: "★",
+  logo: "logos/wstar.svg",
 }
 
 export const SWAP_TOKENS = [
-  { id: "xrp", symbol: "XRP", name: "XRP (native)", currency: "XRP", issuer: "", native: true, accent: "#7ee7ff", glyph: "✕" },
-  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", accent: "#9fb4ff", glyph: "R" },
-  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", accent: "#6fb7ff", glyph: "$" },
-  { id: "rch", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦" },
+  { id: "xrp", symbol: "XRP", name: "XRP (native)", currency: "XRP", issuer: "", native: true, accent: "#7ee7ff", glyph: "✕", logo: "logos/xrp.svg" },
+  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.png" },
+  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg" },
+  { id: "rch", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg" },
   // McCoyCoin's currency is the 40-character hex form of "McCoyCoin", checked on Mainnet on Dec 21, 2026.
-  { id: "mccoy", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3", accent: "#ff9f7a", glyph: "M" },
+  { id: "mccoy", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png" },
+  // SLHI (Sleepy Hollow Investments): issuer and currency checked on Mainnet and in the issuer domain TOML on Dec 21, 2026.
+  { id: "slhi", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg" },
+  // MCH (Ark Angel Michael): currency MCH and logo from the issuer domain TOML at dparrbusch.github.io, checked Dec 21, 2026.
+  { id: "mch", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg" },
 ]
 
 export const CUSTOM_TOKEN = { id: "custom", symbol: "Custom", name: "Custom XRPL token", accent: "#d6def5", glyph: "?" }
@@ -55,9 +60,9 @@ export const PRESET_AMOUNTS = {
 }
 
 export const PHASE2_FEATURES = [
-  { id: "xpr", name: "XPR Network", role: "Blockchain", text: "The XPR Network blockchain, where the Metal ecosystem lives and trades.", glyph: "◈", accent: "#8f7bff" },
-  { id: "webauth", name: "WebAuth", role: "Wallet sign-in", text: "Sign in and approve each swap with your own WebAuth wallet. Your keys stay yours.", glyph: "◎", accent: "#5fe0c8" },
-  { id: "metalx", name: "Metal X", role: "DEX & cross-chain bridge", text: "The Metal X decentralized exchange and its cross-chain bridge for moving assets.", glyph: "✕", accent: "#e7d7a8" },
-  { id: "xmd", name: "Metal Dollar (XMD)", role: "Stablecoin", text: "The Metal Dollar stablecoin on XPR Network.", glyph: "$", accent: "#7fd1ff" },
-  { id: "metal", name: "Metal DAO (METAL)", role: "DAO token", text: "The METAL governance token of Metal DAO.", glyph: "◆", accent: "#ffb27a" },
+  { id: "xpr", name: "XPR Network", role: "Blockchain", text: "The XPR Network blockchain, where the Metal ecosystem lives and trades.", glyph: "◈", accent: "#8f7bff", logo: "logos/xpr.png" },
+  { id: "webauth", name: "WebAuth", role: "Wallet sign-in", text: "Sign in and approve each swap with your own WebAuth wallet. Your keys stay yours.", glyph: "◎", accent: "#5fe0c8", logo: "logos/webauth.png" },
+  { id: "metalx", name: "Metal X", role: "DEX & cross-chain bridge", text: "The Metal X decentralized exchange and its cross-chain bridge for moving assets.", glyph: "✕", accent: "#e7d7a8", logo: "logos/metalx.png" },
+  { id: "xmd", name: "Metal Dollar (XMD)", role: "Stablecoin", text: "The Metal Dollar stablecoin on XPR Network.", glyph: "$", accent: "#7fd1ff", logo: "logos/xmd.png" },
+  { id: "metal", name: "Metal DAO (METAL)", role: "DAO token", text: "The METAL governance token of Metal DAO.", glyph: "◆", accent: "#ffb27a", logo: "logos/mtl.png" },
 ]
