@@ -45,6 +45,9 @@ const state = {
   balances: null,
   trust: {},
   sign: null,
+  // Token Info card: the token in the spotlight, and whether the visitor picked it by hand.
+  infoId: SWAP_TOKENS[1].id,
+  infoPinned: false,
 }
 
 // ---- small UI helpers ---------------------------------------------------------------------------
@@ -162,6 +165,8 @@ function selectToken(side, token) {
     state[other] = state[side]
   }
   state[side] = token
+  state.infoId = token.id
+  state.infoPinned = false
   state.quote = null
   render()
   refreshQuote()
@@ -197,6 +202,8 @@ function customFields(side) {
     const iss = issuer.value.trim()
     if (!isValidClassicAddress(iss)) { error.textContent = "Enter the token's issuer address. It starts with r."; return }
     state[side] = { ...CUSTOM_TOKEN, input: currency.value.trim(), currency: encoded.code, issuer: iss, symbol: decodeCurrencyCode(encoded.code), ready: true }
+    state.infoId = "custom"
+    state.infoPinned = false
     render()
     refreshQuote()
     refreshWalletLines()
@@ -285,6 +292,7 @@ function flip() {
   const from = state.from
   state.from = state.to
   state.to = from
+  if (!state.infoPinned) state.infoId = defaultInfoId()
   if (state.quote?.ok) state.amount = trimNumber(state.quote.amountOut)
   state.quote = null
   render()
@@ -645,9 +653,16 @@ function swapCard() {
   const accents = "--from-accent:" + (state.from.accent || "#d6def5") + ";--to-accent:" + (state.to.accent || "#d6def5")
   return el("section", { class: "card swap-card " + pairClass() + " " + kind.cls, id: "swap-card", style: accents }, [
     el("div", { class: "pair-strip" }, [
-      el("span", { class: "pair-icons", ariaHidden: true }, [badge(state.from), badge(state.to, "overlap")]),
+      el("span", { class: "pair-icons" }, [
+        el("button", { type: "button", class: "pair-icon-btn", ariaLabel: "Show " + tokenLabel(state.from) + " info", title: "Show " + tokenLabel(state.from) + " info", onClick: () => spotlight(state.from.id, true) }, badge(state.from)),
+        el("button", { type: "button", class: "pair-icon-btn overlap", ariaLabel: "Show " + tokenLabel(state.to) + " info", title: "Show " + tokenLabel(state.to) + " info", onClick: () => spotlight(state.to.id, true) }, badge(state.to, "overlap")),
+      ]),
       el("span", { class: "pair-titles" }, [
-        el("span", { class: "pair-name" }, [el("span", { class: "pair-from" }, tokenLabel(state.from)), el("span", { class: "pair-arrow" }, " / "), el("span", { class: "pair-to" }, tokenLabel(state.to))]),
+        el("span", { class: "pair-name" }, [
+          el("button", { type: "button", class: "pair-name-btn pair-from", title: "Show " + tokenLabel(state.from) + " info", onClick: () => spotlight(state.from.id, true) }, tokenLabel(state.from)),
+          el("span", { class: "pair-arrow" }, " / "),
+          el("button", { type: "button", class: "pair-name-btn pair-to", title: "Show " + tokenLabel(state.to) + " info", onClick: () => spotlight(state.to.id, true) }, tokenLabel(state.to)),
+        ]),
         el("span", { class: "pair-sub" }, (state.from.name || "") + "  →  " + (state.to.name || "")),
       ]),
       el("span", { class: "pair-kind" }, kind.label),
@@ -694,15 +709,156 @@ function phase2Panel() {
   ])
 }
 
+
+// ---- token info card ----------------------------------------------------------------------------
+function infoTokens() {
+  return [...SWAP_TOKENS, { ...WSTAR, id: "wstar" }, CUSTOM_TOKEN]
+}
+
+function findInfoToken(id) {
+  if (id === "custom") {
+    const picked = [state.from, state.to].find((token) => token.id === "custom" && token.ready)
+    return picked || CUSTOM_TOKEN
+  }
+  return infoTokens().find((token) => token.id === id) || null
+}
+
+/** Default spotlight: the "You receive" token, unless it is XRP and "You pay" is not. */
+function defaultInfoId() {
+  if (state.to.id === "xrp" && state.from.id !== "xrp") return state.from.id
+  return state.to.id
+}
+
+function spotlightToken() {
+  if (!state.infoPinned && ![state.from.id, state.to.id].includes(state.infoId)) state.infoId = defaultInfoId()
+  return findInfoToken(state.infoId) || findInfoToken(defaultInfoId()) || SWAP_TOKENS[0]
+}
+
+function spotlight(id, pinned = true) {
+  state.infoId = id
+  state.infoPinned = pinned
+  render()
+  if (window.matchMedia("(max-width: 899px)").matches) {
+    document.getElementById("token-info")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+}
+
+async function copyText(text, button) {
+  try {
+    await navigator.clipboard.writeText(text)
+    button.textContent = "Copied"
+  } catch {
+    button.textContent = "Copy failed"
+  }
+  setTimeout(() => { button.textContent = "Copy" }, 1600)
+}
+
+function linkButton(href, label, kind) {
+  if (!href || !/^https:\/\//.test(href)) return null
+  return el("a", { class: "info-link info-link-" + kind, href, target: "_blank", rel: "noopener noreferrer" }, [
+    el("span", { class: "info-link-icon", ariaHidden: true }, kind === "x" ? "𝕏" : kind === "toml" ? "≡" : "↗"),
+    label,
+  ])
+}
+
+function xHandle(url) {
+  const match = /^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/?$/.exec(url || "")
+  return match ? "@" + match[1] : ""
+}
+
+function infoSwitch() {
+  const ids = []
+  for (const token of [state.from, state.to]) if (!ids.includes(token.id)) ids.push(token.id)
+  if (ids.length < 2) return null
+  return el("div", { class: "info-switch", role: "group", ariaLabel: "Show token info for" }, ids.map((id) => {
+    const token = findInfoToken(id) || CUSTOM_TOKEN
+    return el("button", {
+      type: "button",
+      class: "info-pill" + (state.infoId === id ? " active" : ""),
+      style: "--accent:" + (token.accent || "#d6def5"),
+      ariaPressed: state.infoId === id,
+      onClick: () => spotlight(id, true),
+    }, [badge(token, "xs"), tokenLabel(token)])
+  }))
+}
+
+function tokenInfoCard() {
+  const token = spotlightToken()
+  const accent = token.accent || "#d6def5"
+  const info = token.info || {}
+  const isCustom = token.id === "custom"
+  const category = isCustom ? "Custom Token" : info.category || "XRPL Token"
+  const official = token.id === "xrp" || STABLE_IDS.has(token.id)
+  const links = [
+    linkButton(info.website, official ? "Official Website" : "Company Website", "web"),
+    linkButton(info.githubSite, "GitHub / Project Site", "site"),
+    linkButton(info.xUrl, xHandle(info.xUrl) ? "X · " + xHandle(info.xUrl) : "X (Twitter)", "x"),
+    linkButton(info.toml, "xrp-ledger.toml", "toml"),
+  ].filter(Boolean)
+
+  const issuerRow = token.native
+    ? el("p", { class: "info-issuer-none" }, "Native coin of the XRP Ledger — no issuer.")
+    : token.issuer
+      ? el("div", { class: "info-issuer" }, [
+        el("span", { class: "info-label" }, "Issuer"),
+        el("code", { class: "mono info-address" }, token.issuer),
+        el("div", { class: "info-issuer-actions" }, [
+          el("button", { type: "button", class: "info-copy", onClick: (event) => copyText(token.issuer, event.currentTarget) }, "Copy"),
+          el("a", { class: "info-explorer", href: "https://xrpscan.com/account/" + encodeURIComponent(token.issuer), target: "_blank", rel: "noopener noreferrer" }, "View on XRPSCAN ↗"),
+        ]),
+      ])
+      : el("p", { class: "info-issuer-none" }, "Enter a custom token's currency and issuer to see its details.")
+
+  const description = isCustom
+    ? "A token you entered yourself. Check its issuer address on an XRPL explorer before you trade."
+    : info.description || ""
+
+  return el("section", {
+    class: "card token-info info-" + token.id,
+    id: "token-info",
+    style: "--accent:" + accent,
+    ariaLive: "polite",
+  }, [
+    el("div", { class: "info-head" }, [
+      el("p", { class: "kicker" }, "Token Info"),
+      infoSwitch(),
+    ]),
+    el("div", { class: "info-hero" }, [
+      badge(token, "lg"),
+      el("div", { class: "info-title" }, [
+        el("h2", {}, [token.symbol, token.id === "wstar" && !WSTAR.live ? el("span", { class: "status-pill small" }, "Coming Soon") : null]),
+        el("p", { class: "info-name" }, token.name || ""),
+      ]),
+      el("span", { class: "info-tag" }, category),
+    ]),
+    description ? el("p", { class: "info-desc" }, description) : null,
+    issuerRow,
+    links.length ? el("div", { class: "info-links" }, links) : el("p", { class: "hint info-nolinks" }, isCustom ? "" : "No website or X account is listed for this token yet."),
+    el("p", { class: "hint info-tip" }, "Pick a token in the swap, or tap one in “Tokens on this page”, to see its info here."),
+  ])
+}
+
 function tokenLegend() {
   const tokens = [...SWAP_TOKENS, { ...WSTAR, id: "wstar" }, CUSTOM_TOKEN]
+  const active = spotlightToken().id
   return el("section", { class: "card legend" }, [
     el("h2", {}, "Tokens on this page"),
-    el("ul", { class: "legend-list" }, tokens.map((token) => el("li", {}, [
-      badge(token, "sm"),
-      el("span", {}, [el("strong", {}, token.symbol), " · " + token.name]),
-      token.issuer ? el("span", { class: "mono hint" }, shortAddr(token.issuer)) : null,
-      token.id === "wstar" && !WSTAR.live ? el("span", { class: "status-pill small" }, "Coming Soon") : null,
+    el("p", { class: "hint legend-hint" }, "Tap a token to show its info."),
+    el("ul", { class: "legend-list" }, tokens.map((token) => el("li", { class: token.id === active ? "active" : "" }, [
+      el("button", {
+        type: "button",
+        class: "legend-btn",
+        style: "--accent:" + (token.accent || "#d6def5"),
+        ariaPressed: token.id === active,
+        dataInfo: token.id,
+        onClick: () => spotlight(token.id, true),
+      }, [
+        badge(token, "sm"),
+        el("span", { class: "legend-text" }, [el("strong", {}, token.symbol), " · " + token.name]),
+        token.issuer ? el("span", { class: "mono hint" }, shortAddr(token.issuer)) : null,
+        token.id === "wstar" && !WSTAR.live ? el("span", { class: "status-pill small" }, "Coming Soon") : null,
+        el("span", { class: "legend-info", ariaHidden: true }, "ⓘ"),
+      ]),
     ]))),
   ])
 }
@@ -720,7 +876,7 @@ function render() {
     trustBanner(),
   ]
   if (state.tab === "xrpl") {
-    nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [swapCard(), el("div", { class: "swap-aside" }, [walletCard(), tokenLegend()])]))
+    nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [swapCard(), el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()])]))
   } else {
     nodes.push(phase2Panel())
   }
