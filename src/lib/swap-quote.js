@@ -1,6 +1,56 @@
 // Builds live swap quotes from AMM pools and order books on XRPL Mainnet.
 import { BRIDGE_TOKEN_IDS, SWAP_TOKENS } from "../../content/swap.js"
-import { xrplRequest } from "./swap-net.js"
+import { xrplRequest as rawXrplRequest } from "./swap-net.js"
+
+// XRPL public servers rate-limit bursts (tooBusy / slowDown). One quote used to fire 20+ requests,
+// so identical reads are shared for a few seconds and only a few requests run at once.
+const CACHE_MS = 8000
+const MAX_PARALLEL = 3
+const cache = new Map()
+let active = 0
+const queue = []
+
+function acquire() {
+  if (active < MAX_PARALLEL) { active += 1; return Promise.resolve() }
+  return new Promise((resolve) => queue.push(resolve)).then(() => { active += 1 })
+}
+
+function release() {
+  active -= 1
+  const next = queue.shift()
+  if (next) next()
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function xrplRequest(command, params) {
+  const key = command + " " + JSON.stringify(params)
+  const hit = cache.get(key)
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
+  const promise = (async () => {
+    await acquire()
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          return await rawXrplRequest(command, params)
+        } catch (error) {
+          if (attempt === 2) throw error
+          await sleep(600 * (attempt + 1))
+        }
+      }
+    } finally {
+      release()
+    }
+  })()
+  cache.set(key, { at: Date.now(), promise })
+  promise.catch(() => cache.delete(key))
+  if (cache.size > 200) for (const [k, v] of cache) if (Date.now() - v.at > CACHE_MS) cache.delete(k)
+  return promise
+}
+
+export function clearQuoteCache() {
+  cache.clear()
+}
 import {
   ammVenue, assetKey, bestSplit, bookVenue, isXrp, minReceived, offersToLevels, priceImpactPercent, sameAsset,
 } from "./swap-math.js"

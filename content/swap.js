@@ -12,6 +12,9 @@ export const XAMAN_API_KEY = String(siteConfig.xamanApiKey || "").trim()
 /** Public XRPL Mainnet servers, tried in order. JSON-RPC first, then WebSocket. */
 export const SWAP_SERVERS = [
   { name: "xrplcluster.com", rpc: "https://xrplcluster.com/", ws: "wss://xrplcluster.com" },
+  // xrpl.ws and xrpl.link allow browser requests; s1/s2 only answer browsers over WebSocket.
+  { name: "xrpl.ws", rpc: "https://xrpl.ws/", ws: "wss://xrpl.ws" },
+  { name: "xrpl.link", rpc: "https://xrpl.link/", ws: "wss://xrpl.link" },
   { name: "s1.ripple.com", rpc: "https://s1.ripple.com/", ws: "wss://s1.ripple.com" },
   { name: "s2.ripple.com", rpc: "https://s2.ripple.com/", ws: "wss://s2.ripple.com" },
 ]

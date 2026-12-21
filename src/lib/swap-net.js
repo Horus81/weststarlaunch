@@ -3,6 +3,10 @@
 import { SWAP_SERVERS } from "../../content/swap.js"
 
 let preferred = 0
+
+// The server is up but asked us to slow down. That is not an answer, so try the next option.
+const BUSY_ERRORS = new Set(["tooBusy", "slowDown", "noNetwork", "failedToForward"])
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let socket = null
 let socketUrl = ""
 let nextId = 1
@@ -103,6 +107,11 @@ export async function xrplRequest(command, params = {}, { timeoutMs = 9000 } = {
     for (const attempt of attempts) {
       try {
         const result = await attempt()
+        if (result && BUSY_ERRORS.has(result.error)) {
+          failures.push(server.name + ": " + result.error)
+          await sleep(250)
+          continue
+        }
         if (result && (result.status === "success" || result.error)) {
           preferred = index
           return { ...result, server: server.name }
