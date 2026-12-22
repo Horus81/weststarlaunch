@@ -24,8 +24,8 @@ export const WSTAR = {
   symbol: "WSTAR",
   name: "West Star Launch",
   issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw",
-  // Currency code once issued. Leave "" until the token exists; the page then reads it from the issuer's trust lines.
-  currency: "",
+  // Currency code: 40-character hex form of "WSTAR". WSTAR stays Coming Soon (live: false) until minting is finished.
+  currency: "5753544152000000000000000000000000000000",
   // Flip to true once WSTAR is minted to turn the featured slot into a tradable token.
   live: false,
   // Token Info verification badge (see TOKEN_VERIFICATION_BADGES in content/kyc.js).

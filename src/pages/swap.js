@@ -987,7 +987,7 @@ function poolKey() {
 }
 
 async function detectWstarCurrency() {
-  if (WSTAR.currency) { pool.wstarCurrency = WSTAR.currency; return WSTAR.currency }
+  if (WSTAR.currency) pool.wstarCurrency = WSTAR.currency
   try {
     const balances = await xrplRequest("gateway_balances", { account: WSTAR.issuer, ledger_index: "validated" })
     const codes = Object.keys(balances.obligations || {})
