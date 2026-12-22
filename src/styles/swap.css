@@ -433,3 +433,26 @@
   .info-link { font-size: 0.82rem; padding: 0.34rem 0.7rem; }
 }
 @media (prefers-reduced-motion: reduce) { .token-info { animation: none; } .info-link { transition: none; } }
+
+/* ---- WSTAR: round coin cut-out with a bright white highlight ring and soft white glow ---- */
+.tok-badge.tok-wstar.has-logo {
+  overflow: visible;
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 8px rgba(255, 255, 255, 0.75),
+    0 0 18px rgba(255, 255, 255, 0.35);
+}
+.tok-badge.lg.tok-wstar.has-logo {
+  border-width: 2px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 0 10px rgba(255, 255, 255, 0.8),
+    0 0 24px rgba(255, 255, 255, 0.38);
+}
+.tok-badge.xs.tok-wstar.has-logo,
+.tok-badge.sm.tok-wstar.has-logo { border-width: 1px; box-shadow: 0 0 6px rgba(255, 255, 255, 0.7), 0 0 12px rgba(255, 255, 255, 0.3); }
+.pair-icons .tok-badge.overlap.tok-wstar.has-logo {
+  box-shadow: 0 0 0 3px #0a0f20, 0 0 0 4.5px rgba(255, 255, 255, 0.9), 0 0 12px rgba(255, 255, 255, 0.55);
+}
