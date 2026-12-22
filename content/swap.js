@@ -30,7 +30,7 @@ export const WSTAR = {
   live: false,
   accent: "#f3d27a",
   glyph: "★",
-  logo: "logos/wstar.svg",
+  logo: "logos/wstar.webp",
   info: {
     category: "Platform Token — Coming Soon",
     description: "WSTAR is the upcoming West Star Launch platform token. It will be tradable here once it is minted.",

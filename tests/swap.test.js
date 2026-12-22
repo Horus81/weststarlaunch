@@ -91,7 +91,7 @@ describe("swap page logos", () => {
     const dirs = existsSync(path.join(root, "dist")) ? ["public", "dist"] : ["public"]
     for (const item of entries) {
       assert.ok(item.logo, item.id + " needs a logo")
-      assert.match(item.logo, /^logos\/[a-z0-9-]+\.(svg|png|jpg)$/)
+      assert.match(item.logo, /^logos\/[a-z0-9-]+\.(svg|png|jpg|webp)$/)
       for (const dir of dirs) {
         const file = path.join(root, dir, item.logo)
         assert.ok(existsSync(file), dir + "/" + item.logo + " is missing")
@@ -285,5 +285,29 @@ describe("swap token info card", () => {
 
   it("never mentions the retired McCoyCoin issuer in the token info", () => {
     assert.doesNotMatch(JSON.stringify(all), /rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3/)
+  })
+})
+
+describe("swap WSTAR logo and WebAuth request identity", () => {
+  it("uses the official West Star Launch emblem for the WSTAR token logo", () => {
+    assert.equal(WSTAR.logo, "logos/wstar.webp")
+    const dirs = existsSync(path.join(root, "dist")) ? ["public", "dist"] : ["public"]
+    for (const dir of dirs) {
+      const file = path.join(root, dir, WSTAR.logo)
+      assert.ok(existsSync(file), dir + "/" + WSTAR.logo + " is missing")
+      assert.ok(statSync(file).size > 20000, dir + "/" + WSTAR.logo + " looks too small to be the emblem")
+    }
+  })
+
+  it("asks WebAuth with a real XPR account name so the app is not shown as unknown", async () => {
+    const { WEBAUTH_REQUEST_ACCOUNT, WEBAUTH_APP_LOGO } = await import("../src/lib/webauth.js").catch(() => ({}))
+    const lib = read("src/lib/webauth.js")
+    assert.match(lib, /export const WEBAUTH_REQUEST_ACCOUNT = "christopherw"/)
+    assert.doesNotMatch(lib, /requestAccount: siteConfig\.siteName/)
+    assert.equal((lib.match(/requestAccount: WEBAUTH_REQUEST_ACCOUNT/g) || []).length, 2)
+    assert.match(lib, /appLogo: WEBAUTH_APP_LOGO/)
+    assert.ok(existsSync(path.join(root, "public/logos/wstar.png")))
+    if (WEBAUTH_REQUEST_ACCOUNT) assert.match(WEBAUTH_REQUEST_ACCOUNT, /^[a-z1-5.]{1,12}$/)
+    if (WEBAUTH_APP_LOGO) assert.equal(WEBAUTH_APP_LOGO, "https://weststarlaunch.com/logos/wstar.png")
   })
 })

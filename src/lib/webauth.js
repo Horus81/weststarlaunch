@@ -2,6 +2,15 @@ import { siteConfig } from "../../site.config.js"
 
 let active = null
 
+/**
+ * WebAuth shows the requesting app by looking up transportOptions.requestAccount on XPR Network
+ * and displaying that account's profile name and avatar. It must be a real XPR account name.
+ * "West Star Launch" is not an account name, so WebAuth showed the app as unknown.
+ * christopherw is the site owner's XPR account, whose profile has a name and avatar.
+ */
+export const WEBAUTH_REQUEST_ACCOUNT = "christopherw"
+export const WEBAUTH_APP_LOGO = siteConfig.siteUrl.replace(/\/$/, "") + "/logos/wstar.png"
+
 export async function connectWebAuth(networkId) {
   const chain = chainFor(networkId)
   const sdk = await loadSdk()
@@ -10,10 +19,11 @@ export async function connectWebAuth(networkId) {
       chainId: chain.chainId,
       endpoints: [chain.endpoint],
     },
-    transportOptions: { requestAccount: siteConfig.siteName },
+    transportOptions: { requestAccount: WEBAUTH_REQUEST_ACCOUNT },
     selectorOptions: {
       appName: siteConfig.siteName,
-      enabledWalletTypes: ["webauth", "proton"],
+        appLogo: WEBAUTH_APP_LOGO,
+        enabledWalletTypes: ["webauth", "proton"],
     },
   })
   return remember(result, chain, networkId)
@@ -29,9 +39,10 @@ export async function restoreWebAuth(networkId) {
         endpoints: [chain.endpoint],
         restoreSession: true,
       },
-      transportOptions: { requestAccount: siteConfig.siteName },
+      transportOptions: { requestAccount: WEBAUTH_REQUEST_ACCOUNT },
       selectorOptions: {
         appName: siteConfig.siteName,
+        appLogo: WEBAUTH_APP_LOGO,
         enabledWalletTypes: ["webauth", "proton"],
         showSelector: false,
       },
