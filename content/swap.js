@@ -24,18 +24,18 @@ export const WSTAR = {
   symbol: "WSTAR",
   name: "West Star Launch",
   issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw",
-  // Currency code: 40-character hex form of "WSTAR". WSTAR stays Coming Soon (live: false) until minting is finished.
+  // Currency code: 40-character hex form of "WSTAR".
   currency: "5753544152000000000000000000000000000000",
-  // Flip to true once WSTAR is minted to turn the featured slot into a tradable token.
-  live: false,
+  // WSTAR was minted on XRPL Mainnet on Dec 22, 2026: fixed supply 10,000,000, issuer permanently blackholed.
+  live: true,
   // Token Info verification badge (see TOKEN_VERIFICATION_BADGES in content/kyc.js).
   verification: "platform-verified",
   accent: "#f3d27a",
   glyph: "★",
   logo: "logos/wstar.webp",
   info: {
-    category: "Platform Token — Coming Soon",
-    description: "WSTAR is the upcoming West Star Launch platform token. It will be tradable here once it is minted.",
+    category: "Platform Token",
+    description: "WSTAR is the West Star Launch platform token on the XRP Ledger. Fixed supply of 10,000,000 WSTAR, and the issuer account is permanently blackholed, so no more can ever be created.",
     website: "https://weststarlaunch.com",
     githubSite: "",
     xUrl: "",

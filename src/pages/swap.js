@@ -147,7 +147,7 @@ function featuredWstar() {
       el("span", { class: "status-pill" + (live ? " live" : "") }, live ? "Live" : "Coming Soon"),
     ]),
     el("p", { class: "featured-note" }, live
-      ? "WSTAR is live. Pick it in the token list to get a quote."
+      ? "WSTAR is live on the XRP Ledger with a fixed supply of 10,000,000. Its issuer is permanently blackholed. Pick it in the token list to get a quote."
       : "WSTAR is the upcoming West Star Launch platform token. It will be tradable here once it is minted."),
     live ? el("div", { class: "actions" }, [
       el("button", { type: "button", class: "btn ghost", onClick: () => { selectToken("to", wstarToken()); } }, "Swap to WSTAR"),
@@ -1215,7 +1215,7 @@ function createForm() {
     pool.a.id === "wstar" || pool.b.id === "wstar"
       ? el("p", { class: "hint" }, pool.wstarIssued === false
         ? "WSTAR is not on the ledger yet. Once it is minted, come back here to create the " + tokenLabel(pool.a) + " / " + tokenLabel(pool.b) + " pool."
-        : "Create the WSTAR pool here once WSTAR is minted and in your wallet.")
+        : "WSTAR is live with a fixed supply of 10,000,000. Enter the starting amounts to create the " + tokenLabel(pool.a) + " / " + tokenLabel(pool.b) + " pool.")
       : null,
     el("h3", {}, "Create Pool"),
     poolAmountField("pool-create-a", "Deposit " + tokenLabel(pool.a), pool.a, pool.aAmount, (value) => { pool.aAmount = value }),

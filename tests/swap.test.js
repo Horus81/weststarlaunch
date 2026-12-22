@@ -65,8 +65,9 @@ describe("swap token config", () => {
     }
   })
 
-  it("keeps WSTAR featured but not tradable until it is minted", () => {
-    assert.equal(WSTAR.live, false)
+  it("shows WSTAR as live and tradable now that it is minted", () => {
+    assert.equal(WSTAR.live, true)
+    assert.equal(WSTAR.currency, "5753544152000000000000000000000000000000")
     assert.equal(WSTAR.issuer, "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw")
   })
 
@@ -237,7 +238,8 @@ describe("swap token info card", () => {
     assert.equal(byId("xrp").info.category, "Native Coin")
     assert.equal(byId("rlusd").info.category, "Stablecoin")
     assert.equal(byId("usdc").info.category, "Stablecoin")
-    assert.equal(WSTAR.info.category, "Platform Token — Coming Soon")
+    assert.equal(WSTAR.info.category, "Platform Token")
+    assert.doesNotMatch(WSTAR.info.description, /upcoming|once it is minted/i)
     for (const id of ["rch", "mccoy", "slhi", "mch"]) assert.equal(byId(id).info.category, "Community Token")
   })
 
