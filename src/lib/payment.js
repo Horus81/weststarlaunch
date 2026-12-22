@@ -146,7 +146,24 @@ export function extractTxId(method, text) {
 }
 
 // A payment counts for setup if the ledger check passed, or a manual transaction id is waiting on the owner.
-export function isPaid(order) {
+export function isOwnerWallet(address, config = siteConfig) {
+  const value = String(address ?? "").trim()
+  if (!value) return false
+  return (config.ownerWallets || []).includes(value)
+}
+
+// Owner bypass: the connected wallet is an owner wallet, or both order accounts are owner wallets.
+export function isOwnerOrder(order, session, config = siteConfig) {
+  if (isOwnerWallet(session?.account, config)) return true
+  return Boolean(order?.issuer && order?.distribution)
+    && isOwnerWallet(order.issuer, config)
+    && isOwnerWallet(order.distribution, config)
+}
+
+// A payment counts for setup if the ledger check passed, or a manual transaction id is waiting on the owner.
+// Owner wallets (see isOwnerOrder) do not pay the customer fee.
+export function isPaid(order, session = null) {
+  if (isOwnerOrder(order, session)) return true
   const payment = order?.payment
   if (!payment) return false
   return payment.engineResult === "tesSUCCESS" || payment.status === "awaiting"

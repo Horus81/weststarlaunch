@@ -88,6 +88,15 @@ export const siteConfig = {
       ],
     },
   },
+  // West Star Launch owner wallets. On the setup page, the $1,000 customer fee is waived
+  // when the connected Xaman wallet is one of these, or when both the issuer and the
+  // distribution account of the order are in this list. Customer wallets still pay.
+  ownerWallets: [
+    "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw", // WSTAR issuer
+    "rBYHA8stoht12YwogvDLzQTuQVR7gRfDaN", // WSTAR distribution
+    "rHsvzZYjA4f3qkjbChR9VnMwKS8TToqE2W", // Serapis main / RCH holder
+    "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N", // West Star fee / payment wallet
+  ],
   contact: {
     email: "aquarianstar2018@gmail.com",
     label: "Email",

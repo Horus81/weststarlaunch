@@ -1,5 +1,5 @@
 import { learnPage } from "../../content/learn.js"
-import { isPaid } from "../lib/payment.js"
+import { isOwnerOrder, isPaid } from "../lib/payment.js"
 import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
 import { siteConfig } from "../../site.config.js"
 import { addressError, classifyAddressInput } from "../lib/address.js"
@@ -147,7 +147,9 @@ function paintAccounts() {
       el("button", { type: "button", class: "btn ghost", onClick: () => useConnected("distribution") }, "Use connected account as holder"),
     ]) : null,
     accountNote ? statusBox(accountNote.kind, "Address", accountNote.text) : null,
-    order.payment ? null : statusBox("wait", "Fee", "You can read the steps now. Signing opens after the fee is verified, or after you submit a manual payment transaction id."),
+    isOwnerOrder(order, session)
+      ? statusBox("ok", "Owner wallet", "Owner wallet — customer fee waived.")
+      : order.payment ? null : statusBox("wait", "Fee", "You can read the steps now. Signing opens after the fee is verified, or after you submit a manual payment transaction id."),
     getNetworkId() !== order.network ? statusBox("bad", "Network", `This order is on ${NETWORKS[order.network].label}. The toggle does not match.`) : null,
   ]))
 }
@@ -293,7 +295,7 @@ function paintSteps() {
     return
   }
   const steps = setupSteps(order)
-  const paid = isPaid(order)
+  const paid = isPaid(order, session)
   const networkOk = getNetworkId() === order.network
   const ordinary = steps.filter((step) => step.id !== "regularKey" && step.id !== "disableMaster")
   const locking = steps.filter((step) => step.id === "regularKey" || step.id === "disableMaster")
