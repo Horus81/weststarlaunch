@@ -4,9 +4,9 @@ import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
 import { siteConfig } from "../../site.config.js"
 import { addressError, classifyAddressInput } from "../lib/address.js"
 import { getClient } from "../lib/ledger.js"
-import { getNetworkId, loadOrder, loadPending, loadSignResult, saveOrder } from "../lib/storage.js"
+import { clearPending, getNetworkId, loadOrder, loadPending, loadSignResult, lockWordMatches, pendingIsStale, saveOrder } from "../lib/storage.js"
 import { NETWORKS } from "../lib/network.js"
-import { requestSignature } from "../lib/sign.js"
+import { ensureWatch, requestSignature } from "../lib/sign.js"
 import { setupSteps } from "../lib/steps.js"
 import { buildLedgerToml } from "../lib/toml.js"
 import { fetchReserves } from "../lib/verify.js"
@@ -52,7 +52,7 @@ loadReserves()
 
 window.addEventListener("wgd-sign", async (event) => {
   const purpose = event.detail?.purpose || event.detail?.result?.purpose
-  if (!["accountset", "trustset", "supply", "regularKey", "disableMaster"].includes(purpose)) return
+  if (!["clawback", "accountset", "locking", "trustset", "supply", "regularKey", "disableMaster"].includes(purpose)) return
   if (event.detail?.phase === "done" && event.detail.result?.status === "validated") {
     await loadChecks()
   }
@@ -217,6 +217,7 @@ function useConnected(key) {
 async function loadChecks() {
   const order = loadOrder()
   checks = {}
+  if (pendingIsStale(loadPending())) clearPending()
   if (!order?.issuer || !order?.distribution || !order?.currencyCode) return
   try {
     const client = await getClient(order.network || getNetworkId())
@@ -232,6 +233,21 @@ async function loadChecks() {
   } catch (error) {
     checks = { error: error.message }
   }
+  clearFinishedPending()
+}
+
+// Drop a waiting request that expired, or whose step is already validated on the ledger,
+// so it can never keep the other signing buttons locked.
+function clearFinishedPending() {
+  const pending = loadPending()
+  if (!pending) return
+  if (pendingIsStale(pending) || checks[pending.purpose]?.ok) clearPending()
+}
+
+function catchUp() {
+  clearFinishedPending()
+  ensureWatch()
+  return loadChecks().then(() => paintSteps())
 }
 
 function decisionCard(order) {
@@ -302,6 +318,7 @@ function paintSteps() {
   const ordinary = steps.filter((step) => step.id !== "regularKey" && step.id !== "disableMaster")
   const locking = steps.filter((step) => step.id === "regularKey" || step.id === "disableMaster")
   stepsHost.replaceChildren(el("section", { class: "stack" }, [
+    pendingNotice(),
     decisionCard(order),
     el("div", { class: "card" }, [
       el("h2", {}, order.tokenName || "Your token"),
@@ -349,7 +366,7 @@ function stepCard(step, order, { paid, networkOk }) {
     !done ? el("button", {
       type: "button",
       class: locked ? "btn danger" : "btn primary",
-      disabled: !can || Boolean(loadPending()) || Boolean(openingStep),
+      disabled: !can || Boolean(openingStep),
       onClick: () => signStep(step, order),
     }, openingStep === step.id ? "Opening Xaman…" : `Sign: ${step.title}`) : null,
   ])
@@ -389,7 +406,7 @@ function blackholeWarning() {
 }
 
 function armed() {
-  return lockChecked && lockWord === "BLACKHOLE"
+  return lockChecked && lockWordMatches(lockWord)
 }
 
 async function signStep(step, order) {
@@ -412,6 +429,23 @@ async function signStep(step, order) {
     openingStep = ""
     paintSteps()
   }
+}
+
+function pendingNotice() {
+  const pending = loadPending()
+  if (!pending) return null
+  return el("section", { class: "card", id: "pending-notice" }, [
+    statusBox("wait", "Waiting for Xaman", (pending.label || "A signature request") + " is waiting for approval in Xaman. You can still sign another step if this request is stuck."),
+    pending.openUrl ? el("a", { class: "btn primary", href: pending.openUrl }, "Open in Xaman") : null,
+    el("button", {
+      type: "button",
+      class: "btn ghost",
+      onClick: () => {
+        clearPending()
+        paintSteps()
+      },
+    }, "Clear waiting request"),
+  ])
 }
 
 function signatureBits(purpose) {
@@ -456,3 +490,12 @@ function paintToml() {
     el("button", { type: "button", class: "btn ghost", onClick: (event) => copyText(toml, event.currentTarget) }, "Copy the file"),
   ]))
 }
+
+// Returning from Xaman on a phone: catch up on the ledger and restart the watcher if it was paused.
+ensureWatch()
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") catchUp()
+})
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) catchUp()
+})

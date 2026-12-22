@@ -72,6 +72,21 @@ export function savePending(pending) {
   writeJson(PENDING_KEY, { ...pending, createdAt: pending.createdAt || Date.now() })
 }
 
+// A waiting Xaman request older than this can no longer be signed (Xaman requests expire after 10 minutes).
+export const PENDING_STALE_MS = 12 * 60 * 1000
+
+export function pendingIsStale(pending, now = Date.now()) {
+  if (!pending) return false
+  const created = Number(pending.createdAt || 0)
+  if (!created) return true
+  return now - created > PENDING_STALE_MS
+}
+
+// The typed lock word, ignoring spaces a phone keyboard may add and letter case.
+export function lockWordMatches(word) {
+  return String(word ?? "").trim().toUpperCase() === "BLACKHOLE"
+}
+
 export function clearPending() {
   localStorage.removeItem(PENDING_KEY)
 }
