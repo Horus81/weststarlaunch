@@ -456,3 +456,77 @@
 .pair-icons .tok-badge.overlap.tok-wstar.has-logo {
   box-shadow: 0 0 0 3px #0a0f20, 0 0 0 4.5px rgba(255, 255, 255, 0.9), 0 0 12px rgba(255, 255, 255, 0.55);
 }
+
+/* ---- Swap | Pools toggle and Pools tab ---- */
+.swap-main { display: grid; gap: 0.7rem; align-content: start; min-width: 0; }
+.work-toggle {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; padding: 0.28rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); border-radius: 14px;
+  background: rgba(9, 13, 28, 0.85);
+}
+.work-toggle.sub { margin-bottom: 0.8rem; }
+.work-tab {
+  border: 1px solid transparent; border-radius: 11px; padding: 0.5rem 0.6rem;
+  background: transparent; color: var(--muted); font: inherit; font-weight: 600; letter-spacing: 0.04em; cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.work-tab:hover { color: var(--ink); }
+.work-tab.active {
+  color: #1a1406; background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  box-shadow: 0 6px 18px rgba(231, 215, 168, 0.2);
+}
+.work-tab.small { padding: 0.4rem 0.6rem; font-size: 0.92rem; }
+
+.pool-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.2rem 0 0.8rem; }
+.pool-pair-side {
+  display: grid; gap: 0.35rem; min-width: 0; padding: 0.6rem 0.7rem; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--bg-elev);
+}
+.pool-pair-side .tok-pick { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pool-pair-side .tok-select { width: 100%; text-overflow: ellipsis; }
+.pool-pair-side .tok-select { flex: 1 1 auto; min-width: 0; }
+
+.pool-status-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin: 0.2rem 0 0.6rem; }
+.pool-pill {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.76rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 0.24rem 0.7rem; border-radius: 999px; border: 1px solid var(--line);
+}
+.pool-pill.live { color: var(--success); border-color: color-mix(in srgb, var(--success) 55%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.pool-pill.none { color: var(--gold-bright); border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.preview-dot.live { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.pool-overview { margin-bottom: 0.8rem; }
+.pool-overview .quote-panel { margin-top: 0; }
+.pool-form h3 { margin: 0.4rem 0 0.6rem; color: var(--gold-bright); font-size: 1.05rem; }
+
+.pool-amount {
+  --accent: #d6def5;
+  margin: 0 0 0.6rem; padding: 0.6rem 0.8rem; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--bg-elev);
+}
+.pool-amount:focus-within { border-color: color-mix(in srgb, var(--accent) 75%, var(--line)); }
+.pool-amount-head { display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem; }
+.pool-amount-row { display: flex; align-items: center; gap: 0.6rem; }
+.pool-input {
+  flex: 1 1 auto; min-width: 0; width: 100%;
+  font-size: 1.45rem; font-weight: 600; color: var(--ink);
+  background: transparent; border: 0; outline: none; padding: 0.15rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.pool-amount-token { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; white-space: nowrap; }
+.pool-trust { margin: 0.4rem 0; }
+.pool-trust .actions { margin-top: 0.4rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.pool-summary { margin-top: 0.4rem; }
+
+@media (max-width: 480px) {
+  .pool-pair { grid-template-columns: 1fr; }
+  .pool-input { font-size: 1.25rem; }
+}
+
+.pool-status-row .btn { width: auto; min-height: 0; padding: 0.3rem 0.9rem; margin-top: 0; flex: 0 0 auto; }
+.pool-status-row .pool-pill { flex: 1 1 auto; justify-content: center; }
+.pool-summary .quote-row > span:first-child { white-space: nowrap; flex: 0 0 auto; }
+.pool-summary .quote-value { min-width: 0; overflow-wrap: normal; word-break: normal; }
+.pool-overview .pool-summary, .pool-form .pool-summary { margin-top: 0; }
+.pool-trust .btn, .pool-amount .btn { width: auto; }

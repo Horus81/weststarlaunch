@@ -14,6 +14,11 @@ import {
   amountToNumber, assetKey, formatAmount, formatPercent, isXrp, minReceived, parseAmountInput, parseSlippage, sameAsset,
 } from "../lib/swap-math.js"
 import { buildSwapPayment, buildTrustLine } from "../lib/swap-tx.js"
+import {
+  DEFAULT_FEE_PERCENT, FEE_PRESETS, WITHDRAW_PRESETS, amountForInput, buildAmmCreate, buildAmmDepositSingle, buildAmmDepositTwoAsset,
+  buildAmmWithdrawAll, buildAmmWithdrawPartial, feePercentToTradingFee, issueOf, lpBalanceFromLines, lpForPercent, parseAmmInfo,
+  parsePoolAmount, poolSharePercent, proportionalAmount, reserveIncFromServerState, tradingFeeToPercent, validatePair, withdrawEstimate,
+} from "../lib/swap-pools.js"
 
 const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
 robots.setAttribute("name", "robots")
@@ -30,6 +35,7 @@ const xamanReady = isUuid(XAMAN_API_KEY)
 // ---- state -------------------------------------------------------------------------------------
 const state = {
   tab: "xrpl",
+  work: "swap", // "swap" | "pools"
   from: SWAP_TOKENS[0],
   to: SWAP_TOKENS[1],
   custom: { from: null, to: null },
@@ -430,6 +436,7 @@ async function connectWallet() {
       state.wallet = session
       state.walletNote = ""
       await refreshWalletLines()
+      if (state.work === "pools") await refreshPoolWallet().then(paintPools)
     } else {
       state.walletNote = "Xaman did not return an account. Try connecting again."
     }
@@ -575,43 +582,43 @@ async function signTrustLine(token) {
 }
 
 let watcher = null
-async function signTx(tx, label, instruction) {
-  state.sign = { label, phase: "creating", message: "Creating the Xaman request…" }
-  paintAction()
+async function signTx(tx, label, instruction, scope = "swap") {
+  state.sign = { label, phase: "creating", message: "Creating the Xaman request…", scope }
+  paintSign()
   try {
     const { createXamanPayload, readXamanPayload } = await import("../lib/xaman.js")
     const created = await createXamanPayload({ tx, instruction, identifier: "swap", networkId: "mainnet" })
-    state.sign = { label, phase: "waiting", message: "Open Xaman and approve the request.", ...created }
-    paintAction()
+    state.sign = { label, phase: "waiting", message: "Open Xaman and approve the request.", scope, ...created }
+    paintSign()
     clearInterval(watcher)
     const started = Date.now()
     watcher = setInterval(async () => {
       if (Date.now() - started > 10 * 60 * 1000) {
         clearInterval(watcher)
-        state.sign = { label, phase: "bad", message: "The Xaman request timed out. Try again." }
-        paintAction()
+        state.sign = { label, phase: "bad", message: "The Xaman request timed out. Try again.", scope }
+        paintSign()
         return
       }
       try {
         const payload = await readXamanPayload(created.uuid)
         if (payload?.meta?.expired || payload?.meta?.cancelled || (payload?.meta?.resolved && payload.meta.signed === false)) {
           clearInterval(watcher)
-          state.sign = { label, phase: "bad", message: "The request was declined or expired in Xaman. Nothing was submitted." }
-          paintAction()
+          state.sign = { label, phase: "bad", message: "The request was declined or expired in Xaman. Nothing was submitted.", scope }
+          paintSign()
           return
         }
         const hash = payload?.response?.txid
         if (payload?.meta?.signed && hash) {
           clearInterval(watcher)
-          state.sign = { label, phase: "submitted", message: "Signed. Waiting for the ledger to validate…", hash }
-          paintAction()
+          state.sign = { label, phase: "submitted", message: "Signed. Waiting for the ledger to validate…", hash, scope }
+          paintSign()
           await waitForTx(hash, label)
         }
       } catch {}
     }, 2000)
   } catch (error) {
-    state.sign = { label, phase: "bad", message: error?.message || "Xaman could not create the request." }
-    paintAction()
+    state.sign = { label, phase: "bad", message: error?.message || "Xaman could not create the request.", scope }
+    paintSign()
   }
 }
 
@@ -621,17 +628,23 @@ async function waitForTx(hash, label) {
       const result = await xrplRequest("tx", { transaction: hash })
       if (result.validated) {
         const code = result.meta?.TransactionResult || ""
-        state.sign = { label, phase: code === "tesSUCCESS" ? "ok" : "bad", message: code === "tesSUCCESS" ? "Validated on the XRP Ledger." : "The ledger returned " + code + ".", hash }
-        paintAction()
+        state.sign = { label, phase: code === "tesSUCCESS" ? "ok" : "bad", message: code === "tesSUCCESS" ? "Validated on the XRP Ledger." : "The ledger returned " + code + ".", hash, scope }
+        paintSign()
         refreshWalletLines()
-        refreshQuote()
+        if (scope === "pools") refreshPool()
+        else refreshQuote()
         return
       }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 2000))
   }
-  state.sign = { label, phase: "submitted", message: "Still waiting for validation. Check the explorer link.", hash }
-  paintAction()
+  state.sign = { label, phase: "submitted", message: "Still waiting for validation. Check the explorer link.", hash, scope }
+  paintSign()
+}
+
+function paintSign() {
+  if (state.sign?.scope === "pools") paintPoolSummary()
+  else paintAction()
 }
 
 function signStatus() {
@@ -862,6 +875,509 @@ function tokenLegend() {
   ])
 }
 
+
+// ---- Pools tab ----------------------------------------------------------------------------------
+const pool = {
+  a: SWAP_TOKENS[0],
+  b: { ...WSTAR, id: "wstar", native: false },
+  status: "idle", // idle | loading | exists | none | error | invalid
+  data: null,
+  error: "",
+  seq: 0,
+  loadedKey: "",
+  reserveInc: null,
+  lpBalance: null,
+  lines: null,
+  action: "add", // add | withdraw
+  depositMode: "both", // both | single
+  singleSide: "a",
+  aAmount: "",
+  bAmount: "",
+  fee: String(DEFAULT_FEE_PERCENT),
+  singleAmount: "",
+  lpAmount: "",
+  lpPercent: null,
+  busy: false,
+}
+
+function wstarPoolToken() {
+  return { ...WSTAR, id: "wstar", native: false, currency: pool.wstarCurrency || WSTAR.currency || "" }
+}
+
+function poolTokens() {
+  const list = [...SWAP_TOKENS, wstarPoolToken()]
+  list.push(CUSTOM_TOKEN)
+  return list
+}
+
+function poolKey() {
+  return assetKey(pool.a) + "|" + assetKey(pool.b) + "|" + (pool.a.ready === false) + (pool.b.ready === false)
+}
+
+async function detectWstarCurrency() {
+  if (WSTAR.currency) { pool.wstarCurrency = WSTAR.currency; return WSTAR.currency }
+  try {
+    const balances = await xrplRequest("gateway_balances", { account: WSTAR.issuer, ledger_index: "validated" })
+    const codes = Object.keys(balances.obligations || {})
+    if (codes.length) {
+      pool.wstarCurrency = codes[0]
+      pool.wstarIssued = true
+    } else {
+      const lines = await xrplRequest("account_lines", { account: WSTAR.issuer, ledger_index: "validated", limit: 50 })
+      const found = (lines.lines || []).map((line) => line.currency)
+      if (found.length) { pool.wstarCurrency = found[0]; pool.wstarIssued = true }
+      else { pool.wstarCurrency = encodeCurrencyCode("WSTAR").code; pool.wstarIssued = false }
+    }
+  } catch {
+    pool.wstarCurrency = pool.wstarCurrency || encodeCurrencyCode("WSTAR").code
+  }
+  for (const side of ["a", "b"]) if (pool[side].id === "wstar") pool[side] = wstarPoolToken()
+  return pool.wstarCurrency
+}
+
+async function loadReserveInc() {
+  if (pool.reserveInc) return pool.reserveInc
+  try {
+    const result = await xrplRequest("server_state", {})
+    pool.reserveInc = reserveIncFromServerState(result)
+  } catch {
+    pool.reserveInc = null
+  }
+  return pool.reserveInc
+}
+
+async function refreshPool({ keepStatus = false } = {}) {
+  const seq = ++pool.seq
+  if ([pool.a.id, pool.b.id].includes("wstar") && !pool.wstarCurrency) {
+    pool.status = "loading"
+    paintPools()
+    await detectWstarCurrency()
+    if (seq !== pool.seq) return
+  }
+  const check = validatePair(pool.a, pool.b)
+  if (!check.ok) {
+    pool.status = "invalid"
+    pool.error = check.error
+    pool.data = null
+    paintPools()
+    return
+  }
+  if (!keepStatus) pool.status = "loading"
+  paintPools()
+  try {
+    const result = await xrplRequest("amm_info", { asset: issueOf(pool.a), asset2: issueOf(pool.b), ledger_index: "validated" })
+    if (seq !== pool.seq) return
+    const parsed = parseAmmInfo(result, pool.a, pool.b)
+    if (!parsed.ok) {
+      pool.status = "error"
+      pool.error = parsed.error
+    } else if (!parsed.exists) {
+      pool.status = "none"
+      pool.data = null
+      await loadReserveInc()
+    } else {
+      pool.status = "exists"
+      pool.data = parsed
+    }
+    pool.loadedKey = poolKey()
+    await refreshPoolWallet()
+  } catch (error) {
+    if (seq !== pool.seq) return
+    pool.status = "error"
+    pool.error = "Could not read the XRP Ledger just now. " + (error?.message || "")
+  }
+  paintPools()
+}
+
+async function refreshPoolWallet() {
+  if (!state.wallet?.account) { pool.lpBalance = null; return }
+  try {
+    const lines = await xrplRequest("account_lines", { account: state.wallet.account, ledger_index: "validated", limit: 400 })
+    pool.lines = lines.lines || []
+    pool.lpBalance = pool.data ? lpBalanceFromLines(pool.lines, pool.data) : 0
+  } catch {
+    pool.lines = null
+  }
+}
+
+function poolTrustMissing(token) {
+  if (isXrp(token) || !state.wallet?.account || !pool.lines) return false
+  const line = pool.lines.find((item) => item.account === token.issuer && String(item.currency).toUpperCase() === String(token.currency).toUpperCase())
+  return !line || !(Number(line.limit) > 0)
+}
+
+function setWork(work) {
+  state.work = work
+  render()
+  if (work === "pools") refreshPool()
+  else refreshQuote()
+}
+
+function workToggle() {
+  const tab = (id, label) => el("button", {
+    type: "button",
+    class: "work-tab" + (state.work === id ? " active" : ""),
+    role: "tab",
+    ariaSelected: state.work === id ? "true" : "false",
+    onClick: () => setWork(id),
+  }, label)
+  return el("div", { class: "work-toggle", role: "tablist", ariaLabel: "Swap or Pools" }, [tab("swap", "Swap"), tab("pools", "Pools")])
+}
+
+function poolPicker(side) {
+  const current = pool[side]
+  const select = el("select", {
+    class: "tok-select",
+    id: "pool-" + side,
+    ariaLabel: side === "a" ? "Pool asset A" : "Pool asset B",
+    onChange: (event) => {
+      const id = event.currentTarget.value
+      const token = poolTokens().find((item) => item.id === id)
+      if (!token) return
+      pool[side] = id === "custom" ? { ...CUSTOM_TOKEN, currency: "", issuer: "", ready: false } : token
+      pool.aAmount = ""; pool.bAmount = ""; pool.singleAmount = ""; pool.lpAmount = ""; pool.lpPercent = null
+      render()
+      refreshPool()
+    },
+  }, poolTokens().map((token) => el("option", {
+    value: token.id,
+    selected: token.id === current.id,
+  }, token.id === "custom" ? "Custom…" : token.id === "wstar" && !WSTAR.live ? "WSTAR (Coming Soon)" : token.symbol)))
+  return el("div", { class: "tok-pick", style: "--accent:" + (current.accent || "#d6def5") }, [badge(current), select])
+}
+
+function poolCustomFields(side) {
+  const token = pool[side]
+  if (token.id !== "custom") return null
+  const currency = el("input", { type: "text", id: "pool-custom-currency-" + side, value: token.input || "", placeholder: "Ticker or 40-character code", autocomplete: "off", spellcheck: "false" })
+  const issuer = el("input", { type: "text", id: "pool-custom-issuer-" + side, value: token.issuer || "", placeholder: "Issuer address (starts with r)", autocomplete: "off", spellcheck: "false" })
+  const error = el("p", { class: "form-error", role: "alert" }, token.error || "")
+  const apply = () => {
+    const encoded = encodeCurrencyCode(currency.value)
+    if (!encoded.ok) { error.textContent = encoded.error; return }
+    const iss = issuer.value.trim()
+    if (!isValidClassicAddress(iss)) { error.textContent = "Enter the token's issuer address. It starts with r."; return }
+    pool[side] = { ...CUSTOM_TOKEN, input: currency.value.trim(), currency: encoded.code, issuer: iss, symbol: decodeCurrencyCode(encoded.code), ready: true }
+    render()
+    refreshPool()
+  }
+  return el("div", { class: "custom-fields" }, [
+    el("label", { class: "field" }, [el("span", { class: "field-label" }, "Custom currency"), currency]),
+    el("label", { class: "field" }, [el("span", { class: "field-label" }, "Issuer"), issuer]),
+    el("button", { type: "button", class: "btn ghost", onClick: apply }, "Use this token"),
+    error,
+  ])
+}
+
+function poolAmountField(id, label, token, value, onChange, extra = null) {
+  const input = el("input", {
+    type: "text", inputmode: "decimal", id, class: "pool-input", value, placeholder: "0", autocomplete: "off",
+    onInput: (event) => { onChange(event.currentTarget.value); paintPoolSummary() },
+  })
+  return el("div", { class: "pool-amount", style: "--accent:" + (token.accent || "#d6def5") }, [
+    el("div", { class: "pool-amount-head" }, [el("label", { class: "field-label", for: id }, label), extra]),
+    el("div", { class: "pool-amount-row" }, [input, el("span", { class: "pool-amount-token" }, [badge(token, "sm"), tokenLabel(token)])]),
+  ])
+}
+
+function dropsText(drops) {
+  if (drops == null) return "reading…"
+  return formatAmount(Number(drops) / 1e6) + " XRP"
+}
+
+function summaryRows(rows) {
+  return el("div", { class: "quote-panel pool-summary", id: "pool-summary" }, rows.filter(Boolean).map(([label, value, cls]) => el("div", { class: "quote-row" + (cls ? " " + cls : "") }, [
+    el("span", {}, label), el("span", { class: "quote-value" }, value),
+  ])))
+}
+
+function poolOverview() {
+  const data = pool.data
+  const a = pool.a
+  const b = pool.b
+  const rows = [
+    [tokenLabel(a) + " reserve", formatAmount(data.reserveA) + " " + tokenLabel(a)],
+    [tokenLabel(b) + " reserve", formatAmount(data.reserveB) + " " + tokenLabel(b)],
+    ["Price", "1 " + tokenLabel(a) + " = " + formatAmount(data.priceBinA) + " " + tokenLabel(b)],
+    ["", "1 " + tokenLabel(b) + " = " + formatAmount(data.priceAinB) + " " + tokenLabel(a)],
+    ["Trading fee", formatPercent(tradingFeeToPercent(data.tradingFee))],
+  ]
+  if (state.wallet?.account) {
+    rows.push(["Your LP tokens", pool.lpBalance == null ? "reading…" : formatAmount(pool.lpBalance)])
+    rows.push(["Your pool share", pool.lpBalance == null ? "reading…" : formatPercent(poolSharePercent(pool.lpBalance, data.lpSupply))])
+  }
+  return el("section", { class: "pool-overview", id: "pool-overview" }, [
+    el("div", { class: "pool-status-row" }, [
+      el("span", { class: "pool-pill live" }, [el("span", { class: "preview-dot live", ariaHidden: true }), "Live AMM pool"]),
+      el("button", { type: "button", class: "btn ghost small", onClick: () => refreshPool() }, "Refresh"),
+    ]),
+    summaryRows(rows),
+    data.account ? el("p", { class: "hint" }, ["Pool account ", el("a", { class: "mono", href: "https://xrpscan.com/account/" + data.account, target: "_blank", rel: "noopener noreferrer" }, shortAddr(data.account))]) : null,
+  ])
+}
+
+function trustWarnings(tokens) {
+  if (!state.wallet?.account) return null
+  const missing = tokens.filter((token) => poolTrustMissing(token))
+  if (!missing.length) return null
+  return el("div", { class: "status wait pool-trust", role: "status" }, [
+    el("p", {}, "Your wallet has no " + missing.map(tokenLabel).join(" or ") + " trust line yet. The ledger needs one before you can hold or deposit that token."),
+    el("div", { class: "actions" }, missing.map((token) => el("button", { type: "button", class: "btn ghost small", onClick: () => poolSignTrust(token) }, "Add " + tokenLabel(token) + " trust line in Xaman"))),
+  ])
+}
+
+function poolSubmitButton(label, onClick, enabled) {
+  if (!state.wallet?.account) {
+    return el("button", { type: "button", class: "btn primary wide", onClick: connectWallet }, "Connect Xaman to continue")
+  }
+  return el("button", { type: "button", class: "btn primary wide", disabled: !enabled, onClick }, label)
+}
+
+function createForm() {
+  return el("section", { class: "pool-form", id: "pool-create" }, [
+    el("div", { class: "pool-status-row" }, [
+      el("span", { class: "pool-pill none" }, "No AMM pool exists yet for this pair"),
+      el("button", { type: "button", class: "btn ghost small", onClick: () => refreshPool() }, "Refresh"),
+    ]),
+    pool.a.id === "wstar" || pool.b.id === "wstar"
+      ? el("p", { class: "hint" }, pool.wstarIssued === false
+        ? "WSTAR is not on the ledger yet. Once it is minted, come back here to create the " + tokenLabel(pool.a) + " / " + tokenLabel(pool.b) + " pool."
+        : "Create the WSTAR pool here once WSTAR is minted and in your wallet.")
+      : null,
+    el("h3", {}, "Create Pool"),
+    poolAmountField("pool-create-a", "Deposit " + tokenLabel(pool.a), pool.a, pool.aAmount, (value) => { pool.aAmount = value }),
+    poolAmountField("pool-create-b", "Deposit " + tokenLabel(pool.b), pool.b, pool.bAmount, (value) => { pool.bAmount = value }),
+    feePicker(),
+    el("div", { id: "pool-summary-host" }),
+    trustWarnings([pool.a, pool.b]),
+    el("div", { id: "pool-submit-host" }),
+    el("p", { class: "hint center" }, "Creating a pool burns the XRPL network fee shown above. West Star Launch charges no platform fee."),
+  ])
+}
+
+function feePicker() {
+  const input = el("input", {
+    type: "text", inputmode: "decimal", id: "pool-fee", class: "slip-custom", value: pool.fee, ariaLabel: "Trading fee percent",
+    onInput: (event) => { pool.fee = event.currentTarget.value; paintPoolSummary() },
+  })
+  return el("div", { class: "slippage pool-fee" }, [
+    el("span", { class: "field-label" }, "Trading fee (0% – 1%)"),
+    el("div", { class: "slip-options" }, [
+      ...FEE_PRESETS.map((value) => el("button", {
+        type: "button",
+        class: "chip" + (Number(pool.fee) === value ? " active" : ""),
+        onClick: () => { pool.fee = String(value); render() },
+      }, value.toFixed(2) + "%")),
+      input, el("span", { class: "hint" }, "%"),
+    ]),
+  ])
+}
+
+function existingForms() {
+  const sub = (id, label) => el("button", {
+    type: "button",
+    class: "work-tab small" + (pool.action === id ? " active" : ""),
+    ariaPressed: pool.action === id,
+    onClick: () => { pool.action = id; render() },
+  }, label)
+  return el("section", { class: "pool-form", id: "pool-manage" }, [
+    el("div", { class: "work-toggle sub", role: "tablist", ariaLabel: "Add or withdraw liquidity" }, [sub("add", "Add"), sub("withdraw", "Withdraw")]),
+    pool.action === "add" ? addForm() : withdrawForm(),
+  ])
+}
+
+function addForm() {
+  const mode = (id, label) => el("button", {
+    type: "button",
+    class: "chip" + (pool.depositMode === id ? " active" : ""),
+    onClick: () => { pool.depositMode = id; pool.aAmount = ""; pool.bAmount = ""; pool.singleAmount = ""; render() },
+  }, label)
+  const nodes = [
+    el("h3", {}, "Add Liquidity"),
+    el("div", { class: "slip-options" }, [mode("both", "Both Assets"), mode("single", "Single Asset")]),
+  ]
+  if (pool.depositMode === "both") {
+    nodes.push(
+      poolAmountField("pool-add-a", tokenLabel(pool.a) + " amount", pool.a, pool.aAmount, (value) => {
+        pool.aAmount = value
+        const parsed = parsePoolAmount(pool.a, value)
+        pool.bAmount = parsed.ok && pool.data ? amountForInput(pool.b, proportionalAmount(parsed.value, pool.data.reserveA, pool.data.reserveB)) : ""
+        const other = document.getElementById("pool-add-b")
+        if (other) other.value = pool.bAmount
+      }),
+      poolAmountField("pool-add-b", tokenLabel(pool.b) + " amount", pool.b, pool.bAmount, (value) => {
+        pool.bAmount = value
+        const parsed = parsePoolAmount(pool.b, value)
+        pool.aAmount = parsed.ok && pool.data ? amountForInput(pool.a, proportionalAmount(parsed.value, pool.data.reserveB, pool.data.reserveA)) : ""
+        const other = document.getElementById("pool-add-a")
+        if (other) other.value = pool.aAmount
+      }),
+      el("p", { class: "hint" }, "Both assets go in at the pool's current ratio. Typing one side fills in the other."),
+    )
+  } else {
+    const token = pool.singleSide === "a" ? pool.a : pool.b
+    const side = (id, label) => el("button", { type: "button", class: "chip" + (pool.singleSide === id ? " active" : ""), onClick: () => { pool.singleSide = id; pool.singleAmount = ""; render() } }, label)
+    nodes.push(
+      el("div", { class: "slip-options" }, [side("a", tokenLabel(pool.a) + " only"), side("b", tokenLabel(pool.b) + " only")]),
+      poolAmountField("pool-add-single", tokenLabel(token) + " amount", token, pool.singleAmount, (value) => { pool.singleAmount = value }),
+      el("p", { class: "hint" }, "A single-asset deposit shifts the pool's balance, so the pool charges a fee that is taken from the LP tokens you receive."),
+    )
+  }
+  nodes.push(
+    el("div", { id: "pool-summary-host" }),
+    trustWarnings([pool.a, pool.b]),
+    el("div", { id: "pool-submit-host" }),
+  )
+  return el("div", {}, nodes)
+}
+
+function withdrawForm() {
+  const balance = pool.lpBalance || 0
+  const nodes = [el("h3", {}, "Withdraw Liquidity")]
+  if (!state.wallet?.account) {
+    nodes.push(el("p", { class: "hint" }, "Connect Xaman to see your LP tokens and withdraw."))
+  } else {
+    nodes.push(el("p", { class: "hint" }, "Your LP tokens: " + (pool.lpBalance == null ? "reading…" : formatAmount(balance)) + (balance > 0 ? " (" + formatPercent(poolSharePercent(balance, pool.data.lpSupply)) + " of the pool)" : "")))
+  }
+  nodes.push(
+    el("div", { class: "slip-options" }, WITHDRAW_PRESETS.map((percent) => el("button", {
+      type: "button",
+      class: "chip" + (pool.lpPercent === percent ? " active" : ""),
+      disabled: !(balance > 0),
+      onClick: () => { pool.lpPercent = percent; pool.lpAmount = lpForPercent(balance, percent); render() },
+    }, percent + "%"))),
+    poolAmountField("pool-withdraw-lp", "LP tokens to withdraw", { symbol: "LP", accent: "#e7d7a8", glyph: "L" }, pool.lpAmount, (value) => { pool.lpAmount = value; pool.lpPercent = null }),
+    el("div", { id: "pool-summary-host" }),
+    el("div", { id: "pool-submit-host" }),
+  )
+  return el("div", {}, nodes)
+}
+
+function poolPlan() {
+  // Returns { rows, tx, label, instruction, enabled, error }
+  const a = pool.a
+  const b = pool.b
+  try {
+    if (pool.status === "none") {
+      const pa = parsePoolAmount(a, pool.aAmount)
+      const pb = parsePoolAmount(b, pool.bAmount)
+      const fee = feePercentToTradingFee(pool.fee)
+      const rows = [
+        ["Initial " + tokenLabel(a), pa.ok ? formatAmount(pa.value) + " " + tokenLabel(a) : "–"],
+        ["Initial " + tokenLabel(b), pb.ok ? formatAmount(pb.value) + " " + tokenLabel(b) : "–"],
+        ["Starting price", pa.ok && pb.ok ? "1 " + tokenLabel(a) + " = " + formatAmount(pb.value / pa.value) + " " + tokenLabel(b) : "–"],
+        ["Trading fee", fee.ok ? formatPercent(tradingFeeToPercent(fee.value)) : "–", fee.ok ? "" : "warn"],
+        ["XRPL network fee (burned)", dropsText(pool.reserveInc)],
+        ["West Star platform fee", "None"],
+      ]
+      if (!pa.ok || !pb.ok || !fee.ok || !pool.reserveInc) {
+        return { rows, enabled: false, error: !fee.ok ? fee.error : "" }
+      }
+      const tx = buildAmmCreate({ account: state.wallet?.account || "rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", a, b, amountA: pool.aAmount, amountB: pool.bAmount, feePercent: pool.fee, reserveIncDrops: pool.reserveInc })
+      return { rows, tx, enabled: true, label: "Create Pool", instruction: "Create the " + tokenLabel(a) + " / " + tokenLabel(b) + " AMM pool with " + formatAmount(pa.value) + " " + tokenLabel(a) + " and " + formatAmount(pb.value) + " " + tokenLabel(b) + "." }
+    }
+    if (pool.status !== "exists") return { rows: [], enabled: false }
+    if (pool.action === "add") {
+      if (pool.depositMode === "both") {
+        const pa = parsePoolAmount(a, pool.aAmount)
+        const pb = parsePoolAmount(b, pool.bAmount)
+        const rows = [
+          ["Deposit " + tokenLabel(a), pa.ok ? "up to " + formatAmount(pa.value) + " " + tokenLabel(a) : "–"],
+          ["Deposit " + tokenLabel(b), pb.ok ? "up to " + formatAmount(pb.value) + " " + tokenLabel(b) : "–"],
+          ["Mode", "Both assets, proportional (no pool fee)"],
+        ]
+        if (!pa.ok || !pb.ok) return { rows, enabled: false }
+        const tx = buildAmmDepositTwoAsset({ account: state.wallet?.account || "rX", a, b, amountA: pool.aAmount, amountB: pool.bAmount })
+        return { rows, tx, enabled: true, label: "Add Liquidity", instruction: "Add up to " + formatAmount(pa.value) + " " + tokenLabel(a) + " and " + formatAmount(pb.value) + " " + tokenLabel(b) + " to the pool." }
+      }
+      const token = pool.singleSide === "a" ? a : b
+      const ps = parsePoolAmount(token, pool.singleAmount)
+      const rows = [
+        ["Deposit", ps.ok ? formatAmount(ps.value) + " " + tokenLabel(token) : "–"],
+        ["Mode", "Single asset (pool fee applies)"],
+      ]
+      if (!ps.ok) return { rows, enabled: false }
+      const tx = buildAmmDepositSingle({ account: state.wallet?.account || "rX", a, b, token, amount: pool.singleAmount })
+      return { rows, tx, enabled: true, label: "Add Liquidity", instruction: "Add " + formatAmount(ps.value) + " " + tokenLabel(token) + " to the pool." }
+    }
+    const balance = pool.lpBalance || 0
+    const all = pool.lpPercent === 100 || (balance > 0 && Number(pool.lpAmount) >= balance)
+    const lp = parsePoolAmount({ currency: pool.data.lpCurrency, issuer: pool.data.lpIssuer }, pool.lpAmount)
+    const lpValue = lp.ok ? lp.value : 0
+    const est = withdrawEstimate(pool.data, all ? balance : lpValue)
+    const rows = [
+      ["LP tokens to redeem", all ? "All (" + formatAmount(balance) + ")" : lp.ok ? formatAmount(lpValue) : "–"],
+      ["Estimated " + tokenLabel(a), est.a ? formatAmount(est.a) + " " + tokenLabel(a) : "–"],
+      ["Estimated " + tokenLabel(b), est.b ? formatAmount(est.b) + " " + tokenLabel(b) : "–"],
+      ["Mode", all ? "Withdraw all LP tokens, both assets" : "Partial withdrawal, both assets"],
+    ]
+    if (!(balance > 0)) return { rows, enabled: false, error: state.wallet?.account ? "This wallet has no LP tokens in this pool." : "" }
+    if (!all && (!lp.ok || lpValue > balance)) return { rows, enabled: false, error: lp.ok && lpValue > balance ? "That is more LP tokens than this wallet holds." : "" }
+    const tx = all
+      ? buildAmmWithdrawAll({ account: state.wallet?.account || "rX", a, b })
+      : buildAmmWithdrawPartial({ account: state.wallet?.account || "rX", a, b, pool: pool.data, lpAmount: pool.lpAmount })
+    return { rows, tx, enabled: true, label: "Withdraw Liquidity", instruction: all ? "Withdraw all of your liquidity from the " + tokenLabel(a) + " / " + tokenLabel(b) + " pool." : "Withdraw " + formatAmount(lpValue) + " LP tokens from the " + tokenLabel(a) + " / " + tokenLabel(b) + " pool." }
+  } catch (error) {
+    return { rows: [], enabled: false, error: error?.message || "Check the amounts." }
+  }
+}
+
+function paintPoolSummary() {
+  const host = document.getElementById("pool-summary-host")
+  const submit = document.getElementById("pool-submit-host")
+  if (!host || !submit) return
+  const plan = poolPlan()
+  fill(host, [summaryRows(plan.rows), plan.error ? el("p", { class: "form-error", role: "alert" }, plan.error) : null])
+  const verb = pool.status === "none" ? "Create Pool" : pool.action === "add" ? "Add Liquidity" : "Withdraw Liquidity"
+  fill(submit, [
+    poolSubmitButton(verb + " in Xaman", () => poolSign(plan), plan.enabled && Boolean(plan.tx)),
+    state.sign && state.sign.scope === "pools" ? signStatus() : null,
+  ])
+}
+
+async function poolSign(plan) {
+  if (!state.wallet?.account || !plan?.tx) return
+  state.sign = null
+  await signTx(plan.tx, plan.label, plan.instruction, "pools")
+}
+
+async function poolSignTrust(token) {
+  const tx = buildTrustLine({ account: state.wallet.account, token })
+  await signTx(tx, "Trust line", "Add a trust line for " + tokenLabel(token) + " from " + token.issuer + ".", "pools")
+}
+
+function poolsCard() {
+  const accents = "--from-accent:" + (pool.a.accent || "#d6def5") + ";--to-accent:" + (pool.b.accent || "#d6def5")
+  const nodes = [
+    el("div", { class: "pair-strip" }, [
+      el("span", { class: "pair-icons", ariaHidden: true }, [badge(pool.a), badge(pool.b, "overlap")]),
+      el("span", { class: "pair-titles" }, [
+        el("span", { class: "pair-name" }, [el("span", { class: "pair-from" }, tokenLabel(pool.a)), el("span", { class: "pair-arrow" }, " / "), el("span", { class: "pair-to" }, tokenLabel(pool.b))]),
+        el("span", { class: "pair-sub" }, (pool.a.name || "") + "  +  " + (pool.b.name || "")),
+      ]),
+      el("span", { class: "pair-kind" }, "Liquidity pool"),
+    ]),
+    el("div", { class: "pool-pair" }, [
+      el("div", { class: "pool-pair-side" }, [el("span", { class: "field-label" }, "Asset A"), poolPicker("a"), poolCustomFields("a")]),
+      el("div", { class: "pool-pair-side" }, [el("span", { class: "field-label" }, "Asset B"), poolPicker("b"), poolCustomFields("b")]),
+    ]),
+  ]
+  if (pool.status === "loading" || pool.status === "idle") nodes.push(el("p", { class: "hint", id: "pool-loading" }, "Reading the live pool from XRPL Mainnet…"))
+  else if (pool.status === "invalid") nodes.push(el("div", { class: "status wait" }, el("p", {}, pool.error)))
+  else if (pool.status === "error") nodes.push(el("div", { class: "status bad" }, [el("p", {}, pool.error), el("button", { type: "button", class: "btn ghost small", onClick: () => refreshPool() }, "Try again")]))
+  else if (pool.status === "exists") nodes.push(poolOverview(), existingForms())
+  else if (pool.status === "none") nodes.push(createForm())
+  nodes.push(el("p", { class: "hint center" }, "Pools are non-custodial. Every pool transaction is signed in your own Xaman wallet and settles on the XRP Ledger."))
+  return el("section", { class: "card swap-card pools-card", id: "pools-card", style: accents }, nodes)
+}
+
+function paintPools() {
+  const host = document.getElementById("pools-card")
+  if (!host) { if (state.work === "pools" && state.tab === "xrpl") render(); return }
+  host.replaceWith(poolsCard())
+  paintPoolSummary()
+}
+
 // ---- render -------------------------------------------------------------------------------------
 function render() {
   const nodes = [
@@ -875,15 +1391,21 @@ function render() {
     trustBanner(),
   ]
   if (state.tab === "xrpl") {
-    nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [swapCard(), el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()])]))
+    nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [
+      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : swapCard()]),
+      el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()]),
+    ]))
   } else {
     nodes.push(phase2Panel())
   }
   fill(main, nodes)
   if (state.tab === "xrpl") {
-    paintQuote()
     paintWallet()
-    paintAction()
+    if (state.work === "pools") paintPoolSummary()
+    else {
+      paintQuote()
+      paintAction()
+    }
   }
 }
 
@@ -891,5 +1413,5 @@ render()
 restoreWallet()
 if (state.tab === "xrpl") refreshQuote()
 setInterval(() => {
-  if (state.tab === "xrpl" && !state.quoting && document.visibilityState !== "hidden") refreshQuote()
+  if (state.tab === "xrpl" && state.work === "swap" && !state.quoting && document.visibilityState !== "hidden") refreshQuote()
 }, 20000)
