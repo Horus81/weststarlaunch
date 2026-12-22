@@ -105,6 +105,18 @@ export function xamanError() {
   return lastError?.message || String(lastError)
 }
 
+let identifierCounter = 0
+
+// Xaman asks that custom_meta.identifier be unique per API key, so add time, a counter and randomness
+// to the step name. The result is always 60 characters or fewer.
+export function uniqueXamanIdentifier(base) {
+  identifierCounter = (identifierCounter + 1) % 1679616
+  const suffix = Date.now().toString(36) + "-" + identifierCounter.toString(36) + "-" + Math.random().toString(36).slice(2, 8)
+  const clean = String(base ?? "").trim().replace(/[^A-Za-z0-9_.:-]/g, "")
+  if (!clean) return suffix.slice(0, 60)
+  return (clean.slice(0, Math.max(1, 59 - suffix.length)) + "-" + suffix).slice(0, 60)
+}
+
 export async function createXamanPayload({ tx, instruction, identifier, networkId }) {
   const client = await xamanClient()
   const account = await client.user.account
@@ -119,7 +131,7 @@ export async function createXamanPayload({ tx, instruction, identifier, networkI
     txjson: tx,
     custom_meta: {
       instruction: String(instruction).slice(0, 280),
-      identifier: String(identifier || "").slice(0, 60),
+      identifier: uniqueXamanIdentifier(identifier),
     },
     options: {
       submit: true,

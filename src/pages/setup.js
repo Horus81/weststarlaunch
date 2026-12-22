@@ -34,6 +34,8 @@ let session = null
 let checks = {}
 let reserveError = ""
 let accountNote = ""
+let stepErrors = {}
+let openingStep = ""
 let lockChecked = false
 let lockWord = ""
 mountWallet(walletHost, (next) => {
@@ -340,15 +342,16 @@ function stepCard(step, order, { paid, networkOk }) {
     el("p", { class: "hint" }, `Sign with the ${step.role} account ${step.account}.`),
     done ? statusBox("ok", "Validated on the ledger", check.balance ? `Balance ${check.balance}` : "The ledger check matches this step.") : null,
     check.error ? statusBox("bad", "Ledger", check.error) : null,
+    !done && stepErrors[step.id] ? statusBox("bad", step.title, stepErrors[step.id]) : null,
     !done && reason ? el("p", { class: "hint" }, reason) : null,
     ...signatureBits(step.id),
     !done ? txPreview(step.transaction) : null,
     !done ? el("button", {
       type: "button",
       class: locked ? "btn danger" : "btn primary",
-      disabled: !can || Boolean(loadPending()),
+      disabled: !can || Boolean(loadPending()) || Boolean(openingStep),
       onClick: () => signStep(step, order),
-    }, `Sign: ${step.title}`) : null,
+    }, openingStep === step.id ? "Opening Xaman…" : `Sign: ${step.title}`) : null,
   ])
 }
 
@@ -391,6 +394,10 @@ function armed() {
 
 async function signStep(step, order) {
   if ((step.id === "regularKey" || step.id === "disableMaster") && !armed()) return
+  if (openingStep) return
+  delete stepErrors[step.id]
+  openingStep = step.id
+  paintSteps()
   try {
     await requestSignature({
       purpose: step.id,
@@ -399,9 +406,11 @@ async function signStep(step, order) {
       instruction: step.instruction,
       networkId: order.network,
     })
-    paintSteps()
   } catch (error) {
-    stepsHost.prepend(statusBox("bad", step.title, error.message))
+    stepErrors[step.id] = error?.message || "Xaman could not open the signature request. Try again."
+  } finally {
+    openingStep = ""
+    paintSteps()
   }
 }
 
