@@ -25,7 +25,7 @@ describe("swap page is an unlisted private preview", () => {
   })
 
   it("is not linked from any other page, the shared nav/footer, or a sitemap", () => {
-    const pages = readdirSync(root).filter((file) => file.endsWith(".html") && file !== "swap.html")
+    const pages = readdirSync(root).filter((file) => file.endsWith(".html") && file !== "swap.html" && file !== "verify.html") // verify.html is the other unlisted preview page and links back to swap.html
     assert.ok(pages.includes("index.html") && pages.includes("liquidity.html"))
     for (const file of pages) assert.doesNotMatch(read(file), /swap\.html/i, file + " links to swap.html")
     const uiFiles = readdirSync(path.join(root, "src/ui")).map((file) => "src/ui/" + file)

@@ -19,6 +19,8 @@ import {
   buildAmmWithdrawAll, buildAmmWithdrawPartial, feePercentToTradingFee, issueOf, lpBalanceFromLines, lpForPercent, parseAmmInfo,
   parsePoolAmount, poolSharePercent, proportionalAmount, reserveIncFromServerState, tradingFeeToPercent, validatePair, withdrawEstimate,
 } from "../lib/swap-pools.js"
+import { KYC_CONFIG } from "../../content/kyc.js"
+import { checkWalletVerification, gateAllows, tokenVerificationBadge, verifyPageUrl } from "../lib/kyc-gate.js"
 
 const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
 robots.setAttribute("name", "robots")
@@ -505,6 +507,13 @@ function paintWallet() {
       el("div", { class: "wallet-line" }, [el("span", { class: "wallet-dot", ariaHidden: true }), "Connected: ", el("span", { class: "mono" }, state.wallet.account)]),
       el("p", { class: "hint" }, state.balances?.xrp != null ? "XRP balance: " + formatAmount(state.balances.xrp) + " XRP" : "Reading balances…"),
     )
+    if (KYC_CONFIG.requireKycGate) {
+      const check = checkWalletVerification(state.wallet.account)
+      nodes.push(el("p", { class: "wallet-verify " + (check.verified ? "ok" : "pending") }, [
+        el("span", { class: "verify-badge tone-" + (check.verified ? "green" : "amber") }, check.verified ? "✓ " + check.statusLabel : "KYC / KYB not verified"),
+        check.verified ? null : el("a", { class: "kyc-gate-link", href: verifyPageUrl(state.wallet.account) }, "Verify Wallet →"),
+      ]))
+    }
     for (const token of [state.from, state.to]) {
       const text = tokenBalanceText(token)
       if (text) nodes.push(el("p", { class: "hint" }, tokenLabel(token) + " · " + text))
@@ -520,6 +529,49 @@ function paintWallet() {
   }
   if (state.walletNote) nodes.push(el("div", { class: "status wait", role: "status" }, [el("p", {}, state.walletNote)]))
   fill(host, nodes)
+}
+
+// ---- KYC / KYB verification gate -----------------------------------------------------------------
+function walletGate() {
+  return gateAllows(state.wallet?.account || "")
+}
+
+function walletBlocked() {
+  const gate = walletGate()
+  return Boolean(state.wallet?.account) && !gate.allowed
+}
+
+function kycGateBanner() {
+  if (!KYC_CONFIG.requireKycGate) return null
+  const account = state.wallet?.account
+  if (account) {
+    const check = checkWalletVerification(account)
+    if (check.verified) {
+      return el("div", { class: "kyc-gate verified", id: "kyc-gate", role: "status" }, [
+        el("span", { class: "kyc-gate-icon", ariaHidden: true }, "✓"),
+        el("p", {}, [el("strong", {}, check.statusLabel + ". "), "This wallet is cleared to swap and manage pools."]),
+        el("a", { class: "kyc-gate-link", href: verifyPageUrl(account) }, "Verification details →"),
+      ])
+    }
+    return el("div", { class: "kyc-gate blocked", id: "kyc-gate", role: "status" }, [
+      el("span", { class: "kyc-gate-icon", ariaHidden: true }, "⛨"),
+      el("p", {}, [el("strong", {}, "KYC / KYB Verification Required to Trade or Create Pools. "), "This wallet is not verified yet."]),
+      el("a", { class: "kyc-gate-link", href: verifyPageUrl(account) }, "Verify Wallet →"),
+    ])
+  }
+  return el("div", { class: "kyc-gate", id: "kyc-gate", role: "status" }, [
+    el("span", { class: "kyc-gate-icon", ariaHidden: true }, "⛨"),
+    el("p", {}, "KYC / KYB Verification Required to Trade or Create Pools"),
+    el("a", { class: "kyc-gate-link", href: verifyPageUrl("") }, "Verify Wallet →"),
+  ])
+}
+
+function kycGateAction(label) {
+  const account = state.wallet?.account || ""
+  return el("div", { class: "kyc-gate-action" }, [
+    el("a", { class: "btn primary wide kyc-verify-btn", href: verifyPageUrl(account) }, "Verify wallet (KYC / KYB) to " + label),
+    el("p", { class: "hint center" }, "This wallet has not passed KYC or KYB yet, so platform actions are locked until verification is complete."),
+  ])
 }
 
 // ---- actions ------------------------------------------------------------------------------------
@@ -544,6 +596,12 @@ function paintAction() {
       onClick: () => signTrustLine(token),
     }, "Add " + tokenLabel(token) + " trust line in Xaman"))
   }
+  if (walletBlocked()) {
+    nodes.push(kycGateAction("swap"))
+    if (state.sign) nodes.push(signStatus())
+    fill(host, nodes)
+    return
+  }
   const canSwap = Boolean(state.quote?.ok) && !state.quoting && missing.length === 0
   nodes.push(el("button", {
     type: "button",
@@ -561,6 +619,10 @@ function paintAction() {
 async function swapNow() {
   if (!state.wallet?.account) {
     await connectWallet()
+    return
+  }
+  if (walletBlocked()) {
+    location.href = verifyPageUrl(state.wallet.account)
     return
   }
   const quote = state.quote
@@ -795,6 +857,15 @@ function infoSwitch() {
   }))
 }
 
+function verificationBadgeRow(token) {
+  const badgeInfo = tokenVerificationBadge(token)
+  return el("div", { class: "info-verify", id: "info-verify" }, [
+    el("span", { class: "info-label" }, "Verification"),
+    el("span", { class: "verify-badge tone-" + badgeInfo.tone, title: badgeInfo.note }, badgeInfo.label),
+    badgeInfo.key === "kyb-pending" ? el("a", { class: "kyc-gate-link", href: "./verify.html?type=kyb" }, "About KYB →") : null,
+  ])
+}
+
 function tokenInfoCard() {
   const token = spotlightToken()
   const accent = token.accent || "#d6def5"
@@ -843,6 +914,7 @@ function tokenInfoCard() {
       ]),
       el("span", { class: "info-tag" }, category),
     ]),
+    verificationBadgeRow(token),
     description ? el("p", { class: "info-desc" }, description) : null,
     issuerRow,
     links.length ? el("div", { class: "info-links" }, links) : el("p", { class: "hint info-nolinks" }, isCustom ? "" : "No website or X account is listed for this token yet."),
@@ -1130,6 +1202,7 @@ function poolSubmitButton(label, onClick, enabled) {
   if (!state.wallet?.account) {
     return el("button", { type: "button", class: "btn primary wide", onClick: connectWallet }, "Connect Xaman to continue")
   }
+  if (walletBlocked()) return kycGateAction("use pools")
   return el("button", { type: "button", class: "btn primary wide", disabled: !enabled, onClick }, label)
 }
 
@@ -1337,6 +1410,10 @@ function paintPoolSummary() {
 
 async function poolSign(plan) {
   if (!state.wallet?.account || !plan?.tx) return
+  if (walletBlocked()) {
+    location.href = verifyPageUrl(state.wallet.account)
+    return
+  }
   state.sign = null
   await signTx(plan.tx, plan.label, plan.instruction, "pools")
 }
@@ -1389,6 +1466,7 @@ function render() {
     ]),
     tabs(),
     trustBanner(),
+    kycGateBanner(),
   ]
   if (state.tab === "xrpl") {
     nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [

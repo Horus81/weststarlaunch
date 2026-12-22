@@ -530,3 +530,39 @@
 .pool-summary .quote-value { min-width: 0; overflow-wrap: normal; word-break: normal; }
 .pool-overview .pool-summary, .pool-form .pool-summary { margin-top: 0; }
 .pool-trust .btn, .pool-amount .btn { width: auto; }
+
+/* ---- KYC / KYB verification gate and verification badges ---- */
+.kyc-gate {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 14px;
+  padding: 0.6rem 0.9rem; margin: -0.3rem 0 0.9rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 10%, transparent), transparent 80%), var(--bg-elev);
+}
+.kyc-gate p { margin: 0; flex: 1 1 14rem; min-width: 0; font-size: 0.93rem; }
+.kyc-gate-icon { color: var(--gold); font-size: 1.15rem; line-height: 1; }
+.kyc-gate.verified { border-color: color-mix(in srgb, var(--success) 55%, var(--line)); background: color-mix(in srgb, var(--success) 8%, var(--bg-elev)); }
+.kyc-gate.verified .kyc-gate-icon { color: var(--success); }
+.kyc-gate-link { color: var(--gold-bright); font-weight: 600; white-space: nowrap; text-decoration: none; margin-left: auto; }
+.kyc-gate-link:hover { text-decoration: underline; }
+.kyc-gate-action { margin-top: 0.5rem; }
+.kyc-verify-btn { text-decoration: none; display: flex; }
+
+.verify-badge {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap;
+}
+.verify-badge.tone-gold { color: #1a1406; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold); }
+.verify-badge.tone-blue { color: #bfe9ff; border-color: color-mix(in srgb, var(--amber) 55%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+.verify-badge.tone-green { color: var(--success); border-color: color-mix(in srgb, var(--success) 55%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.verify-badge.tone-amber { color: var(--gold-bright); border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.verify-badge.tone-muted { color: var(--muted); }
+.info-verify { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.2rem 0 0.6rem; }
+.info-verify .kyc-gate-link { margin-left: 0; font-size: 0.85rem; }
+.wallet-verify { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0; }
+.wallet-verify .kyc-gate-link { margin-left: 0; font-size: 0.86rem; }
+
+@media (max-width: 480px) {
+  .verify-badge { white-space: normal; text-align: center; }
+  .kyc-gate-link { margin-left: 0; }
+}

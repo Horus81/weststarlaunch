@@ -45,6 +45,10 @@ const pages = {
     title: `Swap (Private Preview) · ${siteConfig.siteName}`,
     description: "Private preview of the West Star Launch swap page. Not publicly listed.",
   },
+  "verify.html": {
+    title: "Verification Gate (Private Preview) · " + siteConfig.siteName,
+    description: "Private preview of the West Star Launch KYC and KYB verification gate. Not publicly listed.",
+  },
   "owner-toml.html": {
     title: `Owner toml · ${siteConfig.siteName}`,
     description: "Owner tool for preparing an xrp-ledger.toml file. Not part of the public menu.",

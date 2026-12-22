@@ -28,6 +28,8 @@ export const WSTAR = {
   currency: "",
   // Flip to true once WSTAR is minted to turn the featured slot into a tradable token.
   live: false,
+  // Token Info verification badge (see TOKEN_VERIFICATION_BADGES in content/kyc.js).
+  verification: "platform-verified",
   accent: "#f3d27a",
   glyph: "★",
   logo: "logos/wstar.webp",
@@ -41,7 +43,7 @@ export const WSTAR = {
 }
 
 export const SWAP_TOKENS = [
-  { id: "xrp", symbol: "XRP", name: "XRP (native)", currency: "XRP", issuer: "", native: true, accent: "#7ee7ff", glyph: "✕", logo: "logos/xrp.svg",
+  { id: "xrp", symbol: "XRP", name: "XRP (native)", currency: "XRP", issuer: "", native: true, verification: "native", accent: "#7ee7ff", glyph: "✕", logo: "logos/xrp.svg",
     info: {
       category: "Native Coin",
       description: "XRP is the native coin of the XRP Ledger. It pays network fees and settles in seconds, and every token on this page trades against it.",
@@ -49,7 +51,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "",
     } },
-  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.png",
+  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", verification: "verified-issuer", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.png",
     info: {
       category: "Stablecoin",
       description: "RLUSD (Ripple USD) is Ripple's US dollar stablecoin, issued on the XRP Ledger.",
@@ -57,7 +59,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "https://x.com/Ripple",
     } },
-  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg",
+  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", verification: "verified-issuer", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg",
     info: {
       category: "Stablecoin",
       description: "USDC is Circle's US dollar stablecoin. On the XRP Ledger it is issued by Circle.",
@@ -65,7 +67,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "https://x.com/circle",
     } },
-  { id: "rch", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg",
+  { id: "rch", verification: "kyb-pending", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg",
     info: {
       category: "Community Token",
       description: "RCH, The Real ChristoSophia token on the XRP Ledger.",
@@ -74,7 +76,7 @@ export const SWAP_TOKENS = [
       xUrl: "",
     } },
   // McCoyCoin's currency is the 40-character hex form of "McCoyCoin", checked on Mainnet on Dec 21, 2026.
-  { id: "mccoy", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png",
+  { id: "mccoy", verification: "kyb-pending", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png",
     info: {
       category: "Community Token",
       description: "McCoyCoin from Real McCoy Body Worx, an auto body shop in Imperial, MO. Reissued December 5, 2026 with a fixed supply of 1,000,000,000 (issuer black-holed); 400,000,000 locked in 8 escrows unlocking every 3 months through December 2028.",
@@ -83,7 +85,7 @@ export const SWAP_TOKENS = [
       xUrl: "https://x.com/RealMcCoybodywo",
     } },
   // SLHI (Sleepy Hollow Investments): issuer and currency checked on Mainnet and in the issuer domain TOML on Dec 21, 2026.
-  { id: "slhi", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg",
+  { id: "slhi", verification: "kyb-pending", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg",
     info: {
       category: "Community Token",
       description: "SLHI, the token of Sleepy Hollow Investments, founded by Bryan Clouser. Fixed supply of 1,000,000,000.",
@@ -93,7 +95,7 @@ export const SWAP_TOKENS = [
       xUrl: "https://x.com/RealMcCoybodywo",
     } },
   // MCH (Ark Angel Michael): currency MCH and logo from the issuer domain TOML at dparrbusch.github.io, checked Dec 21, 2026.
-  { id: "mch", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg",
+  { id: "mch", verification: "kyb-pending", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg",
     info: {
       category: "Community Token",
       description: "Believe or not, even Ark Angels have days like these. Forgotten? No!! Just distracted is all. The Most High always has your back!!",
