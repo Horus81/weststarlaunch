@@ -30,6 +30,10 @@ import {
   assetLabel, compactAmount, formatSharePercent, isXrpWstar, lpLinesFromAccountLines, myPoolRow, poolRowFromAmmInfo,
   sortLivePools, sortMyPools,
 } from "../lib/pool-board.js"
+import {
+  TIMEFRAMES, allTimeHigh, areaPath, chartScale, filterTimeframe, fromAthPercent, linePath, livePointFromAmmInfo,
+  mergeSeries, nearestPoint, spanTimeframe, stepPoints, periodChange, periodHighLow, seriesFromAccountTx,
+} from "../lib/price-chart.js"
 
 const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
 robots.setAttribute("name", "robots")
@@ -1496,6 +1500,7 @@ function poolsCard() {
   else if (pool.status === "error") nodes.push(el("div", { class: "status bad" }, [el("p", {}, pool.error), el("button", { type: "button", class: "btn ghost small", onClick: () => refreshPool() }, "Try again")]))
   else if (pool.status === "exists") nodes.push(poolOverview(), existingForms())
   else if (pool.status === "none") nodes.push(createForm())
+  nodes.push(chartHost("pool"))
   nodes.push(el("p", { class: "hint center" }, "Pools are non-custodial. Every pool transaction is signed in your own Xaman wallet and settles on the XRP Ledger."))
   return el("section", { class: "card swap-card pools-card", id: "pools-card", style: accents }, nodes)
 }
@@ -1522,7 +1527,7 @@ function render() {
   ]
   if (state.tab === "xrpl") {
     nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [
-      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : state.work === "escrows" ? escrowsCard() : swapCard(), state.work === "pools" ? poolBoards() : null]),
+      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : state.work === "escrows" ? escrowsCard() : swapCard(), state.work === "swap" ? chartHost("swap") : null, state.work === "pools" ? poolBoards() : null]),
       el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()]),
     ]))
   } else {
@@ -1783,6 +1788,332 @@ function paintBoard() {
   const host = document.getElementById("pool-boards")
   if (!host) return
   host.replaceWith(poolBoards())
+}
+
+
+// ---- price performance charts -----------------------------------------------------------------------
+const SVG_NS = "http://www.w3.org/2000/svg"
+function svgEl(tag, attrs = {}, children = []) {
+  const node = document.createElementNS(SVG_NS, tag)
+  for (const [key, value] of Object.entries(attrs)) if (value != null) node.setAttribute(key, String(value))
+  for (const child of [].concat(children)) if (child != null) node.append(child)
+  return node
+}
+
+const CHART_CACHE_MS = 60000
+const chartCache = new Map()
+const charts = {
+  swap: { tf: "1D", key: "", status: "idle", data: null, error: "", seq: 0, hover: null },
+  pool: { tf: "1D", key: "", status: "idle", data: null, error: "", seq: 0, hover: null },
+}
+const RLUSD_ISSUE = { currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" }
+
+function chartAsset(token) {
+  return isXrp(token) ? { currency: "XRP", native: true } : { currency: token.currency, issuer: token.issuer }
+}
+
+// Which token to chart and what to price it in.
+function swapChartTarget() {
+  const from = state.from
+  const to = state.to
+  if (!ready(from) || !ready(to)) return null
+  if (isXrp(from) && !isXrp(to)) return { base: to, quote: from }
+  if (isXrp(to) && !isXrp(from)) return { base: from, quote: to }
+  if (isXrp(from) && isXrp(to)) return null
+  // Token to token: chart the token being received, priced in XRP.
+  return { base: to, quote: SWAP_TOKENS.find((t) => t.id === "xrp") }
+}
+
+function poolChartTarget() {
+  const a = pool.a
+  const b = pool.b
+  if (!a || !b) return null
+  if ((a.id === "custom" && !a.ready) || (b.id === "custom" && !b.ready)) return null
+  if (isXrp(a) && isXrp(b)) return null
+  if (isXrp(b) && !isXrp(a)) return { base: a, quote: b }
+  return { base: b, quote: a }
+}
+
+function chartKey(target) {
+  return assetKey(target.base) + "|" + assetKey(target.quote)
+}
+
+// Busy pools such as XRP / RLUSD return ~13 KB per transaction, so 200 per page is a ~2.7 MB response
+// that trips the public server's rate limit. Pages of 100 keep each reply small; at most 4 pages.
+async function fetchAmmHistory(ammAccount) {
+  const entries = []
+  let marker
+  let truncated = false
+  for (let page = 0; page < 4; page += 1) {
+    const result = await xrplRequest("account_tx", { account: ammAccount, limit: 50, ledger_index_min: -1, ledger_index_max: -1, api_version: 2, ...(marker ? { marker } : {}) }, { timeoutMs: 20000 })
+    if (result?.error) {
+      if (page === 0) throw new Error(result.error_message || String(result.error))
+      truncated = true
+      break
+    }
+    entries.push(...(result.transactions || []))
+    marker = result.marker
+    if (!marker) break
+    // A busy pool (XRP / RLUSD) returns ~0.4 MB per 50 transactions covering only minutes, so stop
+    // after two pages there and say the history is partial instead of pulling megabytes.
+    if (page === 3 || (page >= 1 && JSON.stringify(result.transactions || []).length > 300000)) { truncated = true; break }
+  }
+  entries.truncated = truncated
+  return entries
+}
+
+async function loadChartData(target) {
+  const key = chartKey(target)
+  const cached = chartCache.get(key)
+  if (cached && Date.now() - cached.at < CHART_CACHE_MS) return cached.data
+  const base = chartAsset(target.base)
+  const quote = chartAsset(target.quote)
+  const info = await xrplRequest("amm_info", { asset: issueOf(target.base), asset2: issueOf(target.quote), ledger_index: "validated" })
+  if (info?.error === "actNotFound" || (!info?.amm && !info?.error)) {
+    const data = { key, pool: null, series: [], source: "" }
+    chartCache.set(key, { at: Date.now(), data })
+    return data
+  }
+  if (info?.error) throw new Error(info.error_message || String(info.error))
+  const ammAccount = info.amm.account
+  const [history, usd] = await Promise.all([
+    fetchAmmHistory(ammAccount),
+    xrplRequest("amm_info", { asset: { currency: "XRP" }, asset2: RLUSD_ISSUE, ledger_index: "validated" }).catch(() => null),
+  ])
+  const series = mergeSeries(seriesFromAccountTx(history, ammAccount, base, quote), [livePointFromAmmInfo(info, base, quote)])
+  let usdPerXrp = null
+  if (usd?.amm && typeof usd.amm.amount === "string") {
+    const xrp = Number(usd.amm.amount) / 1e6
+    const rlusd = Number(usd.amm.amount2?.value)
+    if (xrp > 0 && rlusd > 0) usdPerXrp = rlusd / xrp
+  }
+  const data = { key, pool: ammAccount, series, usdPerXrp, truncated: !!history.truncated, source: history.truncated ? "Live XRPL AMM history (most recent transactions)" : "Live XRPL AMM history", trades: history.length }
+  chartCache.set(key, { at: Date.now(), data })
+  return data
+}
+
+async function ensureChart(which, target) {
+  const c = charts[which]
+  if (!target) { c.key = ""; c.status = "none"; c.data = null; paintChart(which); return }
+  const key = chartKey(target)
+  const cached = chartCache.get(key)
+  if (cached && Date.now() - cached.at < CHART_CACHE_MS) {
+    c.key = key
+    c.data = cached.data
+    c.status = cached.data.series.length ? "ready" : "empty"
+    paintChart(which)
+    return
+  }
+  const seq = ++c.seq
+  if (c.key !== key) { c.data = null; c.hover = null }
+  c.key = key
+  c.status = "loading"
+  paintChart(which)
+  try {
+    const data = await loadChartData(target)
+    if (seq !== c.seq) return
+    c.data = data
+    c.status = data.series.length ? "ready" : "empty"
+    c.error = ""
+  } catch (error) {
+    if (seq !== c.seq) return
+    c.status = "error"
+    c.error = "Could not read price history from the XRP Ledger just now."
+  }
+  paintChart(which)
+}
+
+function priceText(value) {
+  if (!Number.isFinite(value)) return "–"
+  if (value >= 1) return formatAmount(value)
+  return value.toLocaleString("en-US", { maximumSignificantDigits: 6 })
+}
+
+// Compact axis labels: never scientific notation, at most 4 significant digits.
+function axisPrice(value) {
+  if (!Number.isFinite(value)) return ""
+  if (value === 0) return "0"
+  if (value >= 1000) return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
+  if (value >= 1) return value.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+  const decimals = Math.min(12, Math.max(2, -Math.floor(Math.log10(value)) + 3))
+  return value.toFixed(decimals).replace(/(\..*?)0+$/, "$1").replace(/\.$/, "")
+}
+
+function pctText(value) {
+  if (value == null || !Number.isFinite(value)) return "–"
+  const sign = value > 0 ? "+" : ""
+  return sign + value.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%"
+}
+
+function shortDate(t, tf, spanSeconds = Infinity) {
+  const d = new Date(t * 1000)
+  if (spanSeconds <= 12 * 3600) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  if (spanSeconds <= 2 * 86400) return d.toLocaleDateString(undefined, { weekday: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  if (spanSeconds <= 10 * 86400) return d.toLocaleDateString(undefined, { weekday: "short", hour: "numeric" })
+  if (tf === "1D") return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  if (tf === "1W") return d.toLocaleDateString(undefined, { weekday: "short", hour: "numeric" })
+  if ((tf === "1Y" || tf === "ALL") && spanSeconds > 300 * 86400) return d.toLocaleDateString(undefined, { month: "short", year: "numeric" })
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
+
+function fullDate(t) {
+  return new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+}
+
+function chartSvg(which, points, tf, ath, up, quoteSymbol, truncated = false) {
+  // Pool price only changes on a trade, so draw it as steps (flat, then jump) instead of sloped lines.
+  const drawn = stepPoints(points)
+  const W = 640
+  const H = 260
+  const scale = chartScale(points, W, H, { l: 0, r: 14, t: 14, b: 30 })
+  const yLabels = [0, 1, 2, 3].map((i) => axisPrice(scale.min + ((scale.max - scale.min) * i) / 3))
+  const longest = Math.max(...yLabels.map((s) => s.length))
+  // Leave room for the widest Y label (about 7px per character at 12px) so nothing is clipped.
+  const pad = { l: Math.max(56, Math.min(150, Math.ceil(longest * 7.1) + 12)), r: 14, t: 14, b: 30 }
+  Object.assign(scale, chartScale(points, W, H, pad))
+  const color = up ? "#3ddc97" : "#ff6b7d"
+  const gid = "chart-grad-" + which
+  const bottom = H - pad.b
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "chart-svg", role: "img", "aria-label": "Price chart" })
+  const grad = svgEl("linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, [
+    svgEl("stop", { offset: "0%", "stop-color": color, "stop-opacity": 0.35 }),
+    svgEl("stop", { offset: "100%", "stop-color": color, "stop-opacity": 0 }),
+  ])
+  svg.append(svgEl("defs", {}, [grad]))
+  // Y axis labels
+  for (let i = 0; i <= 3; i += 1) {
+    const price = scale.min + ((scale.max - scale.min) * i) / 3
+    const y = scale.y(price)
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, class: "chart-grid" }))
+    const label = svgEl("text", { x: pad.l - 6, y: y + 4, "text-anchor": "end", class: "chart-axis" })
+    label.textContent = yLabels[i]
+    svg.append(label)
+  }
+  // X axis labels
+  const ticks = Math.min(4, points.length)
+  for (let i = 0; i < ticks; i += 1) {
+    const t = scale.t0 + ((scale.t1 - scale.t0) * i) / Math.max(1, ticks - 1)
+    const label = svgEl("text", { x: scale.x(t), y: H - 8, "text-anchor": i === 0 ? "start" : i === ticks - 1 ? "end" : "middle", class: "chart-axis" })
+    if (scale.t1 === scale.t0 && i > 0) continue
+    label.textContent = shortDate(t, tf, scale.t1 - scale.t0)
+    svg.append(label)
+  }
+  if (points.length === 1) {
+    svg.append(svgEl("circle", { cx: scale.x(points[0].t), cy: scale.y(points[0].price), r: 4, fill: color }))
+  } else {
+    svg.append(svgEl("path", { d: areaPath(drawn, scale, bottom), fill: "url(#" + gid + ")" }))
+    svg.append(svgEl("path", { d: linePath(drawn, scale), fill: "none", stroke: color, "stroke-width": 2.2, "stroke-linejoin": "round", "stroke-linecap": "round" }))
+  }
+  if (ath && ath.price <= scale.max && ath.price >= scale.min) {
+    const y = scale.y(ath.price)
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, class: "chart-ath" }))
+    const label = svgEl("text", { x: W - pad.r - 2, y: y - 4, "text-anchor": "end", class: "chart-ath-label" })
+    label.textContent = (truncated ? "High " : "ATH ") + axisPrice(ath.price)
+    svg.append(label)
+  }
+  const cross = svgEl("g", { class: "chart-cross", visibility: "hidden" }, [
+    svgEl("line", { y1: pad.t, y2: bottom, class: "chart-cross-line" }),
+    svgEl("circle", { r: 4.5, fill: color, stroke: "#0b1022", "stroke-width": 2 }),
+  ])
+  svg.append(cross)
+  const tip = el("div", { class: "chart-tip", hidden: true })
+  const showAt = (clientX) => {
+    const rect = svg.getBoundingClientRect()
+    if (!rect.width) return
+    const xView = ((clientX - rect.left) / rect.width) * W
+    const t = scale.t1 === scale.t0 ? scale.t0 : scale.t0 + ((xView - pad.l) / (W - pad.l - pad.r)) * (scale.t1 - scale.t0)
+    const p = nearestPoint(points, t)
+    if (!p) return
+    const x = scale.x(p.t)
+    const y = scale.y(p.price)
+    cross.setAttribute("visibility", "visible")
+    cross.children[0].setAttribute("x1", x)
+    cross.children[0].setAttribute("x2", x)
+    cross.children[1].setAttribute("cx", x)
+    cross.children[1].setAttribute("cy", y)
+    tip.hidden = false
+    tip.replaceChildren(el("strong", {}, priceText(p.price) + " " + quoteSymbol), el("span", {}, fullDate(p.t)))
+    const leftPct = (x / W) * 100
+    tip.style.left = Math.max(12, Math.min(88, leftPct)) + "%"
+  }
+  const hide = () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true }
+  svg.addEventListener("pointermove", (event) => showAt(event.clientX))
+  svg.addEventListener("pointerdown", (event) => showAt(event.clientX))
+  svg.addEventListener("pointerleave", hide)
+  svg.addEventListener("pointercancel", hide)
+  return el("div", { class: "chart-plot" }, [svg, tip])
+}
+
+function chartCard(which, target, title) {
+  const c = charts[which]
+  const nodes = []
+  const head = el("div", { class: "chart-head" })
+  if (!target) {
+    return el("section", { class: "card chart-card", id: "chart-" + which }, [
+      el("h3", {}, title),
+      el("p", { class: "hint" }, "Pick a token to see its price chart."),
+    ])
+  }
+  const baseSym = tokenLabel(target.base)
+  const quoteSym = tokenLabel(target.quote)
+  head.append(
+    el("span", { class: "pair-icons board-icons", ariaHidden: true }, [badge(target.base, "sm"), badge(target.quote, "sm overlap")]),
+    el("div", { class: "chart-title" }, [el("h3", {}, title), el("span", { class: "hint" }, baseSym + " / " + quoteSym)]),
+  )
+  nodes.push(head)
+  const series = c.data?.series || []
+  if (c.status === "loading" && !series.length) {
+    nodes.push(el("p", { class: "hint" }, "Reading price history from XRPL Mainnet…"), el("div", { class: "skeleton chart-skeleton", ariaHidden: true }))
+  } else if (c.status === "error") {
+    nodes.push(el("div", { class: "status bad" }, [el("p", {}, c.error), el("button", { type: "button", class: "btn ghost small", onClick: () => { chartCache.delete(chartKey(target)); ensureChart(which, target) } }, "Try again")]))
+  } else if (!series.length) {
+    nodes.push(el("p", { class: "hint chart-empty" }, "No on-chain trade history for this pair yet."))
+  } else {
+    const now = Date.now() / 1000
+    const points = spanTimeframe(filterTimeframe(series, c.tf, now), series, c.tf, now)
+    const current = series[series.length - 1].price
+    const change = periodChange(points)
+    const up = !(change < 0)
+    const ath = allTimeHigh(series)
+    const { high, low } = periodHighLow(points)
+    const usd = c.data.usdPerXrp && isXrp(target.quote) ? current * c.data.usdPerXrp : null
+    nodes.push(el("div", { class: "chart-price-row" }, [
+      el("div", {}, [
+        el("div", { class: "chart-price" }, [priceText(current), el("span", { class: "chart-unit" }, " " + quoteSym)]),
+        usd != null ? el("div", { class: "hint" }, "≈ $" + (usd >= 0.01 ? usd.toFixed(4) : usd.toLocaleString("en-US", { maximumSignificantDigits: 4 })) + " USD (via XRP / RLUSD pool)") : null,
+      ]),
+      el("span", { class: "chart-change " + (change == null ? "flat" : change >= 0 ? "up" : "down") }, pctText(change) + " " + c.tf),
+    ]))
+    nodes.push(el("div", { class: "chart-tfs", role: "tablist", ariaLabel: "Chart timeframe" }, TIMEFRAMES.map((tf) => el("button", {
+      type: "button",
+      class: "chip chart-tf" + (c.tf === tf.id ? " active" : ""),
+      ariaPressed: c.tf === tf.id ? "true" : "false",
+      onClick: () => { c.tf = tf.id; paintChart(which) },
+    }, tf.label))))
+    if (points.length) nodes.push(chartSvg(which, points, c.tf, ath, up, quoteSym, !!c.data.truncated))
+    else nodes.push(el("p", { class: "hint chart-empty" }, "No trades in this timeframe."))
+    nodes.push(el("div", { class: "chart-metrics" }, [
+      el("div", {}, [el("span", { class: "hint" }, c.data.truncated ? "Highest (recent history)" : "All-Time High"), el("strong", {}, ath ? priceText(ath.price) + " " + quoteSym : "–"), el("span", { class: "hint" }, ath ? fullDate(ath.t) : ""), el("span", { class: "hint" }, ath ? pctText(fromAthPercent(current, ath)) + (c.data.truncated ? " from high" : " from ATH") : "")]),
+      el("div", {}, [el("span", { class: "hint" }, "Period High"), el("strong", {}, high ? priceText(high.price) + " " + quoteSym : "–")]),
+      el("div", {}, [el("span", { class: "hint" }, "Period Low"), el("strong", {}, low ? priceText(low.price) + " " + quoteSym : "–")]),
+    ]))
+    nodes.push(el("p", { class: "hint chart-source" }, (c.data.source || "Live XRPL AMM history") + " · " + series.length + " price points"))
+  }
+  return el("section", { class: "card chart-card", id: "chart-" + which }, nodes)
+}
+
+function paintChart(which) {
+  const host = document.getElementById("chart-" + which)
+  if (!host) return
+  const target = which === "swap" ? swapChartTarget() : poolChartTarget()
+  host.replaceWith(chartCard(which, target, which === "swap" ? "Token Performance Chart" : "Pool Performance Chart"))
+}
+
+function chartHost(which) {
+  const target = which === "swap" ? swapChartTarget() : poolChartTarget()
+  const card = chartCard(which, target, which === "swap" ? "Token Performance Chart" : "Pool Performance Chart")
+  setTimeout(() => ensureChart(which, target), 0)
+  return card
 }
 
 // ---- escrows ------------------------------------------------------------------------------------

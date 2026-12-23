@@ -616,3 +616,35 @@
 .board-skeleton { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .skeleton { height: 4.2rem; border-radius: 12px; background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.10), rgba(255,255,255,0.04)); background-size: 200% 100%; animation: board-shimmer 1.3s infinite; }
 @keyframes board-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ---- Price performance charts ---- */
+.chart-card { min-width: 0; }
+.chart-card h3 { margin: 0; font-size: 1.02rem; }
+.chart-head { display: flex; align-items: center; gap: 0.6rem; }
+.chart-title { display: grid; gap: 0.05rem; }
+.chart-price-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-top: 0.6rem; flex-wrap: wrap; }
+.chart-price { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.01em; }
+.chart-unit { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+.chart-change { padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.9rem; border: 1px solid transparent; }
+.chart-change.up { color: #3ddc97; border-color: rgba(61, 220, 151, 0.45); background: rgba(61, 220, 151, 0.1); }
+.chart-change.down { color: #ff6b7d; border-color: rgba(255, 107, 125, 0.45); background: rgba(255, 107, 125, 0.1); }
+.chart-change.flat { color: var(--muted); border-color: var(--line); }
+.chart-tfs { display: flex; gap: 0.35rem; margin: 0.6rem 0 0.3rem; flex-wrap: wrap; }
+.chart-tf { min-width: 3rem; }
+.chart-plot { position: relative; width: 100%; margin-top: 0.2rem; }
+.chart-svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart-grid { stroke: rgba(255,255,255,0.07); stroke-width: 1; }
+.chart-axis { fill: var(--muted); font-size: 12px; }
+.chart-ath { stroke: var(--gold-bright); stroke-width: 1; stroke-dasharray: 5 5; opacity: 0.8; }
+.chart-ath-label { fill: var(--gold-bright); font-size: 11px; }
+.chart-cross-line { stroke: rgba(255,255,255,0.45); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-tip { position: absolute; top: 6px; transform: translateX(-50%); pointer-events: none; display: grid; gap: 0.05rem; padding: 0.3rem 0.55rem; border-radius: 8px; background: rgba(6, 9, 22, 0.92); border: 1px solid var(--line); font-size: 0.8rem; white-space: nowrap; }
+.chart-tip[hidden] { display: none; }
+.chart-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+.chart-metrics > div { display: grid; gap: 0.05rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: 10px; background: rgba(9, 13, 28, 0.6); min-width: 0; }
+.chart-metrics strong { white-space: nowrap; font-size: 0.92rem; }
+.chart-metrics strong .chart-unit, .chart-metrics .chart-unit { font-size: 0.8rem; }
+.chart-source { margin-top: 0.45rem; }
+.chart-skeleton { height: 220px; margin-top: 0.6rem; }
+@media (max-width: 420px) { .chart-metrics { grid-template-columns: 1fr 1fr; } .chart-metrics > div:first-child { grid-column: 1 / -1; } }
+.pools-card .chart-card { margin-top: 0.9rem; padding: 0.85rem 0.8rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(6, 10, 24, 0.55); box-shadow: none; }

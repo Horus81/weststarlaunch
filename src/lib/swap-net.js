@@ -6,6 +6,7 @@ let preferred = 0
 
 // The server is up but asked us to slow down. That is not an answer, so try the next option.
 const BUSY_ERRORS = new Set(["tooBusy", "slowDown", "noNetwork", "failedToForward"])
+const BUSY_RETRY_MS = [900, 1800, 2700]
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let socket = null
 let socketUrl = ""
@@ -109,7 +110,22 @@ export async function xrplRequest(command, params = {}, { timeoutMs = 9000 } = {
         const result = await attempt()
         if (result && BUSY_ERRORS.has(result.error)) {
           failures.push(server.name + ": " + result.error)
-          await sleep(250)
+          // Rate limited: wait briefly and ask the same server again before moving on
+          // (s1/s2.ripple.com do not send CORS headers, so browsers cannot use them as a fallback).
+          for (const wait of BUSY_RETRY_MS) {
+            await sleep(wait)
+            try {
+              const again = await attempt()
+              if (again && (again.status === "success" || again.error) && !BUSY_ERRORS.has(again.error)) {
+                preferred = index
+                return { ...again, server: server.name }
+              }
+              failures.push(server.name + ": " + (again?.error || "empty reply"))
+            } catch (error) {
+              failures.push(server.name + ": " + (error?.message || "failed"))
+              break
+            }
+          }
           continue
         }
         if (result && (result.status === "success" || result.error)) {
