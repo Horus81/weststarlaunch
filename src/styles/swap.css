@@ -569,3 +569,32 @@
 
 .wallet-card .wallet-actions { margin-top: 0.75rem; }
 .wallet-card .wallet-disconnect { width: 100%; }
+
+/* ---- Escrows tab ---- */
+.work-toggle:not(.sub) { grid-template-columns: 1fr 1fr 1fr; }
+.escrows-card h3 { margin: 0.2rem 0 0.4rem; font-size: 1.05rem; }
+.escrows-card h4 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; }
+.escrow-tranches, .escrow-form, .escrow-list { margin-top: 0.6rem; }
+.tranche-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.tranche { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(9, 13, 28, 0.6); }
+.tranche.locked { border-color: color-mix(in srgb, var(--success) 55%, transparent); }
+.tranche-main { display: grid; gap: 0.1rem; min-width: 0; }
+.tranche-main .mono, .escrow-row .mono { overflow-wrap: anywhere; font-size: 0.8rem; }
+.tranche-side { flex: 0 0 auto; }
+.tranche-side .btn { width: auto; }
+.escrow-token-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; margin-bottom: 0.6rem; }
+.escrow-token-row .tok-pick { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.escrow-token-row .tok-select { flex: 1 1 auto; width: 100%; min-width: 0; }
+.escrow-pct { margin-top: 0.4rem; }
+.escrow-dest { display: grid; gap: 0.3rem; margin: 0.6rem 0; }
+.escrow-dest input[type=text], #escrow-unlock { width: 100%; box-sizing: border-box; }
+.escrow-dest .radio { display: flex; align-items: flex-start; gap: 0.5rem; }
+.escrow-dest .radio input { flex: 0 0 auto; width: 1.15rem; }
+.escrow-dest .radio span { min-width: 0; overflow-wrap: anywhere; }
+#escrow-unlock { color-scheme: dark; }
+.escrow-lock-ok { color: var(--success); }
+.escrow-row { margin-top: 0.5rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(9, 13, 28, 0.6); }
+.escrow-row-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.escrow-row-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.15rem 0.6rem; margin-top: 0.35rem; font-size: 0.9rem; }
+.escrow-row .btn { margin-top: 0.5rem; }
+@media (max-width: 420px) { .tranche { flex-direction: column; align-items: stretch; } .tranche-side .btn { width: 100%; } }

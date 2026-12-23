@@ -21,6 +21,11 @@ import {
 } from "../lib/swap-pools.js"
 import { KYC_CONFIG } from "../../content/kyc.js"
 import { checkWalletVerification, gateAllows, tokenVerificationBadge, verifyPageUrl } from "../lib/kyc-gate.js"
+import {
+  WSTAR_DISTRIBUTION, WSTAR_TRANCHES, buildEscrowCreateTx, buildEscrowFinishTx, cleanAmount, dateToLocalInput, dateToRippleTime,
+  escrowReady, issuerAllowsLocking, localInputToDate, parseEscrowObject, percentOfBalance, rippleTimeToDate, trancheStatus,
+  unixToRippleTime, xrpToDrops,
+} from "../lib/escrow.js"
 
 const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
 robots.setAttribute("name", "robots")
@@ -37,7 +42,7 @@ const xamanReady = isUuid(XAMAN_API_KEY)
 // ---- state -------------------------------------------------------------------------------------
 const state = {
   tab: "xrpl",
-  work: "swap", // "swap" | "pools"
+  work: "swap", // "swap" | "pools" | "escrows"
   from: SWAP_TOKENS[0],
   to: SWAP_TOKENS[1],
   custom: { from: null, to: null },
@@ -439,6 +444,7 @@ async function connectWallet() {
       state.walletNote = ""
       await refreshWalletLines()
       if (state.work === "pools") await refreshPoolWallet().then(paintPools)
+      if (state.work === "escrows") await refreshEscrows()
     } else {
       state.walletNote = "Xaman did not return an account. Try connecting again."
     }
@@ -466,6 +472,11 @@ async function disconnectWallet() {
   state.sign = null
   pool.lines = null
   pool.lpBalance = null
+  escrow.objects = []
+  escrow.parsed = []
+  escrow.incoming = []
+  escrow.status = "idle"
+  escrow.loadedFor = ""
   if (!/could not|did not/i.test(state.walletNote || "")) state.walletNote = "Disconnected. Connect with Xaman to use a different wallet."
   render()
 }
@@ -505,6 +516,7 @@ async function refreshWalletLines() {
   }
   paintWallet()
   paintAction()
+  if (state.work === "escrows") paintEscrows()
 }
 
 function tokenBalanceText(token) {
@@ -670,7 +682,7 @@ async function signTrustLine(token) {
 
 let watcher = null
 async function signTx(tx, label, instruction, scope = "swap") {
-  state.sign = { label, phase: "creating", message: "Creating the Xaman request…", scope }
+  state.sign = { label, phase: "creating", message: scope === "escrow" ? "Opening Xaman…" : "Creating the Xaman request…", scope }
   paintSign()
   try {
     const { createXamanPayload, readXamanPayload } = await import("../lib/xaman.js")
@@ -719,6 +731,7 @@ async function waitForTx(hash, label) {
         paintSign()
         refreshWalletLines()
         if (scope === "pools") refreshPool()
+        else if (scope === "escrow") { refreshEscrows(); escrow.trancheNote = "" }
         else refreshQuote()
         return
       }
@@ -731,6 +744,7 @@ async function waitForTx(hash, label) {
 
 function paintSign() {
   if (state.sign?.scope === "pools") paintPoolSummary()
+  else if (state.sign?.scope === "escrow") { paintEscrowSummary(); if (state.sign?.label === "Finish Escrow") paintEscrows() }
   else paintAction()
 }
 
@@ -1109,6 +1123,7 @@ function setWork(work) {
   state.work = work
   render()
   if (work === "pools") refreshPool()
+  else if (work === "escrows") { refreshEscrows(); refreshWalletLines() }
   else refreshQuote()
 }
 
@@ -1120,7 +1135,7 @@ function workToggle() {
     ariaSelected: state.work === id ? "true" : "false",
     onClick: () => setWork(id),
   }, label)
-  return el("div", { class: "work-toggle", role: "tablist", ariaLabel: "Swap or Pools" }, [tab("swap", "Swap"), tab("pools", "Pools")])
+  return el("div", { class: "work-toggle", role: "tablist", ariaLabel: "Swap, Pools or Escrows" }, [tab("swap", "Swap"), tab("pools", "Pools"), tab("escrows", "Escrows")])
 }
 
 function poolPicker(side) {
@@ -1497,7 +1512,7 @@ function render() {
   ]
   if (state.tab === "xrpl") {
     nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [
-      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : swapCard()]),
+      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : state.work === "escrows" ? escrowsCard() : swapCard()]),
       el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()]),
     ]))
   } else {
@@ -1507,6 +1522,7 @@ function render() {
   if (state.tab === "xrpl") {
     paintWallet()
     if (state.work === "pools") paintPoolSummary()
+    else if (state.work === "escrows") paintEscrowSummary()
     else {
       paintQuote()
       paintAction()
@@ -1514,8 +1530,418 @@ function render() {
   }
 }
 
+
+// ---- escrows ------------------------------------------------------------------------------------
+const escrow = {
+  tokenId: "wstar",
+  custom: { ...CUSTOM_TOKEN, currency: "", issuer: "", ready: false },
+  amount: "",
+  destMode: "self", // "self" | "other"
+  destination: "",
+  unlock: "", // datetime-local, local time
+  issuerLock: {}, // issuer -> true | false | "error"
+  objects: [],
+  parsed: [],
+  incoming: [],
+  status: "idle", // idle | loading | ready | error
+  error: "",
+  loadedFor: "",
+  seq: 0,
+  trancheNote: "",
+}
+
+function escrowTokens() {
+  return [...SWAP_TOKENS, wstarPoolToken()]
+}
+
+function escrowToken() {
+  if (escrow.tokenId === "custom") return escrow.custom
+  return escrowTokens().find((item) => item.id === escrow.tokenId) || wstarPoolToken()
+}
+
+function escrowIsDistribution() {
+  return state.wallet?.account === WSTAR_DISTRIBUTION
+}
+
+function escrowBalance(token) {
+  if (!state.wallet?.account || !state.balances) return null
+  if (isXrp(token)) return state.balances.xrp
+  if (!token.currency || !token.issuer) return null
+  const line = (state.balances.lines || []).find((item) => String(item.currency).toUpperCase() === String(token.currency).toUpperCase() && item.account === token.issuer)
+  return line ? Math.max(0, Number(line.balance)) : 0
+}
+
+function escrowSymbolFor(currency, issuer) {
+  const all = [...SWAP_TOKENS, WSTAR]
+  const found = all.find((item) => item.issuer === issuer && (String(item.currency).toUpperCase() === String(currency).toUpperCase()))
+  if (found) return found.symbol
+  try { return decodeCurrencyCode(currency) } catch { return currency }
+}
+
+async function checkIssuerLocking(issuer) {
+  if (!issuer || escrow.issuerLock[issuer] === true || escrow.issuerLock[issuer] === false) return
+  try {
+    const info = await xrplRequest("account_info", { account: issuer, ledger_index: "validated" })
+    escrow.issuerLock[issuer] = issuerAllowsLocking(info)
+  } catch {
+    escrow.issuerLock[issuer] = "error"
+  }
+  paintEscrows()
+}
+
+async function refreshEscrows() {
+  const account = state.wallet?.account
+  if (!account) {
+    escrow.objects = []
+    escrow.parsed = []
+    escrow.incoming = []
+    escrow.status = "idle"
+    escrow.loadedFor = ""
+    paintEscrows()
+    return
+  }
+  const seq = ++escrow.seq
+  if (escrow.loadedFor !== account) escrow.status = "loading"
+  paintEscrows()
+  try {
+    const owned = []
+    let marker
+    do {
+      const result = await xrplRequest("account_objects", { account, type: "escrow", ledger_index: "validated", limit: 400, ...(marker ? { marker } : {}) })
+      owned.push(...(result.account_objects || []))
+      marker = result.marker
+    } while (marker)
+    // Escrows other accounts created for this wallet show up here too; keep only the ones this wallet created.
+    const mine = owned.filter((item) => item.Account === account)
+    const incoming = owned.filter((item) => item.Account !== account)
+    // Older servers may leave out Sequence; it is the Sequence of the EscrowCreate in PreviousTxnID.
+    for (const item of mine.concat(incoming)) {
+      if (item.Sequence == null && item.PreviousTxnID) {
+        try {
+          const tx = await xrplRequest("tx", { transaction: item.PreviousTxnID, api_version: 2 })
+          const seqNo = tx?.tx_json?.Sequence ?? tx?.Sequence
+          if (tx?.TransactionType === "EscrowCreate" || tx?.tx_json?.TransactionType === "EscrowCreate") item.Sequence = seqNo
+        } catch {}
+      }
+    }
+    if (seq !== escrow.seq || state.wallet?.account !== account) return
+    escrow.objects = owned
+    const byUnlock = (x, y) => (x.finishAfter ?? Infinity) - (y.finishAfter ?? Infinity)
+    escrow.parsed = mine.map((item) => parseEscrowObject(item, { symbolFor: escrowSymbolFor })).filter(Boolean).sort(byUnlock)
+    escrow.incoming = incoming.map((item) => parseEscrowObject(item, { symbolFor: escrowSymbolFor })).filter(Boolean).sort(byUnlock)
+    escrow.status = "ready"
+    escrow.error = ""
+    escrow.loadedFor = account
+  } catch (error) {
+    if (seq !== escrow.seq) return
+    escrow.status = "error"
+    escrow.error = "Could not read escrows from the XRP Ledger just now. " + (error?.message || "")
+  }
+  paintEscrows()
+}
+
+function escrowDestination() {
+  if (escrow.destMode === "other") return escrow.destination.trim()
+  return state.wallet?.account || ""
+}
+
+function escrowUnlockDate() {
+  return localInputToDate(escrow.unlock)
+}
+
+function escrowPlan() {
+  const token = escrowToken()
+  const account = state.wallet?.account || ""
+  const destination = escrowDestination()
+  const date = escrowUnlockDate()
+  const finishAfter = date ? dateToRippleTime(date) : null
+  let error = ""
+  const amount = cleanAmount(escrow.amount)
+  if (token.id === "custom" && !token.ready) error = "Enter the custom token's currency and issuer."
+  else if (!amount) error = escrow.amount ? "Enter an amount greater than zero." : ""
+  else if (isXrp(token) && !xrpToDrops(amount)) error = "XRP amounts can have at most 6 decimals."
+  if (!error && escrow.destMode === "other" && !isValidClassicAddress(destination)) error = "Enter the destination's XRPL address. It starts with r."
+  if (!error && !date) error = escrow.amount ? "Choose the unlock date and time." : ""
+  if (!error && date && date.getTime() <= Date.now() + 60000) error = "The unlock time has to be in the future."
+  const balance = escrowBalance(token)
+  if (!error && amount && balance != null && Number(amount) > balance) error = "This wallet only has " + formatAmount(balance) + " " + tokenLabel(token) + "."
+  const locking = isXrp(token) || !token.issuer ? null : escrow.issuerLock[token.issuer]
+  if (!error && locking === false) error = "The " + tokenLabel(token) + " issuer has not turned on Allow Trust Line Locking, so the ledger will reject a token escrow."
+  let tx = null
+  if (!error && amount && finishAfter && (account || true)) {
+    try {
+      tx = buildEscrowCreateTx({ account: account || "rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", destination: destination || account || "rXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", token, amount, finishAfter })
+    } catch (e) {
+      error = e.message
+    }
+  }
+  return { token, amount, destination, date, finishAfter, error, tx, balance, locking }
+}
+
+function formatLocal(date) {
+  return date.toLocaleString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })
+}
+
+function formatUtc(date) {
+  return date.toISOString().replace(".000Z", "Z")
+}
+
+function escrowTokenPicker() {
+  const current = escrowToken()
+  const select = el("select", {
+    class: "tok-select", id: "escrow-token", ariaLabel: "Token to lock",
+    onChange: (event) => {
+      escrow.tokenId = event.currentTarget.value
+      escrow.amount = ""
+      escrow.trancheNote = ""
+      render()
+    },
+  }, escrowTokens().map((token) => el("option", { value: token.id, selected: token.id === current.id }, token.symbol))
+    .concat([el("option", { value: "custom", selected: current.id === "custom" }, "Custom…")]))
+  return el("div", { class: "tok-pick", style: "--accent:" + (current.accent || "#d6def5") }, [badge(current), select])
+}
+
+function escrowCustomFields() {
+  if (escrow.tokenId !== "custom") return null
+  const token = escrow.custom
+  const currency = el("input", { type: "text", id: "escrow-custom-currency", value: token.input || "", placeholder: "Ticker or 40-character code", autocomplete: "off", spellcheck: "false" })
+  const issuer = el("input", { type: "text", id: "escrow-custom-issuer", value: token.issuer || "", placeholder: "Issuer address (starts with r)", autocomplete: "off", spellcheck: "false" })
+  const error = el("p", { class: "form-error", role: "alert" }, token.error || "")
+  const apply = () => {
+    const encoded = encodeCurrencyCode(currency.value)
+    if (!encoded.ok) { error.textContent = encoded.error; return }
+    const iss = issuer.value.trim()
+    if (!isValidClassicAddress(iss)) { error.textContent = "Enter the token's issuer address. It starts with r."; return }
+    escrow.custom = { ...CUSTOM_TOKEN, input: currency.value.trim(), currency: encoded.code, issuer: iss, symbol: decodeCurrencyCode(encoded.code), ready: true }
+    render()
+  }
+  return el("div", { class: "pool-custom" }, [
+    el("label", { class: "field" }, [el("span", { class: "field-label" }, "Custom currency"), currency]),
+    el("label", { class: "field" }, [el("span", { class: "field-label" }, "Custom issuer"), issuer]),
+    error,
+    el("button", { type: "button", class: "btn ghost small", onClick: apply }, "Use this token"),
+  ])
+}
+
+function fillTranche(tranche) {
+  escrow.tokenId = "wstar"
+  escrow.amount = tranche.amount
+  escrow.destMode = "self"
+  escrow.unlock = dateToLocalInput(new Date(tranche.unlockIso))
+  escrow.trancheNote = "Tranche " + tranche.n + " is filled in: 750,000 WSTAR unlocking " + tranche.label + ". Check the details, then tap Create Escrow in Xaman."
+  render()
+  document.getElementById("escrow-create")?.scrollIntoView({ behavior: "smooth", block: "start" })
+}
+
+function trancheChecklist() {
+  const connected = Boolean(state.wallet?.account)
+  const isDist = escrowIsDistribution()
+  const rows = trancheStatus(isDist ? escrow.parsed : [])
+  const lockedCount = rows.filter((row) => row.locked).length
+  return el("section", { class: "escrow-tranches", id: "escrow-tranches" }, [
+    el("div", { class: "pool-status-row" }, [
+      el("h3", {}, "Owner WSTAR 4-Tranche Schedule"),
+      isDist && escrow.status === "ready" ? el("span", { class: "pool-pill " + (lockedCount === 4 ? "live" : "none") }, lockedCount + " of 4 locked") : null,
+    ]),
+    el("p", { class: "hint" }, "3,000,000 WSTAR total, locked from WSTAR Distribution " + WSTAR_DISTRIBUTION + " back to itself, in four timed escrows."),
+    !isDist ? el("p", { class: "hint" }, connected ? "Connect WSTAR Distribution to sign these tranches and see which are locked on the ledger." : "Connect WSTAR Distribution to sign these tranches and see which are locked on the ledger.") : null,
+    el("ol", { class: "tranche-list" }, rows.map((row) => el("li", { class: "tranche" + (row.locked ? " locked" : ""), id: "tranche-" + row.n }, [
+      el("div", { class: "tranche-main" }, [
+        el("strong", {}, "Tranche " + row.n),
+        el("span", {}, formatAmount(Number(row.amount)) + " WSTAR"),
+        el("span", { class: "hint" }, "Unlock " + row.label),
+        el("span", { class: "hint mono" }, row.unlockIso + " · Ripple time " + row.finishAfter),
+      ]),
+      el("div", { class: "tranche-side" }, [
+        row.locked
+          ? el("span", { class: "pool-pill live" }, "Locked on Ledger")
+          : el("button", { type: "button", class: "btn ghost small", onClick: () => fillTranche(row) }, "Fill Tranche " + row.n),
+      ]),
+    ]))),
+  ])
+}
+
+function escrowCreateForm() {
+  const plan = escrowPlan()
+  const token = plan.token
+  const balance = plan.balance
+  const pct = (p) => el("button", {
+    type: "button", class: "chip",
+    disabled: balance == null || !(balance > 0),
+    onClick: () => {
+      let base = balance
+      if (isXrp(token)) base = Math.max(0, balance - 1.5)
+      escrow.amount = percentOfBalance(base, p, isXrp(token) ? 6 : 6)
+      render()
+    },
+  }, p + "%")
+  const destChoice = (mode, label) => el("label", { class: "radio" }, [
+    el("input", { type: "radio", name: "escrow-dest", checked: escrow.destMode === mode, onChange: () => { escrow.destMode = mode; render() } }),
+    el("span", {}, label),
+  ])
+  const nodes = [
+    el("h3", { id: "escrow-create" }, "Create Timed Escrow"),
+    el("div", { class: "escrow-token-row" }, [
+      el("span", { class: "field-label" }, "Token"),
+      escrowTokenPicker(),
+      el("span", { class: "hint" }, state.wallet?.account ? (balance == null ? "Reading balance…" : "Balance: " + formatAmount(balance) + " " + tokenLabel(token)) : "Connect Xaman to see your balance."),
+    ]),
+    escrowCustomFields(),
+  ]
+  if (!isXrp(token) && token.issuer) {
+    if (plan.locking === false) nodes.push(el("div", { class: "status bad", role: "alert" }, [el("strong", {}, "Token escrow not available"), el("p", {}, "The " + tokenLabel(token) + " issuer " + token.issuer + " has not turned on Allow Trust Line Locking. The ledger only allows token escrows when the issuer has that setting.")]))
+    else if (plan.locking === true) nodes.push(el("p", { class: "hint escrow-lock-ok" }, "✓ The " + tokenLabel(token) + " issuer allows token escrows (Allow Trust Line Locking is on)."))
+    else if (plan.locking === "error") nodes.push(el("p", { class: "hint" }, "Could not check the issuer's Allow Trust Line Locking setting."))
+    else if (token.id !== "custom" || token.ready) nodes.push(el("p", { class: "hint" }, "Checking the issuer's escrow setting…"))
+  }
+  nodes.push(
+    el("div", { class: "pool-amount", style: "--accent:" + (token.accent || "#d6def5") }, [
+      el("div", { class: "pool-amount-head" }, [el("label", { class: "field-label", for: "escrow-amount" }, "Amount")]),
+      el("div", { class: "pool-amount-row" }, [
+        el("input", { type: "text", inputmode: "decimal", id: "escrow-amount", class: "pool-input", value: escrow.amount, placeholder: "0", autocomplete: "off", onInput: (event) => { escrow.amount = event.currentTarget.value; escrow.trancheNote = ""; paintEscrowSummary() } }),
+        el("span", { class: "pool-amount-token" }, [badge(token, "sm"), tokenLabel(token)]),
+      ]),
+      el("div", { class: "slip-options escrow-pct" }, [pct(25), pct(50), pct(75)]),
+    ]),
+    el("div", { class: "escrow-dest" }, [
+      el("span", { class: "field-label" }, "Destination"),
+      destChoice("self", "Lock back to my own wallet" + (state.wallet?.account ? " (" + shortAddr(state.wallet.account) + ")" : "")),
+      destChoice("other", "Send to another XRPL address"),
+      escrow.destMode === "other" ? el("input", { type: "text", id: "escrow-destination", value: escrow.destination, placeholder: "Destination address (starts with r)", autocomplete: "off", spellcheck: "false", onInput: (event) => { escrow.destination = event.currentTarget.value; paintEscrowSummary() } }) : null,
+    ]),
+    el("label", { class: "field" }, [
+      el("span", { class: "field-label" }, "Unlock date & time (your local time)"),
+      el("input", { type: "datetime-local", id: "escrow-unlock", value: escrow.unlock, onInput: (event) => { escrow.unlock = event.currentTarget.value; paintEscrowSummary() }, onChange: (event) => { escrow.unlock = event.currentTarget.value; paintEscrowSummary() } }),
+    ]),
+    el("p", { class: "hint" }, "Once signed, the tokens stay locked on the XRP Ledger until the unlock date. They cannot be canceled early, and must be claimed with Finish Escrow after that date."),
+    escrow.trancheNote ? el("div", { class: "status wait", role: "status" }, el("p", {}, escrow.trancheNote)) : null,
+    el("div", { id: "escrow-summary-host" }),
+    el("div", { id: "escrow-submit-host" }),
+  )
+  return el("section", { class: "pool-form escrow-form" }, nodes)
+}
+
+function paintEscrowSummary() {
+  const host = document.getElementById("escrow-summary-host")
+  const submit = document.getElementById("escrow-submit-host")
+  if (!host || !submit) return
+  const plan = escrowPlan()
+  const rows = []
+  if (plan.amount) rows.push(["Amount", formatAmount(Number(plan.amount)) + " " + tokenLabel(plan.token)])
+  if (plan.destination) rows.push(["Destination", plan.destination])
+  if (plan.date) {
+    rows.push(["Unlocks (your time)", formatLocal(plan.date)])
+    rows.push(["Unlocks (UTC)", formatUtc(plan.date)])
+    rows.push(["Ripple time (FinishAfter)", String(plan.finishAfter)])
+  }
+  rows.push(["Cancel after", "None (strict time-lock)"])
+  fill(host, [summaryRows(rows), plan.error ? el("p", { class: "form-error", role: "alert" }, plan.error) : null])
+  const ready = Boolean(plan.tx) && !plan.error && Boolean(plan.amount)
+  let button
+  if (!state.wallet?.account) button = el("button", { type: "button", class: "btn primary wide", onClick: connectWallet }, "Connect Xaman to continue")
+  else if (walletBlocked()) button = kycGateAction("create escrows")
+  else button = el("button", { type: "button", class: "btn primary wide", disabled: !ready, onClick: () => escrowSignCreate(plan) }, "Create Escrow in Xaman")
+  fill(submit, [button, state.sign && state.sign.scope === "escrow" ? signStatus() : null])
+}
+
+async function escrowSignCreate(plan) {
+  if (!state.wallet?.account || !plan?.tx) return
+  if (walletBlocked()) { location.href = verifyPageUrl(state.wallet.account); return }
+  const tx = { ...plan.tx, Account: state.wallet.account }
+  if (escrow.destMode !== "other") tx.Destination = state.wallet.account
+  state.sign = null
+  await signTx(tx, "Create Escrow", "Lock " + formatAmount(Number(plan.amount)) + " " + tokenLabel(plan.token) + " in a timed escrow until " + formatLocal(plan.date) + ".", "escrow")
+}
+
+async function escrowSignFinish(item) {
+  if (!state.wallet?.account) return
+  if (walletBlocked()) { location.href = verifyPageUrl(state.wallet.account); return }
+  try {
+    const tx = buildEscrowFinishTx({ account: state.wallet.account, owner: item.owner, offerSequence: item.sequence })
+    await signTx(tx, "Finish Escrow", "Release " + formatAmount(item.value) + " " + item.symbol + " from escrow to " + item.destination + ".", "escrow")
+  } catch (error) {
+    state.sign = { label: "Finish Escrow", phase: "bad", message: error?.message || "Could not build the release.", scope: "escrow" }
+    paintEscrows()
+  }
+}
+
+function escrowRow(item, { incoming = false } = {}) {
+  const nowRipple = unixToRippleTime(Date.now() / 1000)
+  const ready = escrowReady(item, nowRipple)
+  const unlock = item.finishAfter != null ? rippleTimeToDate(item.finishAfter) : null
+  const status = ready ? "Ready to Release" : "Locked"
+  const nodes = [
+    el("div", { class: "escrow-row-head" }, [
+      el("strong", {}, formatAmount(item.value) + " " + item.symbol),
+      el("span", { class: "pool-pill " + (ready ? "live" : "none") }, status),
+    ]),
+    el("div", { class: "escrow-row-grid" }, [
+      el("span", { class: "hint" }, "Unlocks"), el("span", {}, unlock ? formatLocal(unlock) : "No time lock"),
+      el("span", { class: "hint" }, incoming ? "From" : "Destination"), el("span", { class: "mono" }, incoming ? item.owner : item.destination),
+      el("span", { class: "hint" }, "OfferSequence"), el("span", {}, item.sequence == null ? "unknown" : String(item.sequence)),
+    ]),
+  ]
+  if (item.cancelAfter != null) nodes.push(el("p", { class: "hint" }, "Can be canceled after " + formatLocal(rippleTimeToDate(item.cancelAfter)) + "."))
+  if (item.condition) nodes.push(el("p", { class: "hint" }, "This escrow also needs a crypto-condition fulfillment, which this page does not add."))
+  if (ready && item.sequence != null && !item.condition) {
+    if (!state.wallet?.account) nodes.push(el("p", { class: "hint" }, "Connect Xaman to release it."))
+    else if (walletBlocked()) nodes.push(kycGateAction("release escrows"))
+    else nodes.push(el("button", { type: "button", class: "btn primary", onClick: () => escrowSignFinish(item) }, "Release Escrow in Xaman"))
+  } else if (!ready && unlock) {
+    nodes.push(el("p", { class: "hint" }, "Release opens after the unlock time."))
+  }
+  return el("article", { class: "escrow-row" }, nodes)
+}
+
+function escrowListPanel() {
+  const nodes = [
+    el("div", { class: "pool-status-row" }, [
+      el("h3", {}, "Active Escrows on Ledger"),
+      el("button", { type: "button", class: "btn ghost small", onClick: () => { refreshEscrows(); refreshWalletLines() } }, "Refresh"),
+    ]),
+  ]
+  if (!state.wallet?.account) nodes.push(el("p", { class: "hint" }, "Connect Xaman to see the escrows this wallet created."))
+  else if (escrow.status === "loading" || escrow.status === "idle") nodes.push(el("p", { class: "hint" }, "Reading escrows from XRPL Mainnet…"))
+  else if (escrow.status === "error") nodes.push(el("div", { class: "status bad" }, [el("p", {}, escrow.error)]))
+  else {
+    if (!escrow.parsed.length) nodes.push(el("p", { class: "hint" }, "This wallet has no active escrows."))
+    for (const item of escrow.parsed) nodes.push(escrowRow(item))
+    if (escrow.incoming.length) {
+      nodes.push(el("h4", {}, "Escrows sent to this wallet by others"))
+      for (const item of escrow.incoming) nodes.push(escrowRow(item, { incoming: true }))
+    }
+  }
+  if (state.sign && state.sign.scope === "escrow" && state.sign.label === "Finish Escrow") nodes.push(signStatus())
+  return el("section", { class: "pool-form escrow-list", id: "escrow-list" }, nodes)
+}
+
+function escrowsCard() {
+  const token = escrowToken()
+  if (!isXrp(token) && token.issuer && escrow.issuerLock[token.issuer] === undefined) checkIssuerLocking(token.issuer)
+  const card = el("section", { class: "card swap-card pools-card escrows-card", id: "escrows-card" }, [
+    trancheChecklist(),
+    escrowCreateForm(),
+    escrowListPanel(),
+    el("p", { class: "hint center" }, "Escrows are non-custodial. Every escrow is signed in your own Xaman wallet and settles on the XRP Ledger."),
+  ])
+  setTimeout(() => paintEscrowSummary(), 0)
+  return card
+}
+
+function paintEscrows() {
+  const host = document.getElementById("escrows-card")
+  if (!host) { if (state.work === "escrows" && state.tab === "xrpl") render(); return }
+  host.replaceWith(escrowsCard())
+}
+
 render()
 restoreWallet()
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.work === "escrows" && state.tab === "xrpl") {
+    refreshEscrows()
+    refreshWalletLines()
+  }
+})
 if (state.tab === "xrpl") refreshQuote()
 setInterval(() => {
   if (state.tab === "xrpl" && state.work === "swap" && !state.quoting && document.visibilityState !== "hidden") refreshQuote()
