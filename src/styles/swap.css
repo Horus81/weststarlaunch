@@ -598,3 +598,21 @@
 .escrow-row-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.15rem 0.6rem; margin-top: 0.35rem; font-size: 0.9rem; }
 .escrow-row .btn { margin-top: 0.5rem; }
 @media (max-width: 420px) { .tranche { flex-direction: column; align-items: stretch; } .tranche-side .btn { width: 100%; } }
+
+/* ---- My AMM Pools and Live Pools boards ---- */
+.pool-boards { display: grid; gap: 0.7rem; min-width: 0; }
+.board-card h3 { margin: 0; font-size: 1.05rem; }
+.board-card .pool-status-row .btn { width: auto; }
+.board-row { margin-top: 0.55rem; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(9, 13, 28, 0.6); min-width: 0; }
+.board-row.featured { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.board-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.board-pair { font-size: 1rem; overflow-wrap: anywhere; }
+.board-head .pool-pill { margin-left: auto; }
+.board-icons .tok-badge { width: 1.7rem; height: 1.7rem; }
+.board-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.15rem 0.6rem; margin-top: 0.4rem; font-size: 0.9rem; }
+.board-grid > span { min-width: 0; overflow-wrap: anywhere; }
+.board-actions { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
+.board-actions .btn { width: auto; flex: 1 1 0; }
+.board-skeleton { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.skeleton { height: 4.2rem; border-radius: 12px; background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.10), rgba(255,255,255,0.04)); background-size: 200% 100%; animation: board-shimmer 1.3s infinite; }
+@keyframes board-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }

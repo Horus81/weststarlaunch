@@ -26,6 +26,10 @@ import {
   escrowReady, issuerAllowsLocking, localInputToDate, parseEscrowObject, percentOfBalance, rippleTimeToDate, trancheStatus,
   unixToRippleTime, xrpToDrops,
 } from "../lib/escrow.js"
+import {
+  assetLabel, compactAmount, formatSharePercent, isXrpWstar, lpLinesFromAccountLines, myPoolRow, poolRowFromAmmInfo,
+  sortLivePools, sortMyPools,
+} from "../lib/pool-board.js"
 
 const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
 robots.setAttribute("name", "robots")
@@ -445,6 +449,7 @@ async function connectWallet() {
       await refreshWalletLines()
       if (state.work === "pools") await refreshPoolWallet().then(paintPools)
       if (state.work === "escrows") await refreshEscrows()
+      if (state.work === "pools") await refreshMyPools()
     } else {
       state.walletNote = "Xaman did not return an account. Try connecting again."
     }
@@ -477,6 +482,9 @@ async function disconnectWallet() {
   escrow.incoming = []
   escrow.status = "idle"
   escrow.loadedFor = ""
+  board.mine = []
+  board.mineStatus = "idle"
+  board.mineFor = ""
   if (!/could not|did not/i.test(state.walletNote || "")) state.walletNote = "Disconnected. Connect with Xaman to use a different wallet."
   render()
 }
@@ -490,6 +498,7 @@ async function restoreWallet() {
       state.wallet = session
       render()
       refreshWalletLines()
+      if (state.work === "pools") refreshMyPools()
     }
   } catch {}
 }
@@ -732,6 +741,7 @@ async function waitForTx(hash, label) {
         refreshWalletLines()
         if (scope === "pools") refreshPool()
         else if (scope === "escrow") { refreshEscrows(); escrow.trancheNote = "" }
+        if (scope === "pools") refreshPoolsTab()
         else refreshQuote()
         return
       }
@@ -1122,7 +1132,7 @@ function poolTrustMissing(token) {
 function setWork(work) {
   state.work = work
   render()
-  if (work === "pools") refreshPool()
+  if (work === "pools") { refreshPool(); refreshPoolsTab() }
   else if (work === "escrows") { refreshEscrows(); refreshWalletLines() }
   else refreshQuote()
 }
@@ -1512,7 +1522,7 @@ function render() {
   ]
   if (state.tab === "xrpl") {
     nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [
-      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : state.work === "escrows" ? escrowsCard() : swapCard()]),
+      el("div", { class: "swap-main" }, [workToggle(), state.work === "pools" ? poolsCard() : state.work === "escrows" ? escrowsCard() : swapCard(), state.work === "pools" ? poolBoards() : null]),
       el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()]),
     ]))
   } else {
@@ -1530,6 +1540,250 @@ function render() {
   }
 }
 
+
+
+// ---- Live Pools board and My AMM Pools ------------------------------------------------------------
+const board = {
+  live: [],
+  liveStatus: "idle", // idle | loading | ready | error
+  liveError: "",
+  liveAt: 0,
+  liveSeq: 0,
+  mine: [],
+  mineStatus: "idle", // idle | loading | ready | error
+  mineError: "",
+  mineFor: "",
+  mineSeq: 0,
+  mineFailed: 0,
+}
+
+function knownBoardTokens() {
+  return [...SWAP_TOKENS, { ...WSTAR, id: "wstar", native: false }]
+}
+
+function livePoolPairs() {
+  const known = knownBoardTokens()
+  const byId = (id) => known.find((t) => t.id === id)
+  const xrp = byId("xrp")
+  const pairs = ["wstar", "mccoy", "rch", "slhi", "mch", "rlusd", "usdc"].map((id) => [xrp, byId(id)])
+  pairs.push([byId("mccoy"), byId("usdc")], [byId("mccoy"), byId("rlusd")], [byId("rch"), byId("usdc")], [byId("rch"), byId("rlusd")])
+  return pairs.filter(([a, b]) => a && b)
+}
+
+async function refreshLivePools() {
+  const seq = ++board.liveSeq
+  if (board.liveStatus !== "ready") board.liveStatus = "loading"
+  paintBoard()
+  const known = knownBoardTokens()
+  const results = await Promise.allSettled(livePoolPairs().map(([a, b]) => xrplRequest("amm_info", { asset: issueOf(a), asset2: issueOf(b), ledger_index: "validated" })))
+  if (seq !== board.liveSeq) return
+  const rows = []
+  let failed = 0
+  for (const result of results) {
+    if (result.status !== "fulfilled") { failed += 1; continue }
+    if (result.value?.error && result.value.error !== "actNotFound") { failed += 1; continue }
+    const row = poolRowFromAmmInfo(result.value, known)
+    if (row && row.reserveA > 0 && row.reserveB > 0) rows.push(row)
+  }
+  if (!rows.length && failed === results.length) {
+    board.liveStatus = "error"
+    board.liveError = "Could not read pools from the XRP Ledger just now."
+  } else {
+    board.live = sortLivePools(rows)
+    board.liveStatus = "ready"
+    board.liveError = failed ? failed + " pool lookup" + (failed === 1 ? "" : "s") + " did not answer. Tap Refresh to try again." : ""
+    board.liveAt = Date.now()
+  }
+  paintBoard()
+}
+
+async function refreshMyPools() {
+  const account = state.wallet?.account
+  if (!account) {
+    board.mine = []
+    board.mineStatus = "idle"
+    board.mineFor = ""
+    paintBoard()
+    return
+  }
+  const seq = ++board.mineSeq
+  if (board.mineFor !== account) { board.mineStatus = "loading"; board.mine = [] }
+  paintBoard()
+  try {
+    const lines = []
+    let marker
+    do {
+      const result = await xrplRequest("account_lines", { account, ledger_index: "validated", limit: 400, ...(marker ? { marker } : {}) })
+      lines.push(...(result.lines || []))
+      marker = result.marker
+    } while (marker)
+    const lpLines = lpLinesFromAccountLines(lines)
+    const known = knownBoardTokens()
+    const lookups = await Promise.allSettled(lpLines.map((line) => xrplRequest("amm_info", { amm_account: line.account, ledger_index: "validated" })))
+    if (seq !== board.mineSeq || state.wallet?.account !== account) return
+    const rows = []
+    let failed = 0
+    lookups.forEach((lookup, index) => {
+      const row = lookup.status === "fulfilled" ? myPoolRow(lpLines[index], lookup.value, known) : null
+      if (row) rows.push(row)
+      else failed += 1
+    })
+    board.mine = sortMyPools(rows)
+    board.mineFailed = failed
+    board.mineStatus = "ready"
+    board.mineFor = account
+    board.mineError = ""
+  } catch (error) {
+    if (seq !== board.mineSeq) return
+    board.mineStatus = "error"
+    board.mineError = "Could not read this wallet's AMM positions just now. " + (error?.message || "")
+  }
+  paintBoard()
+}
+
+function refreshPoolsTab() {
+  refreshLivePools()
+  refreshMyPools()
+}
+
+// Use a pool's asset in the manager: known tokens as they are, others as a ready custom token.
+function managerToken(asset) {
+  if (asset.native) return SWAP_TOKENS.find((t) => t.id === "xrp")
+  if (asset.known) {
+    if (asset.id === "wstar") return wstarPoolToken()
+    return SWAP_TOKENS.find((t) => t.id === asset.id) || asset
+  }
+  return { ...CUSTOM_TOKEN, input: asset.input, currency: asset.currency, issuer: asset.issuer, symbol: asset.symbol, ready: true }
+}
+
+function manageBoardPool(row) {
+  pool.a = managerToken(row.a)
+  pool.b = managerToken(row.b)
+  pool.aAmount = ""; pool.bAmount = ""; pool.singleAmount = ""; pool.lpAmount = ""; pool.lpPercent = null
+  pool.action = "add"
+  render()
+  refreshPool()
+  document.getElementById("pools-card")?.scrollIntoView({ behavior: "smooth", block: "start" })
+}
+
+function swapBoardPool(row) {
+  const from = managerToken(row.a)
+  const to = managerToken(row.b)
+  state.work = "swap"
+  state.from = from
+  state.to = to
+  state.infoId = to.id === "custom" ? state.infoId : to.id
+  state.quote = null
+  render()
+  refreshQuote()
+  refreshWalletLines()
+  document.getElementById("swap-card")?.scrollIntoView({ behavior: "smooth", block: "start" })
+}
+
+function boardPairIcons(row) {
+  return el("span", { class: "pair-icons board-icons", ariaHidden: true }, [badge(row.a, "sm"), badge(row.b, "sm overlap")])
+}
+
+function boardActions(row) {
+  return el("div", { class: "board-actions" }, [
+    el("button", { type: "button", class: "btn ghost small", onClick: () => manageBoardPool(row) }, "Manage"),
+    el("button", { type: "button", class: "btn ghost small", onClick: () => swapBoardPool(row) }, "Swap"),
+  ])
+}
+
+function spotText(row) {
+  if (!(row.priceBinA > 0) || !(row.priceAinB > 0)) return "–"
+  return "1 " + assetLabel(row.a) + " = " + formatAmount(row.priceBinA) + " " + assetLabel(row.b)
+}
+
+function livePoolRow(row) {
+  return el("article", { class: "board-row" + (isXrpWstar(row) ? " featured" : "") }, [
+    el("div", { class: "board-head" }, [
+      boardPairIcons(row),
+      el("strong", { class: "board-pair" }, row.label),
+      el("span", { class: "pool-pill none" }, "Fee " + formatPercent(row.feePercent)),
+    ]),
+    el("div", { class: "board-grid" }, [
+      el("span", { class: "hint" }, "Reserves"),
+      el("span", {}, compactAmount(row.reserveA) + " " + assetLabel(row.a) + "  /  " + compactAmount(row.reserveB) + " " + assetLabel(row.b)),
+      el("span", { class: "hint" }, "Price"),
+      el("span", {}, [spotText(row), el("span", { class: "hint" }, "  ·  1 " + assetLabel(row.b) + " = " + formatAmount(row.priceAinB) + " " + assetLabel(row.a))]),
+    ]),
+    boardActions(row),
+  ])
+}
+
+function myPoolRowView(row) {
+  return el("article", { class: "board-row mine" }, [
+    el("div", { class: "board-head" }, [
+      boardPairIcons(row),
+      el("strong", { class: "board-pair" }, row.label),
+      el("span", { class: "pool-pill live" }, "Your share " + formatSharePercent(row.sharePercent)),
+    ]),
+    el("div", { class: "board-grid" }, [
+      el("span", { class: "hint" }, "Your amounts"),
+      el("span", {}, formatAmount(row.amountA) + " " + assetLabel(row.a) + "  +  " + formatAmount(row.amountB) + " " + assetLabel(row.b)),
+      el("span", { class: "hint" }, "Pool reserves"),
+      el("span", {}, compactAmount(row.reserveA) + " " + assetLabel(row.a) + "  /  " + compactAmount(row.reserveB) + " " + assetLabel(row.b)),
+      el("span", { class: "hint" }, "Trading fee"),
+      el("span", {}, formatPercent(row.feePercent)),
+    ]),
+    boardActions(row),
+  ])
+}
+
+function skeletonRows() {
+  return el("div", { class: "board-skeleton", ariaHidden: true }, [el("div", { class: "skeleton" }), el("div", { class: "skeleton" }), el("div", { class: "skeleton" })])
+}
+
+function myPoolsSection() {
+  const connected = Boolean(state.wallet?.account)
+  const count = board.mineStatus === "ready" ? " (" + board.mine.length + ")" : ""
+  const nodes = [
+    el("div", { class: "pool-status-row" }, [
+      el("h3", {}, "My AMM Pools" + count),
+      connected ? el("button", { type: "button", class: "btn ghost small", onClick: () => refreshMyPools() }, "Refresh") : null,
+    ]),
+  ]
+  if (!connected) nodes.push(el("p", { class: "hint" }, "Connect Xaman to see all your AMM liquidity positions automatically."))
+  else if (board.mineStatus === "loading" || board.mineStatus === "idle") nodes.push(el("p", { class: "hint" }, "Scanning this wallet for AMM positions…"), skeletonRows())
+  else if (board.mineStatus === "error") nodes.push(el("div", { class: "status bad" }, [el("p", {}, board.mineError)]))
+  else if (!board.mine.length) nodes.push(el("p", { class: "hint" }, "No active AMM positions found for this wallet yet."))
+  else {
+    for (const row of board.mine) nodes.push(myPoolRowView(row))
+    if (board.mineFailed) nodes.push(el("p", { class: "hint" }, board.mineFailed + " LP token" + (board.mineFailed === 1 ? "" : "s") + " could not be matched to a live pool."))
+  }
+  return el("section", { class: "card board-card", id: "my-pools" }, nodes)
+}
+
+function livePoolsSection() {
+  const count = board.liveStatus === "ready" ? " (" + board.live.length + ")" : ""
+  const nodes = [
+    el("div", { class: "pool-status-row" }, [
+      el("h3", {}, "Live Pools" + count),
+      el("button", { type: "button", class: "btn ghost small", onClick: () => refreshLivePools() }, "Refresh"),
+    ]),
+    el("p", { class: "hint" }, "Live AMM pools on XRPL Mainnet for West Star Launch ecosystem tokens."),
+  ]
+  if (board.liveStatus === "loading" || board.liveStatus === "idle") nodes.push(el("p", { class: "hint" }, "Reading live pools from XRPL Mainnet…"), skeletonRows())
+  else if (board.liveStatus === "error") nodes.push(el("div", { class: "status bad" }, [el("p", {}, board.liveError), el("button", { type: "button", class: "btn ghost small", onClick: () => refreshLivePools() }, "Try again")]))
+  else if (!board.live.length) nodes.push(el("p", { class: "hint" }, "No live ecosystem pools found."))
+  else {
+    for (const row of board.live) nodes.push(livePoolRow(row))
+    if (board.liveError) nodes.push(el("p", { class: "hint" }, board.liveError))
+  }
+  return el("section", { class: "card board-card", id: "live-pools" }, nodes)
+}
+
+function poolBoards() {
+  return el("div", { class: "pool-boards", id: "pool-boards" }, [myPoolsSection(), livePoolsSection()])
+}
+
+function paintBoard() {
+  const host = document.getElementById("pool-boards")
+  if (!host) return
+  host.replaceWith(poolBoards())
+}
 
 // ---- escrows ------------------------------------------------------------------------------------
 const escrow = {
