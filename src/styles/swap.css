@@ -566,3 +566,6 @@
   .verify-badge { white-space: normal; text-align: center; }
   .kyc-gate-link { margin-left: 0; }
 }
+
+.wallet-card .wallet-actions { margin-top: 0.75rem; }
+.wallet-card .wallet-disconnect { width: 100%; }

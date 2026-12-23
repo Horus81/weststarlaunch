@@ -16,6 +16,9 @@ import { verifyAccountFlag, verifyBlackhole, verifyDefaultRipple, verifySupply, 
 import { copyText, el, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+import {
+  BLACKHOLE_REGULAR_KEY, XRPL_SERVICES_URL, blackholeComplete, disableMasterUnlocked, isLockStep, lockStepState,
+} from "../lib/blackhole.js"
 
 const main = mountPage("setup")
 setPageMeta({
@@ -38,6 +41,7 @@ let stepErrors = {}
 let openingStep = ""
 let lockChecked = false
 let lockWord = ""
+let ledgerCheck = { busy: false, at: 0, error: "" }
 mountWallet(walletHost, (next) => {
   session = next
   paintAccounts()
@@ -247,7 +251,10 @@ function clearFinishedPending() {
 function catchUp() {
   clearFinishedPending()
   ensureWatch()
-  return loadChecks().then(() => paintSteps())
+  return loadChecks().then(() => {
+    if (loadOrder()?.blackhole) ledgerCheck = { ...ledgerCheck, at: Date.now(), error: checks.error || "" }
+    paintSteps()
+  })
 }
 
 function decisionCard(order) {
@@ -343,6 +350,7 @@ function paintSteps() {
 }
 
 function stepCard(step, order, { paid, networkOk }) {
+  if (isLockStep(step.id)) return lockStepCard(step, order, { paid, networkOk })
   const check = checks[step.id] || {}
   const done = check.ok
   const locked = step.id === "regularKey" || step.id === "disableMaster"
@@ -372,6 +380,107 @@ function stepCard(step, order, { paid, networkOk }) {
   ])
 }
 
+// Set Regular Key and Disable Master Key cannot be signed from a third-party website in Xaman,
+// so these two steps guide the customer through XRP Tools on xrpl.services and verify on the ledger.
+function lockStepCard(step, order, { paid, networkOk }) {
+  const state = lockStepState(step.id, checks)
+  const done = state.done
+  const keyReady = disableMasterUnlocked(checks)
+  const isMaster = step.id === "disableMaster"
+  let reason = ""
+  if (!paid) reason = "The fee is not paid yet."
+  else if (!networkOk) reason = "Switch the network toggle to match the order."
+  else if (!armed()) reason = "Tick the box and type BLACKHOLE in the warning above to show these instructions."
+  else if (isMaster && !keyReady && !done) reason = "Finish Set Regular Key first, then tap Verify on Ledger. Disabling the master key before the regular key is set would lock you out of the issuer."
+  const showGuide = !done && paid && networkOk && armed() && (!isMaster || keyReady)
+  const nodes = [
+    el("h2", {}, step.title),
+    el("p", {}, step.explanation),
+    el("p", { class: "hint" }, "Issuer account " + step.account + "."),
+    done ? statusBox("ok", state.label, state.text) : null,
+    !done && checks[step.id]?.error ? statusBox("bad", "Ledger", checks[step.id].error) : null,
+    !done && reason ? el("p", { class: "hint" }, reason) : null,
+  ]
+  if (showGuide) {
+    nodes.push(
+      statusBox("wait", "Done in XRP Tools, not in Xaman from this page",
+        "For your safety, Xaman does not let outside websites send these two account-security transactions. Xaman's own help directs you to XRP Tools at xrpl.services instead. You still approve it in your own Xaman app."),
+    )
+    if (!isMaster) {
+      nodes.push(
+        el("p", {}, "The lock address (copy it, then paste it into XRP Tools):"),
+        el("div", { class: "lock-address" }, [
+          el("code", { class: "mono", id: "lock-address" }, BLACKHOLE_REGULAR_KEY),
+          el("button", { type: "button", class: "btn copy", onClick: (event) => copyText(BLACKHOLE_REGULAR_KEY, event.currentTarget) }, "Copy lock address"),
+        ]),
+        el("ol", { class: "plain lock-steps" }, [
+          el("li", {}, "Open XRP Tools with the button below."),
+          el("li", {}, ["Tap ", el("strong", {}, "Sign in with Xaman"), " and sign in with the issuer account ", el("span", { class: "mono" }, step.account), "."]),
+          el("li", {}, ["Open ", el("strong", {}, "Set Regular Key"), "."]),
+          el("li", {}, ["Paste ", el("span", { class: "mono" }, BLACKHOLE_REGULAR_KEY), " as the regular key."]),
+          el("li", {}, "Tap sign and approve it in Xaman."),
+          el("li", {}, "Come back to this page. It checks the ledger by itself, or tap Verify on Ledger."),
+        ]),
+      )
+    } else {
+      nodes.push(
+        statusBox("ok", "Set Regular Key is done", "The issuer's regular key is the lock address, so it is safe to disable the master key."),
+        el("ol", { class: "plain lock-steps" }, [
+          el("li", {}, "Open XRP Tools with the button below."),
+          el("li", {}, ["Tap ", el("strong", {}, "Sign in with Xaman"), " and sign in with the issuer account ", el("span", { class: "mono" }, step.account), "."]),
+          el("li", {}, ["Open ", el("strong", {}, "Account Set"), "."]),
+          el("li", {}, ["Choose ", el("strong", {}, "Disable Master Key"), "."]),
+          el("li", {}, "Tap sign and approve it in Xaman."),
+          el("li", {}, "Come back to this page. It checks the ledger by itself, or tap Verify on Ledger."),
+        ]),
+        el("p", {}, "This is permanent. After it validates, nobody, including you, can ever sign for the issuer again."),
+      )
+    }
+    nodes.push(el("div", { class: "actions lock-actions" }, [
+      el("a", {
+        class: isMaster ? "btn danger" : "btn primary",
+        href: XRPL_SERVICES_URL,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      }, isMaster ? "Open XRP Tools: Account Set" : "Open XRP Tools: Set Regular Key"),
+      verifyLedgerButton(),
+    ]))
+  } else if (!done) {
+    nodes.push(el("div", { class: "actions lock-actions" }, [verifyLedgerButton()]))
+  }
+  nodes.push(ledgerCheckNote())
+  if (blackholeComplete(checks) && isMaster) {
+    nodes.push(statusBox("ok", "Issuer permanently blackholed",
+      "The regular key is " + BLACKHOLE_REGULAR_KEY + " and the master key is disabled. Nobody can sign for the issuer again. Tokens already issued keep working."))
+  }
+  return el("article", { class: "card step-card lock-card", id: "lock-" + step.id }, nodes)
+}
+
+function verifyLedgerButton() {
+  return el("button", {
+    type: "button",
+    class: "btn ghost verify-ledger",
+    disabled: ledgerCheck.busy,
+    onClick: () => verifyOnLedger(),
+  }, ledgerCheck.busy ? "Checking the ledger…" : "Verify on Ledger")
+}
+
+function ledgerCheckNote() {
+  if (ledgerCheck.error) return el("p", { class: "hint" }, "Could not read the ledger: " + ledgerCheck.error)
+  if (!ledgerCheck.at) return null
+  return el("p", { class: "hint" }, "Ledger checked at " + new Date(ledgerCheck.at).toLocaleTimeString() + ".")
+}
+
+async function verifyOnLedger() {
+  if (ledgerCheck.busy) return
+  ledgerCheck = { ...ledgerCheck, busy: true, error: "" }
+  paintSteps()
+  await loadChecks()
+  ledgerCheck = { busy: false, at: Date.now(), error: checks.error || "" }
+  paintSteps()
+  paintToml()
+}
+
 function blackholeWarning() {
   return el("section", { class: "card danger-card", id: "blackhole" }, [
     el("h2", {}, "This cannot be undone"),
@@ -389,7 +498,7 @@ function blackholeWarning() {
       el("span", {}, "I understand the issuer account will be locked forever."),
     ]),
     el("label", { class: "field" }, [
-      el("span", { class: "field-label" }, "Type BLACKHOLE to show the lock signatures"),
+      el("span", { class: "field-label" }, "Type BLACKHOLE to show the lock instructions"),
       el("input", {
         type: "text",
         value: lockWord,

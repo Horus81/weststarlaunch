@@ -449,6 +449,27 @@ async function connectWallet() {
   paintAction()
 }
 
+// Disconnect this Xaman session on the site, the same way setup.html does, so another wallet can connect.
+async function disconnectWallet() {
+  state.walletNote = "Disconnecting…"
+  paintWallet()
+  try {
+    const [{ disconnectProvider }, { clearPending }] = await Promise.all([import("../lib/sign.js"), import("../lib/storage.js")])
+    clearPending()
+    await disconnectProvider()
+  } catch (error) {
+    state.walletNote = error?.message || ""
+  }
+  state.wallet = null
+  state.balances = null
+  state.trust = {}
+  state.sign = null
+  pool.lines = null
+  pool.lpBalance = null
+  if (!/could not|did not/i.test(state.walletNote || "")) state.walletNote = "Disconnected. Connect with Xaman to use a different wallet."
+  render()
+}
+
 async function restoreWallet() {
   if (!xamanReady) return
   try {
@@ -467,6 +488,7 @@ async function refreshWalletLines() {
   try {
     const info = await xrplRequest("account_info", { account: state.wallet.account, ledger_index: "validated" })
     const lines = await xrplRequest("account_lines", { account: state.wallet.account, ledger_index: "validated", limit: 400 })
+    if (!state.wallet?.account || info?.account_data?.Account && info.account_data.Account !== state.wallet.account) return
     state.balances = {
       xrp: info.account_data ? Number(info.account_data.Balance) / 1e6 : null,
       lines: lines.lines || [],
@@ -518,6 +540,9 @@ function paintWallet() {
       const text = tokenBalanceText(token)
       if (text) nodes.push(el("p", { class: "hint" }, tokenLabel(token) + " · " + text))
     }
+    nodes.push(el("div", { class: "actions wallet-actions" }, [
+      el("button", { type: "button", class: "btn ghost wallet-disconnect", id: "wallet-disconnect", onClick: disconnectWallet }, "Disconnect / Switch Wallet"),
+    ]))
   } else {
     nodes.push(
       el("p", {}, "Connect Xaman to see your balances and to sign trust lines and swaps in your own wallet."),
@@ -1064,7 +1089,9 @@ async function refreshPool({ keepStatus = false } = {}) {
 async function refreshPoolWallet() {
   if (!state.wallet?.account) { pool.lpBalance = null; return }
   try {
-    const lines = await xrplRequest("account_lines", { account: state.wallet.account, ledger_index: "validated", limit: 400 })
+    const account = state.wallet.account
+    const lines = await xrplRequest("account_lines", { account, ledger_index: "validated", limit: 400 })
+    if (state.wallet?.account !== account) return
     pool.lines = lines.lines || []
     pool.lpBalance = pool.data ? lpBalanceFromLines(pool.lines, pool.data) : 0
   } catch {

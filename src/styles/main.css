@@ -686,3 +686,9 @@ pre, .toml {
 }
 .xp-risk h3 { margin-top: 0.5rem; }
 .xp-farming .actions { margin: 0.6rem 0 0.8rem; flex-wrap: wrap; }
+
+.lock-address { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+.lock-address code { font-size: 0.95rem; overflow-wrap: anywhere; }
+.lock-steps { margin: 0.5rem 0 0.75rem 1.2rem; }
+.lock-steps li { margin: 0.2rem 0; }
+.lock-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }

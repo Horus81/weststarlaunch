@@ -39,9 +39,10 @@ export async function connectProvider(provider) {
 }
 
 export async function disconnectProvider() {
-  const session = loadWallet()
   clearWallet()
-  if (session?.provider === "xaman") await disconnectXaman().catch(() => {})
+  // The swap page keeps its Xaman session only in the Xaman SDK, not in saved wallet storage,
+  // so always end the Xaman session too. Otherwise the old wallet comes back on the next visit.
+  await disconnectXaman().catch(() => {})
 }
 
 export async function requestSignature({ purpose, label, tx, instruction, networkId = getNetworkId() }) {
