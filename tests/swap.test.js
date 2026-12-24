@@ -78,7 +78,7 @@ describe("swap token config", () => {
     assert.deepEqual(PHASE2_FEATURES.map((item) => item.name), ["XPR Network", "WebAuth", "Metal X", "Metal Dollar (XMD)", "Metal DAO (METAL)"])
     const page = read("src/pages/swap.js")
     assert.doesNotMatch(page, /phase2[^"]*"\s*,\s*disabled|disabled:\s*true/)
-    assert.match(page, /tab\("xpr", "XPR Network \/ Metal", "Phase 2"\)/)
+    assert.match(page, /tab\("xpr", "XPR Network", "Live · Metal X"\)/)
   })
 })
 

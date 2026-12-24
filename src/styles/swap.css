@@ -648,3 +648,33 @@
 .chart-skeleton { height: 220px; margin-top: 0.6rem; }
 @media (max-width: 420px) { .chart-metrics { grid-template-columns: 1fr 1fr; } .chart-metrics > div:first-child { grid-column: 1 / -1; } }
 .pools-card .chart-card { margin-top: 0.9rem; padding: 0.85rem 0.8rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(6, 10, 24, 0.55); box-shadow: none; }
+
+/* ---- XPR Network tab (Phase 2) ---- */
+.xpr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.xpr-card-head h2 { margin: 0; }
+.status-pill.live { border-color: color-mix(in srgb, #5fe0c8 60%, var(--line)); color: #5fe0c8; }
+.xpr-views { display: flex; gap: 0.5rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
+.xpr-leg { border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem 0.8rem; background: color-mix(in srgb, var(--gold) 4%, transparent); }
+.xpr-leg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.35rem; }
+.xpr-leg-row { display: flex; gap: 0.6rem; align-items: center; }
+.xpr-amount { flex: 1 1 auto; min-width: 0; font-size: 1.4rem; padding: 0.45rem 0.6rem; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; }
+.xpr-out { display: block; overflow-wrap: anywhere; }
+.xpr-select { flex: 0 0 auto; max-width: 48%; padding: 0.5rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg, #0b0b12); color: inherit; font-weight: 600; }
+.xpr-flip-row { display: flex; justify-content: center; margin: 0.35rem 0; }
+.xpr-slip { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.7rem 0; }
+.xpr-slip-custom { width: 6.5rem; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; }
+.xpr-quote { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.8rem; margin: 0.6rem 0; font-size: 0.92rem; }
+.xpr-quote dt { color: var(--muted); }
+.xpr-quote dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.xpr-balances { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.25rem; }
+.xpr-balances li { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dashed var(--line); padding: 0.2rem 0; }
+.xpr-pool-list { display: grid; gap: 0.6rem; grid-template-columns: 1fr; }
+@media (min-width: 680px) { .xpr-pool-list { grid-template-columns: repeat(2, 1fr); } }
+.xpr-pool { border: 1px solid var(--line); border-radius: 12px; padding: 0.65rem 0.75rem; display: grid; gap: 0.3rem; }
+.xpr-pool-title, .xpr-pool-reserves, .xpr-pool-meta { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.xpr-pool-meta { color: var(--muted); font-size: 0.9rem; }
+.xpr-pool .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.linklike { background: none; border: 0; color: var(--gold-bright); cursor: pointer; padding: 0; font: inherit; font-size: 0.88rem; }
+.xpr-flip-row { margin: -0.15rem 0; position: relative; z-index: 1; }
+.xpr-flip { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: #0d1224; color: var(--gold-bright); font-size: 1.15rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.xpr-flip:hover { border-color: var(--gold-bright); }

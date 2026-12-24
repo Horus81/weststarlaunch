@@ -34,6 +34,7 @@ import {
   TIMEFRAMES, allTimeHigh, areaPath, chartScale, filterTimeframe, fromAthPercent, linePath, livePointFromAmmInfo,
   mergeSeries, nearestPoint, spanTimeframe, stepPoints, periodChange, periodHighLow, seriesFromAccountTx,
 } from "../lib/price-chart.js"
+import { xprTabNodes } from "./swap-xpr.js"
 
 
 const main = mountPage("swap")
@@ -123,18 +124,24 @@ function previewPill() {
 function tabs() {
   const tab = (id, label, sub) => el("button", {
     type: "button",
-    class: "swap-tab" + (state.tab === id ? " active" : "") + (id === "xpr" ? " phase2" : ""),
+    class: "swap-tab" + (state.tab === id ? " active" : ""),
     role: "tab",
     ariaSelected: state.tab === id ? "true" : "false",
     onClick: () => { state.tab = id; render() },
   }, [el("span", { class: "swap-tab-label" }, label), el("span", { class: "swap-tab-sub" }, sub)])
   return el("div", { class: "swap-tabs", role: "tablist", ariaLabel: "Network" }, [
     tab("xrpl", "XRP Ledger (XRPL)", "Live quotes"),
-    tab("xpr", "XPR Network / Metal", "Phase 2"),
+    tab("xpr", "XPR Network", "Live · Metal X"),
   ])
 }
 
 function trustBanner() {
+  if (state.tab === "xpr") {
+    return el("div", { class: "trust-banner" }, [
+      el("span", { class: "trust-icon", ariaHidden: true }, "⛨"),
+      "Non-custodial. West Star Launch never holds your funds or your keys. Every Metal X swap is signed directly in your own WebAuth wallet and settles on XPR Network.",
+    ])
+  }
   return el("div", { class: "trust-banner" }, [
     el("span", { class: "trust-icon", ariaHidden: true }, "⛨"),
     el("p", {}, [
@@ -1520,7 +1527,7 @@ function render() {
     ]),
     tabs(),
     trustBanner(),
-    kycGateBanner(),
+    state.tab === "xrpl" ? kycGateBanner() : null,
   ]
   if (state.tab === "xrpl") {
     nodes.push(featuredWstar(), el("div", { class: "swap-layout" }, [
@@ -1528,7 +1535,7 @@ function render() {
       el("div", { class: "swap-aside" }, [tokenInfoCard(), walletCard(), tokenLegend()]),
     ]))
   } else {
-    nodes.push(phase2Panel())
+    nodes.push(...xprTabNodes(main))
   }
   fill(main, nodes)
   if (state.tab === "xrpl") {

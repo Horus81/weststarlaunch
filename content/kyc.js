@@ -43,7 +43,11 @@ export const VERIFIED_WALLETS = [
   { address: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw", chain: "xrpl", status: "platform-admin", label: "WSTAR issuer" },
   { address: "rBYHA8stoht12YwogvDLzQTuQVR7gRfDaN", chain: "xrpl", status: "platform-admin", label: "West Star Launch operational wallet" },
   { address: "rHsvzZYjA4f3qkjbChR9VnMwKS8TToqE2W", chain: "xrpl", status: "platform-admin", label: "RCH holder wallet" },
+  { address: "christopherw", chain: "xpr", status: "platform-admin", label: "West Star Launch owner XPR Network account" },
 ]
+
+/** Owner accounts on XPR Network, pre-approved for the KYC / KYB gate. */
+export const ownerXprAccounts = ["christopherw"]
 
 /** Status labels shown for verified wallets. */
 export const VERIFIED_STATUS_LABELS = {

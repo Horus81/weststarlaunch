@@ -1,3 +1,4 @@
+// WebAuth (XPR Network) session helpers shared by the XPR page and the Swap page.
 import { siteConfig } from "../../site.config.js"
 
 let active = null
@@ -61,10 +62,56 @@ export async function disconnectWebAuth() {
   active = null
 }
 
+/** The connected WebAuth account, or null. */
+export function webAuthAccount() {
+  return active?.auth ? { account: String(active.auth.actor), permission: String(active.auth.permission || "active") } : null
+}
+
+/**
+ * Ask the connected WebAuth wallet to sign and broadcast actions.
+ * Returns { transactionId, result }.
+ */
+export async function transactWebAuth(actions) {
+  if (!active?.session) throw new Error("Connect WebAuth first.")
+  if (!Array.isArray(actions) || !actions.length) throw new Error("Nothing to sign.")
+  const result = await active.session.transact({ actions }, { broadcast: true })
+  return { transactionId: transactionIdOf(result), result }
+}
+
+/** Pull the transaction id out of a Proton Link / WebAuth transact result. */
+export function transactionIdOf(result) {
+  const id = result?.processed?.id || result?.transaction_id || result?.transactionId || ""
+  return typeof id === "string" ? id : ""
+}
+
+/** Explorer link for an XPR Network Mainnet transaction. */
+export function xprExplorerTxUrl(id) {
+  return id ? "https://explorer.xprnetwork.org/transaction/" + encodeURIComponent(id) : ""
+}
+
+/** Remember the connected account between page loads (the SDK keeps its own session too). */
+export const WEBAUTH_ACCOUNT_KEY = "wsl.webauth.account"
+
+export function saveWebAuthAccount(account, storage = globalThis.localStorage) {
+  try {
+    if (account) storage?.setItem(WEBAUTH_ACCOUNT_KEY, String(account))
+    else storage?.removeItem(WEBAUTH_ACCOUNT_KEY)
+  } catch {}
+}
+
+export function loadWebAuthAccount(storage = globalThis.localStorage) {
+  try {
+    const value = storage?.getItem(WEBAUTH_ACCOUNT_KEY) || ""
+    return /^[a-z1-5.]{1,12}$/.test(value) ? value : ""
+  } catch {
+    return ""
+  }
+}
+
 async function remember(result, chain, networkId) {
   const auth = result?.session?.auth
   if (!auth?.actor) throw new Error("WebAuth did not share an account name.")
-  active = { link: result.link, auth }
+  active = { link: result.link, session: result.session, auth }
   const balances = await readBalances(chain.endpoint, auth.actor)
   return {
     account: String(auth.actor),

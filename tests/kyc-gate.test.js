@@ -60,7 +60,7 @@ describe("verified wallets registry and gate", () => {
     const check = checkWalletVerification(STRANGER)
     assert.equal(check.ok, true)
     assert.equal(check.verified, false)
-    assert.equal(checkWalletVerification("@christopherw").verified, false)
+    assert.equal(checkWalletVerification("@christopherw").verified, true) // owner XPR account, pre-approved
   })
 
   it("is case-insensitive for XPR names and matches @names", () => {
@@ -183,7 +183,7 @@ describe("Live Didit UniLinks for West Star Launch labs", () => {
 
   it("keeps the gate on and the four owner wallets pre-approved", () => {
     assert.equal(KYC_CONFIG.requireKycGate, true)
-    assert.equal(VERIFIED_WALLETS.filter((w) => w.status === "platform-admin").length, 4)
+    assert.equal(VERIFIED_WALLETS.filter((w) => w.status === "platform-admin").length, 5) // four XRPL owner wallets + XPR christopherw
   })
 
   it("mentions international support and keeps the headline", () => {
