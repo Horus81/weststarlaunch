@@ -12,7 +12,7 @@ export const siteConfig = {
   siteName: "West Star Launch",
   tagline: "A clear launch for your token, and a guided path onto XPR Network.",
   description:
-    "West Star Launch is one package: an XRPL token you control, a toml file for it, AMM coaching, and a guided path onto XPR Network and Metal X. You pay a single fee of $1,000, then you sign in your own wallet.",
+    "West Star Launch is one package: an XRPL token you control, a toml file for it, AMM coaching, and a guided path onto XPR Network and Metal X. You pay the $700 Founding Client Launch Rate for the first 10 businesses (regularly $1,000 flat fee), then you sign in your own wallet.",
   // Leave blank to hide the footer line. Our Story stays off while showOurStory is false.
   tribute: "",
   showOurStory: false,
@@ -41,8 +41,11 @@ export const siteConfig = {
   },
   // Live site. GitHub Pages reads public/CNAME. Xaman must allow this origin.
   siteUrl: "https://weststarlaunch.com",
-  // The one package fee, in US dollars. The whole fee is kept by West Star Launch.
-  feeUsd: "1000",
+  // The active package fee, in US dollars. The whole fee is kept by West Star Launch.
+  // Founding Client Launch Rate: $700 for the first 10 businesses. The regular flat fee is $1,000.
+  feeUsd: "700",
+  regularFeeUsd: "1000",
+  foundingClientLimit: 10,
   // Public XRP classic address that receives XRP, USDC and RLUSD on the XRP Ledger. It starts with r.
   feeAddress: "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N",
   // Every way to pay. Only these issuers, contracts and addresses are accepted.

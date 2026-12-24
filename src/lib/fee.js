@@ -6,6 +6,12 @@ import { buildFeePayment, buildTokenFeePayment } from "./transactions.js"
 export const FEE_NETWORK_ID = "mainnet"
 
 // The package fee in US dollars, as text such as "1000".
+/** "$700 Founding Client Launch Rate for the first 10 businesses (regularly $1,000 flat fee)" */
+export function foundingRateLabel(config = siteConfig) {
+  const usd = (value) => "$" + Number(value).toLocaleString("en-US")
+  return usd(config.feeUsd) + " Founding Client Launch Rate for the first " + config.foundingClientLimit + " businesses (regularly " + usd(config.regularFeeUsd) + " flat fee)"
+}
+
 export function serviceAmount(_service, config = siteConfig) {
   return String(config.feeUsd ?? "").trim()
 }

@@ -31,8 +31,8 @@ describe("XPMarket removed from West Star Launch", () => {
     for (const f of ["content/xpmarket-farming.js", "src/ui/xpmarket-farming.js"]) assert.equal(existsSync(path.join(root, f)), false, f)
   })
 
-  it("keeps the flat $1,000 fee and drops the listing split", () => {
-    assert.equal(siteConfig.feeUsd, "1000")
+  it("drops the listing split", () => {
+    assert.equal(siteConfig.feeUsd, "700")
     assert.equal(siteConfig.xpmarketListingUsd, undefined)
   })
 

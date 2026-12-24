@@ -129,10 +129,10 @@ describe("checking an XRP Ledger payment", () => {
     assert.equal(checkFeePayment(ledgerTx({ amount: "1000000000" }), usdc).ok, false)
   })
 
-  it("accepts 1,000 USDC or RLUSD from the official issuers only", () => {
+  it("accepts 700 USDC or RLUSD from the official issuers only", () => {
     const usdc = tokenIntent({ token: USDC, memo: MEMO })
     const rlusd = tokenIntent({ token: RLUSD, memo: MEMO })
-    assert.equal(usdc.minValue, "1000")
+    assert.equal(usdc.minValue, "700")
     assert.equal(checkFeePayment(ledgerTx({ amount: { currency: USDC.currency, issuer: USDC.issuer, value: "1000" } }), usdc, { sender: SENDER }).ok, true)
     assert.equal(checkFeePayment(ledgerTx({ amount: { currency: USDC.currency, issuer: USDC.issuer, value: "1000.5" } }), usdc).ok, true)
     assert.equal(checkFeePayment(ledgerTx({ amount: { currency: RLUSD.currency, issuer: RLUSD.issuer, value: "1000" } }), rlusd).ok, true)
@@ -146,7 +146,7 @@ describe("checking an XRP Ledger payment", () => {
     assert.match(checkFeePayment(lookalike, usdc).reason, /different issuer/)
     const wrongCode = ledgerTx({ amount: { currency: RLUSD.currency, issuer: USDC.issuer, value: "1000" } })
     assert.match(checkFeePayment(wrongCode, usdc).reason, /different currency/)
-    const short = ledgerTx({ amount: { currency: USDC.currency, issuer: USDC.issuer, value: "999.99" } })
+    const short = ledgerTx({ amount: { currency: USDC.currency, issuer: USDC.issuer, value: "699.99" } })
     assert.match(checkFeePayment(short, usdc).reason, /less than/)
     const partial = ledgerTx({ amount: { currency: USDC.currency, issuer: USDC.issuer, value: "1000" }, delivered: { currency: USDC.currency, issuer: USDC.issuer, value: "1" }, flags: 0x00020000 })
     assert.equal(checkFeePayment(partial, usdc).ok, false)
