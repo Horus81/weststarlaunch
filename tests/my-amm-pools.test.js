@@ -141,9 +141,9 @@ describe("Pools tab boards on swap.html", () => {
     assert.match(swap, /if \(scope === "pools"\) refreshPoolsTab\(\)/)
   })
 
-  it("keeps swap.html and verify.html unlisted", () => {
+  it("keeps swap.html and verify.html publicly indexable", () => {
     for (const page of ["swap.html", "verify.html"]) {
-      assert.match(readFileSync(new URL("../" + page, import.meta.url), "utf8"), /noindex, nofollow/)
+      assert.doesNotMatch(readFileSync(new URL("../" + page, import.meta.url), "utf8"), /noindex/)
     }
   })
 })

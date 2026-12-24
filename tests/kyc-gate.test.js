@@ -141,17 +141,17 @@ describe("token verification badges", () => {
   })
 })
 
-describe("verification preview stays unlisted", () => {
-  it("marks verify.html noindex, nofollow and adds it to the build", () => {
-    assert.match(read("verify.html"), /<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/)
+describe("verification page is public", () => {
+  it("does not mark verify.html noindex and adds it to the build", () => {
+    assert.doesNotMatch(read("verify.html"), /noindex/)
+    assert.doesNotMatch(read("src/pages/verify.js"), /noindex/)
     assert.match(read("vite.config.js"), /"verify\.html"/)
   })
 
-  it("is not linked from public pages, the shared nav/footer, or a sitemap", () => {
+  it("is linked from the shared nav and footer", () => {
     const pages = readdirSync(root).filter((f) => f.endsWith(".html") && f !== "verify.html" && f !== "swap.html")
     assert.ok(pages.includes("index.html"))
-    for (const f of pages) assert.doesNotMatch(read(f), /verify\.html|swap\.html/i, f)
-    for (const f of readdirSync(path.join(root, "src/ui"))) assert.doesNotMatch(read("src/ui/" + f), /verify\.html|swap\.html/i, f)
+    assert.match(read("src/ui/shell.js"), /\["verify\.html", "Verify", "verify"\]/)
     for (const f of ["sitemap.xml", "public/sitemap.xml"]) if (existsSync(path.join(root, f))) assert.doesNotMatch(read(f), /verify|swap/i, f)
   })
 

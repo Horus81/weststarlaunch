@@ -35,14 +35,11 @@ import {
   mergeSeries, nearestPoint, spanTimeframe, stepPoints, periodChange, periodHighLow, seriesFromAccountTx,
 } from "../lib/price-chart.js"
 
-const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
-robots.setAttribute("name", "robots")
-robots.setAttribute("content", "noindex, nofollow")
 
 const main = mountPage("swap")
 setPageMeta({
-  title: "Swap (Private Preview) · " + siteConfig.siteName,
-  description: "Private preview of the West Star Launch non-custodial XRPL swap page.",
+  title: "Swap · " + siteConfig.siteName,
+  description: "Non-custodial XRPL swap and AMM pools from West Star Launch. You sign every transaction in your own wallet.",
 })
 
 const xamanReady = isUuid(XAMAN_API_KEY)
@@ -119,7 +116,7 @@ function pairKind(from, to) {
 // ---- header pieces ------------------------------------------------------------------------------
 function previewPill() {
   return el("div", { class: "preview-row" }, [
-    el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "Private Preview — Unlisted"]),
+    el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "Non-custodial · XRPL Mainnet"]),
   ])
 }
 

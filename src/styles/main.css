@@ -692,3 +692,25 @@ pre, .toml {
 .lock-steps { margin: 0.5rem 0 0.75rem 1.2rem; }
 .lock-steps li { margin: 0.2rem 0; }
 .lock-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+
+/* ---- KYC / KYB gate on Order, XRPL setup and Liquidity ---- */
+.kyc-gate {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 14px;
+  padding: 0.6rem 0.9rem; margin: 0.8rem 0 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 10%, transparent), transparent 80%), var(--bg-elev);
+}
+.kyc-gate p { margin: 0; flex: 1 1 14rem; min-width: 0; font-size: 0.93rem; }
+.kyc-gate-icon { color: var(--gold); font-size: 1.15rem; line-height: 1; }
+.kyc-gate.verified { border-color: color-mix(in srgb, var(--success) 55%, var(--line)); background: color-mix(in srgb, var(--success) 8%, var(--bg-elev)); }
+.kyc-gate.verified .kyc-gate-icon { color: var(--success); }
+.kyc-gate.blocked { border-color: color-mix(in srgb, var(--gold) 75%, var(--line)); }
+.kyc-gate-link { color: var(--gold-bright); font-weight: 600; white-space: nowrap; text-decoration: none; margin-left: auto; }
+.kyc-gate-link:hover { text-decoration: underline; }
+.kyc-gate-action { margin: 0.5rem 0; display: grid; gap: 0.3rem; }
+.kyc-verify-btn { text-decoration: none; display: flex; justify-content: center; }
+@media (max-width: 480px) { .kyc-gate-link { margin-left: 0; white-space: normal; } }
+.pay-locked { margin: 0.8rem 0; padding: 0.8rem; border: 1px dashed color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 14px; }
+
+/* Keep every nav link, including Swap and Verify, visible on phones by wrapping instead of scrolling sideways. */
+@media (max-width: 720px) { .nav { flex-wrap: wrap; overflow-x: visible; row-gap: 0.45rem; } }

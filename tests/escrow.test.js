@@ -138,7 +138,7 @@ describe("Escrows tab on swap.html", () => {
     assert.match(swap, /"Locked on Ledger"/)
   })
 
-  it("keeps swap.html and verify.html unlisted", () => {
-    for (const page of ["swap.html", "verify.html"]) assert.match(read("../" + page), /noindex, nofollow/)
+  it("keeps swap.html and verify.html publicly indexable", () => {
+    for (const page of ["swap.html", "verify.html"]) assert.doesNotMatch(read("../" + page), /noindex/)
   })
 })

@@ -14,22 +14,20 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (file) => readFileSync(path.join(root, file), "utf8")
 const token = (id) => SWAP_TOKENS.find((item) => item.id === id)
 
-describe("swap page is an unlisted private preview", () => {
-  it("marks swap.html noindex, nofollow", () => {
-    assert.match(read("swap.html"), /<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/)
-    assert.match(read("src/pages/swap.js"), /"noindex, nofollow"/)
+describe("swap page is public", () => {
+  it("does not mark swap.html noindex", () => {
+    assert.doesNotMatch(read("swap.html"), /noindex/)
+    assert.doesNotMatch(read("src/pages/swap.js"), /noindex/)
   })
 
-  it("shows the private preview pill", () => {
-    assert.match(read("src/pages/swap.js"), /Private Preview — Unlisted/)
+  it("no longer shows the private preview pill", () => {
+    assert.doesNotMatch(read("src/pages/swap.js"), /Private Preview — Unlisted/)
   })
 
-  it("is not linked from any other page, the shared nav/footer, or a sitemap", () => {
+  it("is linked from the shared nav and footer", () => {
     const pages = readdirSync(root).filter((file) => file.endsWith(".html") && file !== "swap.html" && file !== "verify.html") // verify.html is the other unlisted preview page and links back to swap.html
     assert.ok(pages.includes("index.html") && pages.includes("liquidity.html"))
-    for (const file of pages) assert.doesNotMatch(read(file), /swap\.html/i, file + " links to swap.html")
-    const uiFiles = readdirSync(path.join(root, "src/ui")).map((file) => "src/ui/" + file)
-    for (const file of uiFiles) assert.doesNotMatch(read(file), /swap\.html/i, file + " links to swap.html")
+    assert.match(read("src/ui/shell.js"), /\["swap\.html", "Swap", "swap"\]/)
     for (const file of ["sitemap.xml", "public/sitemap.xml"]) {
       if (existsSync(path.join(root, file))) assert.doesNotMatch(read(file), /swap/i, file)
     }

@@ -16,6 +16,7 @@ import { verifyAccountFlag, verifyBlackhole, verifyDefaultRipple, verifySupply, 
 import { copyText, el, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+import { kycBlocks, kycGateAction } from "../ui/kyc-gate-ui.js"
 import {
   BLACKHOLE_REGULAR_KEY, XRPL_SERVICES_URL, blackholeComplete, disableMasterUnlocked, isLockStep, lockStepState,
 } from "../lib/blackhole.js"
@@ -46,7 +47,7 @@ mountWallet(walletHost, (next) => {
   session = next
   paintAccounts()
   paintSteps()
-})
+}, { gatePage: "setup" })
 
 paintReserves()
 paintAccounts()
@@ -371,7 +372,7 @@ function stepCard(step, order, { paid, networkOk }) {
     !done && reason ? el("p", { class: "hint" }, reason) : null,
     ...signatureBits(step.id),
     !done ? txPreview(step.transaction) : null,
-    !done ? el("button", {
+    !done && kycBlocks(session?.account) ? kycGateAction(session.account, "sign setup steps") : !done ? el("button", {
       type: "button",
       class: locked ? "btn danger" : "btn primary",
       disabled: !can || Boolean(openingStep),

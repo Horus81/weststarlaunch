@@ -23,6 +23,7 @@ import { copyText, el, field, fill, statusBox, txPreview } from "../ui/dom.js"
 import { contactBlock } from "../ui/contact.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+import { kycBlocks, kycGateAction } from "../ui/kyc-gate-ui.js"
 
 const ALERT_LINE = "Double-check the address. Crypto payments can't be reversed."
 let priceQuote = null
@@ -53,7 +54,7 @@ let reservesLoading = true
 mountWallet(walletHost, (next) => {
   session = next
   render()
-})
+}, { gatePage: "order" })
 
 render()
 applyFeeResult()
@@ -273,6 +274,19 @@ function warnBox(title, lines, facts) {
   ])
 }
 
+// Orders open for payment only for a connected wallet that passed KYC / KYB (or an owner wallet).
+function orderWalletVerified() {
+  return Boolean(session?.account) && !kycBlocks(session.account)
+}
+
+function orderGateNotice() {
+  const account = session?.account || ""
+  return el("div", { class: "pay-locked", id: "order-kyc-lock" }, [
+    kycGateAction(account, "pay for this order"),
+    account ? null : el("p", { class: "hint center" }, "Connect the wallet that will place this order in the wallet card above. Payment options open once that wallet is verified."),
+  ])
+}
+
 function payCard(order) {
   const fee = describeFee()
   const memo = feeMemo(order.id + "-" + (order.service || "package"), "mainnet")
@@ -289,7 +303,7 @@ function payCard(order) {
       statusBox("wait", "Payment", "Payment isn't open yet. The fee settings need attention before anyone can pay."),
       ...(import.meta.env?.DEV ? fee.gaps.map((gap) => statusBox("bad", "Config", gap)) : []),
     ]),
-    fee.ok ? el("div", { class: "pay-options" }, [
+    fee.ok && !orderWalletVerified() ? orderGateNotice() : fee.ok ? el("div", { class: "pay-options" }, [
       xrpOption(order, memo, waiting),
       ...(payConfig().xrplTokens || []).map((token) => tokenOption(order, token, memo, waiting)),
       ethereumOption(order),
@@ -334,14 +348,14 @@ function xrpOption(order, memo, waiting) {
       ? statusBox("wait", "XRP price", "Reading the live XRP price…")
       : statusBox("bad", "No live XRP price", "There is no live XRP price right now, so paying in XRP is switched off. Pay with USDC or RLUSD on the XRP Ledger, USDC on Ethereum, or XMD or XUSDT on XPR Network instead.")),
     ...signatureBitsFor("xrp"),
-    el("div", { class: "actions" }, [
+    kycBlocks(session?.account) ? kycGateAction(session.account, "pay for this order") : el("div", { class: "actions" }, [
       el("button", {
         type: "button",
         class: "btn primary",
         disabled: !quote || waiting || !xamanKeyReady(),
         onClick: () => payXrpl(order, "xrp"),
       }, quote ? "Pay " + formatXrpAmount(quote.xrp) + " XRP with Xaman" : "XRP payment unavailable"),
-    ]),
+    ])
   ])
 }
 
@@ -371,14 +385,14 @@ function tokenOption(order, token, memo, waiting) {
     ]),
     closed ? statusBox("wait", "Not open yet", token.symbol + " payments are not switched on for this address yet. Please use another option.") : null,
     ...signatureBitsFor("xrpl-" + token.id),
-    el("div", { class: "actions" }, [
+    kycBlocks(session?.account) ? kycGateAction(session.account, "pay for this order") : el("div", { class: "actions" }, [
       el("button", {
         type: "button",
         class: "btn primary",
         disabled: closed || waiting || !xamanKeyReady(),
         onClick: () => payXrpl(order, "xrpl-" + token.id),
       }, "Pay " + formatNumberText(fee.amount) + " " + token.symbol + " with Xaman"),
-    ]),
+    ])
   ])
 }
 

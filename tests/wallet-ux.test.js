@@ -103,9 +103,9 @@ describe("swap wallet disconnect", () => {
     assert.match(swap, /if \(state\.wallet\?\.account !== account\) return/)
   })
 
-  it("keeps swap.html and verify.html unlisted", () => {
+  it("keeps swap.html and verify.html publicly indexable", () => {
     for (const page of ["swap.html", "verify.html"]) {
-      assert.match(read("../" + page), /noindex, nofollow/)
+      assert.doesNotMatch(read("../" + page), /noindex/)
     }
   })
 })

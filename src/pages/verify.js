@@ -1,4 +1,4 @@
-// Verification Gate page (unlisted private preview). KYC for individuals, KYB + owner KYC for small businesses.
+// Verification Gate page. KYC for individuals, KYB + owner KYC for small businesses.
 // No ID, passport, SSN or EIN is ever collected here: documents are checked on Didit's hosted page.
 import "../styles/verify.css"
 import { siteConfig } from "../../site.config.js"
@@ -7,14 +7,11 @@ import { el, fill } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { buildDiditUrl, checkWalletVerification, parseWalletInput } from "../lib/kyc-gate.js"
 
-const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(document.createElement("meta"))
-robots.setAttribute("name", "robots")
-robots.setAttribute("content", "noindex, nofollow")
 
 const main = mountPage("verify")
 setPageMeta({
-  title: "Verification Gate (Private Preview) · " + siteConfig.siteName,
-  description: "Private preview of the West Star Launch KYC and KYB verification gate. Not publicly listed.",
+  title: "Verification Gate · " + siteConfig.siteName,
+  description: "West Star Launch KYC and KYB verification gate, powered by Didit.",
 })
 
 const params = new URLSearchParams(location.search)
@@ -50,8 +47,8 @@ function hero() {
 
 function previewPill() {
   return el("div", { class: "preview-row verify-preview-row" }, [
-    el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "Private Preview — Unlisted"]),
-    el("a", { class: "verify-back", href: KYC_CONFIG.swapPage }, "← Back to Swap preview"),
+    el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "KYC / KYB Verification"]),
+    el("a", { class: "verify-back", href: KYC_CONFIG.swapPage }, "← Back to Swap"),
   ])
 }
 
@@ -128,7 +125,7 @@ function stepWallet() {
       el("button", { type: "button", class: "btn primary verify-check", onClick: checkNow }, "Check wallet"),
     ]),
     el("div", { id: "wallet-result-host" }, walletResult()),
-    el("p", { class: "hint" }, "Using the Swap preview? Connect Xaman there and the gate links here with your wallet already filled in."),
+    el("p", { class: "hint" }, "Coming from Swap? Connect Xaman there and the gate links here with your wallet already filled in."),
   ])
 }
 

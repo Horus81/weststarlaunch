@@ -1,3 +1,4 @@
+import { gateAllows } from "./kyc-gate.js"
 import { connectCrossmark, connectGem, submitCrossmark, submitGem } from "./extensions.js"
 import { waitForValidated } from "./ledger.js"
 import { getNetworkId, clearPending, clearWallet, loadPending, loadWallet, savePending, saveSignResult, saveWallet } from "./storage.js"
@@ -48,6 +49,11 @@ export async function disconnectProvider() {
 export async function requestSignature({ purpose, label, tx, instruction, networkId = getNetworkId() }) {
   const session = await readSession()
   if (!session?.account) throw new Error("Connect a wallet first.")
+  // KYC / KYB gate: unverified wallets cannot submit orders, setup steps or pool transactions.
+  const gate = gateAllows(session.account)
+  if (!gate.allowed) {
+    throw new Error("KYC / KYB verification is required before this wallet can sign. Open the Verify page (Pass Through the Gates of Lera) to verify this wallet.")
+  }
   if (purpose === "fee" && networkId !== "mainnet") {
     throw new Error("The service fee is a Mainnet payment. It is not sent on Testnet.")
   }

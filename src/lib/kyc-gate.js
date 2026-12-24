@@ -1,4 +1,4 @@
-// Verification gate for the unlisted West Star Launch preview.
+// Verification gate for West Star Launch pages.
 // Pure functions: wallet format checks, the verified-wallets registry lookup,
 // the Didit hosted link builder, and Token Info badge selection.
 import { isValidClassicAddress } from "xrpl"

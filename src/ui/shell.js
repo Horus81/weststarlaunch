@@ -18,6 +18,8 @@ const NAV = [
   ["order.html", "Order", "order"],
   ["setup.html", "XRPL setup", "setup"],
   ["liquidity.html", "Liquidity", "liquidity"],
+  ["swap.html", "Swap", "swap"],
+  ["verify.html", "Verify", "verify"],
   ["xpr.html", "XPR / Metal X", "xpr"],
   ["learn.html", "Learn", "learn"],
   ["story.html", "Our Story", "story"],

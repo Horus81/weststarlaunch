@@ -2,11 +2,12 @@ import { connectProvider, disconnectProvider, readSession } from "../lib/sign.js
 import { getNetworkId } from "../lib/storage.js"
 import { xamanError, xamanKeyReady } from "../lib/xaman.js"
 import { NETWORKS } from "../lib/network.js"
+import { kycGateBanner } from "./kyc-gate-ui.js"
 import { el, fill, statusBox } from "./dom.js"
 
 const LABELS = { xaman: "Xaman", gemwallet: "GemWallet", crossmark: "Crossmark" }
 
-export function mountWallet(parent, onChange) {
+export function mountWallet(parent, onChange, options = {}) {
   const box = el("section", { class: "card wallet-card" })
   parent.append(box)
   let session = null
@@ -39,6 +40,7 @@ export function mountWallet(parent, onChange) {
         : "Xaman sign-in isn't turned on yet.") : null,
       xamanError() ? el("p", { class: "hint" }, xamanError()) : null,
       el("div", { class: "actions" }, actions),
+      options.gatePage ? kycGateBanner(session?.account || "", options.gatePage) : null,
     ])
   }
 

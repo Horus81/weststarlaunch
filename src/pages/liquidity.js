@@ -12,6 +12,7 @@ import { requestSignature } from "../lib/sign.js"
 import { el, field, statusBox, txPreview } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
+import { kycBlocks, kycGateAction } from "../ui/kyc-gate-ui.js"
 import { calculatorCard } from "../ui/calculator.js"
 import { xpmarketFarmingSection } from "../ui/xpmarket-farming.js"
 
@@ -46,7 +47,7 @@ let positionError = ""
 mountWallet(walletHost, (next) => {
   session = next
   refreshPosition().then(paintTool)
-})
+}, { gatePage: "liquidity" })
 
 paintTool()
 window.addEventListener("wgd-sign", (event) => {
@@ -73,9 +74,11 @@ function paintTool() {
     el("div", { id: "lp-preview" }),
     el("div", { class: "actions" }, [
       el("button", { type: "button", class: "btn ghost", onClick: () => refreshPosition().then(paintPosition) }, "Check the ledger"),
-      el("button", { type: "button", class: "btn primary", disabled: !paid, onClick: () => sendPool("create") }, "Sign AMMCreate"),
-      el("button", { type: "button", class: "btn primary", disabled: !paid, onClick: () => sendPool("deposit") }, "Sign AMMDeposit"),
-      el("button", { type: "button", class: "btn ghost", disabled: !paid, onClick: () => sendPool("withdraw") }, "Optional: sign AMMWithdraw"),
+      ...(kycBlocks(session?.account) ? [kycGateAction(session.account, "create or manage pools")] : [
+        el("button", { type: "button", class: "btn primary", disabled: !paid, onClick: () => sendPool("create") }, "Sign AMMCreate"),
+        el("button", { type: "button", class: "btn primary", disabled: !paid, onClick: () => sendPool("deposit") }, "Sign AMMDeposit"),
+        el("button", { type: "button", class: "btn ghost", disabled: !paid, onClick: () => sendPool("withdraw") }, "Optional: sign AMMWithdraw"),
+      ]),
     ]),
     ...["ammCreate", "ammDeposit", "ammWithdraw"].flatMap(signatureBits),
   ]))
