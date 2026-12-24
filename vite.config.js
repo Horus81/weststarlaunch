@@ -80,8 +80,16 @@ function htmlBrand() {
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>`,
         )
+        .replace("</head>", analyticsTag() + "</head>")
     },
   }
+}
+
+// Cookieless analytics script, added to the <head> of every page when configured.
+function analyticsTag() {
+  const a = siteConfig.analytics
+  if (!a?.scriptUrl || !a?.websiteId) return ""
+  return `  <script defer src="${a.scriptUrl}" data-website-id="${a.websiteId}"></script>\n`
 }
 
 export default defineConfig({

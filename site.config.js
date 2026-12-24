@@ -41,6 +41,12 @@ export const siteConfig = {
   },
   // Live site. GitHub Pages reads public/CNAME. Xaman must allow this origin.
   siteUrl: "https://weststarlaunch.com",
+  // Privacy-friendly, cookieless site analytics (Umami Cloud free Hobby tier).
+  analytics: {
+    provider: "umami",
+    scriptUrl: "https://cloud.umami.is/script.js",
+    websiteId: "bdef5c5c-7f40-4249-b68c-691ed4a3d8a1",
+  },
   // The active package fee, in US dollars. The whole fee is kept by West Star Launch.
   // Founding Client Launch Rate: $700 for the first 10 businesses. The regular flat fee is $1,000.
   feeUsd: "700",
