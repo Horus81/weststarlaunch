@@ -94,7 +94,7 @@ export function buildDiditUrl(kind, wallet, config = KYC_CONFIG) {
   const base = String((kind === "kyb" ? config.kybVerificationUrl : config.kycVerificationUrl) ?? "").trim()
   if (!diditLinkReady(base)) return { ready: false, url: "" }
   const url = new URL(base)
-  const parsed = wallet ? parseWalletInput(wallet) : null
+  const parsed = wallet && config.attachVendorData ? parseWalletInput(wallet) : null
   if (parsed?.ok) {
     const value = parsed.chain === "xpr" ? "@" + parsed.wallet : parsed.wallet
     url.searchParams.set(config.diditVendorParam || "vendor_data", value)

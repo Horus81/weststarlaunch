@@ -149,7 +149,7 @@ function diditBody() {
   const walletText = wallet ? (wallet.chain === "xpr" ? "@" + wallet.wallet : wallet.wallet) : ""
   if (link.ready) {
     return [
-      el("p", { class: "hint" }, "Opens Didit's encrypted hosted " + name + " verification page in a new tab." + (wallet ? " Your wallet is attached as the reference." : " Check your wallet in Step 1 first so it can be attached as the reference.")),
+      el("p", { class: "hint" }, "Opens Didit's encrypted hosted " + name + " verification page in a new tab." + (KYC_CONFIG.attachVendorData ? (wallet ? " Your wallet is attached as the reference." : " Check your wallet in Step 1 first so it can be attached as the reference.") : " Check your wallet in Step 1 first, and keep that wallet address handy: West Star Launch matches your Didit result to it.")),
       el("a", {
         class: "btn primary wide didit-start", href: link.url, target: "_blank", rel: "noopener noreferrer",
         ariaDisabled: wallet ? null : "true",
@@ -221,6 +221,7 @@ function whyCard() {
       el("li", {}, "Individuals verify with KYC: government ID + selfie liveness, through Didit."),
       el("li", {}, "Small businesses verify with KYB + owner KYC, plus domain and social ownership proofs."),
       el("li", {}, "Every verification is bound to the wallet that uses the platform."),
+      el("li", {}, "International users are welcome: Didit supports verification in 200+ countries and territories, with automated AML, sanctions, and PEP (politically exposed person) screening."),
     ]),
   ])
 }

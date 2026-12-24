@@ -94,16 +94,14 @@ describe("verified wallets registry and gate", () => {
 
 describe("Didit hosted link builder", () => {
   it("reports not ready while no Didit link is configured", () => {
-    assert.equal(KYC_CONFIG.kycVerificationUrl, "")
-    assert.equal(KYC_CONFIG.kybVerificationUrl, "")
-    assert.deepEqual(buildDiditUrl("kyc", STRANGER), { ready: false, url: "" })
+    assert.deepEqual(buildDiditUrl("kyc", STRANGER, { ...KYC_CONFIG, kycVerificationUrl: "" }), { ready: false, url: "" })
     assert.equal(diditLinkReady("http://verify.didit.me/u/abc"), false)
     assert.equal(diditLinkReady("javascript:alert(1)"), false)
     assert.equal(buildDiditUrl("kyb", STRANGER, { ...KYC_CONFIG, kybVerificationUrl: "not a url" }).ready, false)
   })
 
   it("appends the wallet as the vendor reference", () => {
-    const config = { ...KYC_CONFIG, kycVerificationUrl: "https://verify.didit.me/u/abc123", kybVerificationUrl: "https://verify.didit.me/u/biz456" }
+    const config = { ...KYC_CONFIG, attachVendorData: true, kycVerificationUrl: "https://verify.didit.me/u/abc123", kybVerificationUrl: "https://verify.didit.me/u/biz456" }
     const kyc = buildDiditUrl("kyc", STRANGER, config)
     assert.equal(kyc.ready, true)
     assert.equal(kyc.url, "https://verify.didit.me/u/abc123?vendor_data=" + STRANGER)
@@ -112,7 +110,7 @@ describe("Didit hosted link builder", () => {
   })
 
   it("keeps existing query parameters and skips an invalid wallet", () => {
-    const config = { ...KYC_CONFIG, kycVerificationUrl: "https://verify.didit.me/u/abc123?lang=en" }
+    const config = { ...KYC_CONFIG, attachVendorData: true, kycVerificationUrl: "https://verify.didit.me/u/abc123?lang=en" }
     assert.equal(buildDiditUrl("kyc", STRANGER, config).url, "https://verify.didit.me/u/abc123?lang=en&vendor_data=" + STRANGER)
     const none = buildDiditUrl("kyc", "rBad", config)
     assert.equal(none.url, "https://verify.didit.me/u/abc123?lang=en")
@@ -164,5 +162,34 @@ describe("verification preview stays unlisted", () => {
     assert.match(read("src/pages/verify.js"), /Pass Through the Gates of Lera/)
     assert.doesNotMatch(read("src/pages/verify.js"), /Lyra/)
     assert.ok(existsSync(path.join(root, "public/hero/lera-gates.webp")))
+  })
+})
+
+describe("Live Didit UniLinks for West Star Launch labs", () => {
+  it("uses the base64url of the 16 raw UUID bytes for both workflows", () => {
+    assert.equal(KYC_CONFIG.kycVerificationUrl, "https://verify.didit.me/u/XPhKlfxsQlm2PAHJMGoLSw")
+    assert.equal(KYC_CONFIG.kybVerificationUrl, "https://verify.didit.me/u/DdeSmTYNTmOxMhPtDEASrg")
+    const encode = (id) => Buffer.from(id.replace(/-/g, ""), "hex").toString("base64url")
+    assert.equal(new URL(KYC_CONFIG.kycVerificationUrl).pathname, "/u/" + encode("5cf84a95-fc6c-4259-b63c-01c9306a0b4b"))
+    assert.equal(new URL(KYC_CONFIG.kybVerificationUrl).pathname, "/u/" + encode("0dd79299-360d-4e63-b132-13ed0c4012ae"))
+  })
+
+  it("does not append vendor_data while Didit rejects it on UniLinks", () => {
+    assert.equal(KYC_CONFIG.attachVendorData, false)
+    assert.equal(buildDiditUrl("kyc", STRANGER).url, KYC_CONFIG.kycVerificationUrl)
+    assert.equal(buildDiditUrl("kyb", STRANGER).url, KYC_CONFIG.kybVerificationUrl)
+    assert.equal(buildDiditUrl("kyc", STRANGER).ready, true)
+  })
+
+  it("keeps the gate on and the four owner wallets pre-approved", () => {
+    assert.equal(KYC_CONFIG.requireKycGate, true)
+    assert.equal(VERIFIED_WALLETS.filter((w) => w.status === "platform-admin").length, 4)
+  })
+
+  it("mentions international support and keeps the headline", () => {
+    const page = readFileSync(new URL("../src/pages/verify.js", import.meta.url), "utf8")
+    assert.match(page, /200\+ countries/)
+    assert.match(page, /AML, sanctions, and PEP/)
+    assert.match(page, /Pass Through the Gates of Lera/)
   })
 })

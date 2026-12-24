@@ -13,13 +13,18 @@ export const KYC_CONFIG = {
   // false = the gate is off and every wallet may use them.
   requireKycGate: true,
 
-  // Paste the Didit hosted verification links here once the Didit account and workflows exist.
+  // Didit hosted verification links (UniLinks) for the Live workflows in "West Star Launch labs".
+  // UniLink format: https://verify.didit.me/u/ + base64url of the 16 raw bytes of the workflow UUID.
   // Leave "" to show the "Didit Verification Link Ready to Connect" preview state.
-  kycVerificationUrl: "", // Individual (KYC) workflow link
-  kybVerificationUrl: "", // Small Business (KYB + owner KYC) workflow link
+  kycVerificationUrl: "https://verify.didit.me/u/XPhKlfxsQlm2PAHJMGoLSw", // KYC + AML (Individual), workflow 5cf84a95-fc6c-4259-b63c-01c9306a0b4b
+  kybVerificationUrl: "https://verify.didit.me/u/DdeSmTYNTmOxMhPtDEASrg", // Company onboarding (KYB, Small Business), workflow 0dd79299-360d-4e63-b132-13ed0c4012ae
 
   // Query parameter that carries the wallet as the vendor reference on the Didit link.
   diditVendorParam: "vendor_data",
+  // Didit rejects ?vendor_data= on a UniLink unless the workflow setting
+  // "Allow creating sessions with vendor_data without API key" is turned on (checked Dec 23, 2026: off).
+  // Keep false until that setting is enabled, or the Start buttons would open a rejected link.
+  attachVendorData: false,
 
   // Page the preview links point back to.
   swapPage: "./swap.html",
