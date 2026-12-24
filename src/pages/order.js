@@ -1,7 +1,7 @@
 import { siteConfig } from "../../site.config.js"
 import { packageIncludes } from "../../content/package.js"
 import { learnPage } from "../../content/learn.js"
-import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
+import { tomlLogoNote, swapPage } from "../../content/faq.js"
 import { whyNow } from "../../content/why-now.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
 import { describeFee, feePaymentPlan, tokenPaymentPlan } from "../lib/fee.js"
@@ -93,12 +93,12 @@ function expectBox() {
   return el("section", { class: "card", id: "what-youll-pay" }, [
     el("h2", {}, "What you'll pay and what to expect"),
     el("ul", { class: "plain" }, [
-      el("li", {}, "The package fee is $1,000. It is one flat fee. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket."),
+      el("li", {}, "The package fee is $1,000. It is one flat fee, kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata for free indexing on Xaman and XRPLMeta."),
       el("li", {}, "You can pay in XRP, USDC or RLUSD on the XRP Ledger, USDC on Ethereum, or XMD or XUSDT on XPR Network. Each option shows its exact network, coin, address and a warning. The XRP amount is the dollar fee at the live price plus a 1% buffer, and it is locked when you tap Pay."),
       el("li", {}, reserveLine()),
       el("li", {}, "The ledger also charges a small transaction fee each time you sign. That fee is separate from the package, and it is tiny next to the reserve."),
       el("li", {}, poolLine()),
-      el("li", {}, xpmarketLogoNote),
+      el("li", {}, tomlLogoNote),
       el("li", {}, "A website for the toml file is optional. If you want explorers to match the file to a domain, you need a domain and a host of your own. West Star Launch prepares and checks the file. It does not sell a domain or include hosting."),
       el("li", {}, "You sign every XRP Ledger step in Xaman, or in GemWallet or Crossmark if you use those. This site never holds your keys, and it has nowhere to paste a recovery phrase. The XPR account is created in the official WebAuth app."),
     ]),
@@ -111,7 +111,7 @@ function expectBox() {
       el("li", {}, "The XPR Network and Metal X part is coaching. You create the WebAuth account yourself."),
       el("li", {}, "We prepare the toml file. You publish it only if you have a site, or you decide to get one."),
     ]),
-    el("p", {}, el("a", { href: xpmarketSite, rel: "noopener noreferrer" }, "XPMarket")),
+    el("p", {}, el("a", { href: swapPage }, "West Star Swap")),
   ])
 }
 
@@ -293,11 +293,10 @@ function payCard(order) {
   const pending = loadPending()
   const waiting = pending?.purpose === "fee"
   const usd = fee.amount
-  const listing = siteConfig.xpmarketListingUsd
   return el("section", { class: "card", id: "pay-card" }, [
     el("h2", {}, "Pay the " + formatUsd(usd) + " fee"),
     el("p", {}, "Order " + order.id + ". The order id is the memo on every payment: " + memo + ". Your email is not included."),
-    el("p", {}, "The fee is " + formatUsd(usd) + ". Includes your XPMarket logo listing (" + formatUsd(listing) + " value). We pay XPMarket for you so your logo shows up on XPMarket."),
+    el("p", {}, "The fee is " + formatUsd(usd) + ", one flat fee kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
     el("p", { class: "warn-note" }, "Pick ONE way to pay. Each option below lists the exact network, coin and address. " + ALERT_LINE),
     fee.ok ? null : el("div", {}, [
       statusBox("wait", "Payment", "Payment isn't open yet. The fee settings need attention before anyone can pay."),
@@ -767,7 +766,7 @@ function serviceLabel() {
 }
 
 function serviceFeeSentence() {
-  return "The package fee is $1,000. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. You pick how to pay after you save the order."
+  return "The package fee is $1,000, one flat fee kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata. You pick how to pay after you save the order."
 }
 
 function nextLinks() {

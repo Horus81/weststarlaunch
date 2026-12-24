@@ -1,6 +1,6 @@
 import { learnPage } from "../../content/learn.js"
 import { isOwnerOrder, isPaid } from "../lib/payment.js"
-import { xpmarketLogoNote, xpmarketSite } from "../../content/faq.js"
+import { tomlLogoNote, swapPage } from "../../content/faq.js"
 import { siteConfig } from "../../site.config.js"
 import { addressError, classifyAddressInput } from "../lib/address.js"
 import { getClient } from "../lib/ledger.js"
@@ -592,9 +592,9 @@ function paintToml() {
   tomlHost.replaceChildren(el("section", { class: "card", id: "toml-card" }, [
     el("h2", {}, "xrp-ledger.toml"),
     el("p", {}, "Optional. Publish this on the domain you set, at /.well-known/xrp-ledger.toml, over HTTPS. The issuer's Domain field has to match that host before wallets treat it as verified."),
-    el("div", { id: "xpmarket-note" }, [
-      el("p", {}, xpmarketLogoNote),
-      el("p", {}, el("a", { href: xpmarketSite, rel: "noopener noreferrer" }, "XPMarket")),
+    el("div", { id: "toml-listing-note" }, [
+      el("p", {}, tomlLogoNote),
+      el("p", {}, el("a", { href: swapPage }, "West Star Swap")),
     ]),
     el("pre", { class: "toml" }, toml),
     el("button", { type: "button", class: "btn ghost", onClick: (event) => copyText(toml, event.currentTarget) }, "Copy the file"),

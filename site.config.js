@@ -41,9 +41,8 @@ export const siteConfig = {
   },
   // Live site. GitHub Pages reads public/CNAME. Xaman must allow this origin.
   siteUrl: "https://weststarlaunch.com",
-  // The one package fee, in US dollars. $300 of it pays for the customer's XPMarket logo listing.
+  // The one package fee, in US dollars. The whole fee is kept by West Star Launch.
   feeUsd: "1000",
-  xpmarketListingUsd: "300",
   // Public XRP classic address that receives XRP, USDC and RLUSD on the XRP Ledger. It starts with r.
   feeAddress: "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N",
   // Every way to pay. Only these issuers, contracts and addresses are accepted.

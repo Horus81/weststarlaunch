@@ -15,7 +15,7 @@ describe("service fees", () => {
     assert.equal(serviceAmount("both", config), "1000")
     assert.equal(serviceAmount("package", { feeUsd: "" }), "")
     assert.equal(siteConfig.feeUsd, "1000")
-    assert.equal(siteConfig.xpmarketListingUsd, "300")
+    assert.equal(siteConfig.xpmarketListingUsd, undefined)
     assert.equal(describeFee().ok, true)
     assert.equal(describeFee({ ...siteConfig, feeUsd: "free" }).ok, false)
   })

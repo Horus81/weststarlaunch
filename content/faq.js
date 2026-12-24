@@ -1,9 +1,9 @@
 import { packageIncludes } from "./package.js"
 
-export const xpmarketSite = "https://xpmarket.com/"
+export const swapPage = "./swap.html"
 
 /** Shown beside the toml logo note and in the FAQ. */
-export const xpmarketLogoNote = "Explorers such as XPMarket read the logo from the xrp-ledger.toml file, and they can take time to pick it up. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. $300 of the $1,000 package fee goes to that listing."
+export const tomlLogoNote = "Wallets and explorers such as Xaman and XRPLMeta read your token's logo and details from the xrp-ledger.toml file, and they can take time to pick it up. Your package includes a verified listing on West Star Swap, plus xrp-ledger.toml explorer metadata for free indexing on Xaman and XRPLMeta. Optional paid third-party explorer listings are separate and up to you if you ever choose one."
 
 /** FAQ copy. Edit the questions and answers here. */
 export const faqEntries = [
@@ -17,7 +17,7 @@ export const faqEntries = [
   },
   {
     q: "What will I pay, and what happens next?",
-    a: "The package fee is $1,000. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket. You also need your own XRP for account reserves, small ledger fees, and any liquidity you choose to add. A website for the toml file is optional, and hosting is yours if you want one. You sign in your own wallet. The order page lists every one of these before you pay.",
+    a: "The package fee is $1,000, one flat fee kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata. You also need your own XRP for account reserves, small ledger fees, and any liquidity you choose to add. A website for the toml file is optional, and hosting is yours if you want one. You sign in your own wallet. The order page lists every one of these before you pay.",
     link: { href: "./order.html#what-youll-pay", label: "What you'll pay and what to expect" },
   },
   {
@@ -74,14 +74,14 @@ export const faqEntries = [
     a: "It is a small public text file on your website so wallets can show your account and token details. Preparing and checking that file is part of the package. Publishing it does not, by itself, prove you own the account. The usual check is that the account's domain on the ledger matches the site that serves the file.",
   },
   {
-    q: "Is the XPMarket logo listing included in the fee?",
-    a: "Yes. The $1,000 package fee includes your XPMarket logo listing ($300 value). $300 of the $1,000 goes to that listing, and we pay XPMarket for you so your logo shows up on XPMarket.",
-    link: { href: xpmarketSite, label: "XPMarket" },
+    q: "Is a token listing included in the fee?",
+    a: "Yes. The $1,000 package fee includes a verified listing on West Star Swap, plus xrp-ledger.toml explorer metadata for free indexing on Xaman and XRPLMeta. The whole $1,000 stays with West Star Launch. Optional paid third-party explorer listings are separate and up to you if you ever choose one.",
+    link: { href: swapPage, label: "West Star Swap" },
   },
   {
-    q: "When will my logo show on XPMarket?",
-    a: xpmarketLogoNote,
-    link: { href: xpmarketSite, label: "XPMarket" },
+    q: "When will my logo show in wallets and explorers?",
+    a: tomlLogoNote,
+    link: { href: swapPage, label: "West Star Swap" },
   },
   {
     q: "What is the XPR service?",

@@ -89,16 +89,16 @@ fill(main, [
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "Launch package"),
-    el("p", {}, "One fee of $1,000 covers the whole package. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket."),
+    el("p", {}, "One fee of $1,000 covers the whole package, including a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
     el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
     el("a", { class: "text-link", href: "./order.html#what-youll-pay" }, "What you'll pay and what to expect"),
   ]),
-  el("section", { class: "card", id: "xpmarket-farming-callout" }, [
+  el("section", { class: "card", id: "swap-callout" }, [
     el("p", { class: "kicker" }, "After your token is live"),
-    el("h2", {}, "XPMarket Liquidity Farming"),
-    el("p", {}, "XPMarket's XPM Farming rewards people who provide liquidity to eligible XRP Ledger AMM pools with daily XPM rewards, on top of the pool's trading fees."),
-    el("p", {}, "See how farming works, how it can help a new launch, and the risks to weigh, on the Liquidity page."),
-    el("a", { class: "text-link", href: "./liquidity.html#xpmarket-farming" }, "Read about XPMarket Liquidity Farming"),
+    el("h2", {}, "West Star Swap, Live Pools & Escrows"),
+    el("p", {}, "West Star Swap gives live quotes and swaps on the XRP Ledger, with XPR Network and Metal X swaps alongside. See live AMM pools, manage your own pools, and set up or release token escrows."),
+    el("p", {}, "Tokens launched with West Star Launch get a verified listing on West Star Swap."),
+    el("a", { class: "text-link", href: "./swap.html" }, "Open West Star Swap, Live Pools & Escrows"),
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "You keep the keys"),
@@ -111,7 +111,7 @@ fill(main, [
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "The fee"),
-    el("p", {}, "The package fee is $1,000. Includes your XPMarket logo listing ($300 value). We pay XPMarket for you so your logo shows up on XPMarket."),
+    el("p", {}, "The package fee is $1,000, one flat fee kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
     el("p", {}, "Pay in any ONE of these ways. Check the network first."),
     el("ul", { class: "plain pay-list" }, payOptionItems()),
     el("p", { class: "warn-note" }, "Double-check the address. Crypto payments can't be reversed."),

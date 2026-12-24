@@ -14,7 +14,6 @@ import { mountPage, setPageMeta } from "../ui/shell.js"
 import { mountWallet } from "../ui/wallet.js"
 import { kycBlocks, kycGateAction } from "../ui/kyc-gate-ui.js"
 import { calculatorCard } from "../ui/calculator.js"
-import { xpmarketFarmingSection } from "../ui/xpmarket-farming.js"
 
 const main = mountPage("liquidity")
 setPageMeta({
@@ -29,13 +28,17 @@ main.append(
     el("p", { class: "kicker" }, liquidityLesson.kicker),
     el("h1", {}, liquidityLesson.title),
     el("p", { class: "lede" }, liquidityLesson.lede),
-    el("p", {}, el("a", { href: "#xpmarket-farming" }, "XPMarket Liquidity Farming: how it works and how it can help")),
+    el("p", {}, el("a", { href: "./swap.html" }, "West Star Swap: Live Pools and My AMM Pools")),
   ]),
   ...liquidityLesson.sections.map((section) => el("section", { class: "card", id: section.id }, [
     el("h2", {}, section.heading),
     ...section.paragraphs.map((paragraph) => el("p", {}, paragraph)),
   ])),
-  xpmarketFarmingSection(),
+  el("section", { class: "card", id: "swap-pools-link" }, [
+    el("h2", {}, "Live Pools on West Star Swap"),
+    el("p", {}, "See live AMM pools on the XRP Ledger, check your own pools under My AMM Pools, and add or withdraw liquidity from the Swap page."),
+    el("a", { class: "text-link", href: "./swap.html" }, "Open Live Pools & My AMM Pools on West Star Swap"),
+  ]),
   calculatorCard(),
   walletHost,
   toolHost,
