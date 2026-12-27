@@ -23,8 +23,74 @@ import {
   TIMEFRAMES, WALLET_CHART_CACHE_MS, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage,
   loadWalletChart, walletChartSvg,
 } from "../lib/wallet-chart.js"
+import { chainFromSearch } from "../lib/wallet-xpr.js"
 
 const main = mountPage("wallet")
+
+// ---- XRPL | XPR Network switcher -----------------------------------------------------------------
+let chain = chainFromSearch(location.search)
+let xprModule = null
+let xprLoading = null
+
+function chainSwitcher() {
+  const tab = (id, label, sub) => el("button", {
+    type: "button",
+    class: "wallet-chain-tab" + (chain === id ? " active" : ""),
+    role: "tab",
+    id: "wallet-chain-" + id,
+    ariaSelected: chain === id ? "true" : "false",
+    "data-chain": id,
+    onClick: () => switchChain(id),
+  }, [el("span", { class: "wallet-chain-label" }, label), el("span", { class: "wallet-chain-sub" }, sub)])
+  return el("div", { class: "wallet-chain-switch", role: "tablist", ariaLabel: "Wallet network" }, [
+    tab("xrpl", "XRPL", "XRP Ledger"),
+    tab("xpr", "XPR Network", "Metal X · WebAuth"),
+  ])
+}
+
+function setChainUrl(next) {
+  try {
+    const url = new URL(location.href)
+    if (next === "xpr") {
+      url.searchParams.set("chain", "xpr")
+      url.searchParams.delete("address")
+      const account = xprModule?.xprActiveAccount?.()
+      if (account) url.searchParams.set("account", account)
+    } else {
+      url.searchParams.delete("chain")
+      url.searchParams.delete("account")
+      if (state.viewAddress) url.searchParams.set("address", state.viewAddress)
+    }
+    history.replaceState(null, "", url.pathname + url.search + url.hash)
+  } catch {}
+}
+
+function switchChain(next) {
+  if (next === chain) return
+  chain = next
+  setChainUrl(next)
+  if (next === "xpr") showXpr()
+  else {
+    xprModule?.hideXprWallet?.()
+    render()
+  }
+}
+
+function showXpr() {
+  if (xprModule) {
+    xprModule.showXprWallet({ main, switcher: chainSwitcher })
+    return
+  }
+  fill(main, [chainSwitcher(), el("section", { class: "card" }, [statusBox("wait", "Loading XPR Network wallet…", "")])])
+  if (!xprLoading) xprLoading = import("./wallet-xpr.js")
+  xprLoading.then((mod) => {
+    xprModule = mod
+    if (chain === "xpr") mod.showXprWallet({ main, switcher: chainSwitcher })
+  }).catch(() => {
+    xprLoading = null
+    if (chain === "xpr") fill(main, [chainSwitcher(), el("section", { class: "card" }, [statusBox("bad", "Could not load the XPR Network wallet", "Refresh the page to try again.")])])
+  })
+}
 setPageMeta({
   title: "West Star Wallet · " + siteConfig.siteName,
   description: "Your read-only West Star Wallet: XRP and reserves, tokens, AMM liquidity, escrows, offers, and recent activity, live from the XRP Ledger.",
@@ -864,6 +930,10 @@ function renderActivity(data) {
 }
 
 function render() {
+  if (chain === "xpr") {
+    if (xprModule) xprModule.showXprWallet({ main, switcher: chainSwitcher })
+    return
+  }
   const address = activeAddress()
   const nodes = [
     el("section", { class: "page-intro" }, [
@@ -872,6 +942,7 @@ function render() {
       el("p", { class: "wallet-readonly", role: "note" }, "Read-only ledger view — West Star Launch never sees your keys. Xaman only opens when you sign a transaction."),
       el("p", {}, "See your XRP and reserves, tokens, AMM liquidity, escrows, open offers, and recent activity, all live from the XRP Ledger. If you already connected Xaman on another West Star Launch page, your wallet loads here automatically."),
     ]),
+    chainSwitcher(),
     renderConnectCard(),
   ]
   if (!address) {
@@ -985,7 +1056,8 @@ async function disconnect() {
   refresh()
 }
 
-render()
+if (chain === "xpr") showXpr()
+else render()
 
 const initial = new URLSearchParams(location.search).get("address")
 if (initial) {

@@ -853,3 +853,13 @@ pre, .toml {
   .token-card .actions.wallet-actions { flex-wrap: wrap; }
   .token-card .actions.wallet-actions .btn { flex: 1 1 6.5rem; }
 }
+
+/* ---- West Star Wallet: XRPL | XPR Network switcher ---- */
+.wallet-chain-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-elev); margin: 0 0 1rem; }
+.wallet-chain-tab { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; border: 1px solid transparent; border-radius: 11px; padding: 0.55rem 0.6rem; background: transparent; color: var(--muted); cursor: pointer; font: inherit; transition: background 0.18s ease, color 0.18s ease; }
+.wallet-chain-tab:hover { color: var(--ink); }
+.wallet-chain-tab.active { color: #041018; background: linear-gradient(180deg, #a6f0ff, var(--amber)); box-shadow: 0 6px 18px rgba(126, 231, 255, 0.18); }
+.wallet-chain-tab[data-chain="xpr"].active { color: #1a1406; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); box-shadow: 0 6px 18px rgba(231, 215, 168, 0.2); }
+.wallet-chain-label { font-weight: 700; }
+.wallet-chain-sub { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+#xpr-verified .wallet-badge + .wallet-badge { margin-left: 0.4rem; }
