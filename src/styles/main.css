@@ -807,3 +807,49 @@ pre, .toml {
 .wallet-link-pill:hover, .wallet-link-pill:focus-visible { background: rgba(243, 210, 122, 0.18); }
 .token-card .actions.wallet-actions { flex-wrap: nowrap; }
 .token-card .actions.wallet-actions .btn { flex: 1 1 0; min-width: 0; padding-left: 0.6rem; padding-right: 0.6rem; white-space: nowrap; }
+
+/* ---- Wallet token card price charts (lazy-loaded on Chart tap) ---- */
+.wallet-chart-toggle .wallet-chart-icon { vertical-align: -2px; margin-right: 0.3rem; }
+.wallet-chart-toggle .wallet-chevron { margin-left: 0.3rem; font-size: 0.8em; opacity: 0.85; }
+.wallet-chart-toggle.open { border-color: var(--gold); color: var(--gold-bright); }
+.wallet-chart-panel { margin: 0.2rem 0 0.9rem; padding: 0.75rem 0.7rem; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 12px; background: rgba(7, 11, 24, 0.86); color: var(--ink); min-width: 0; }
+.wallet-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.8rem; }
+.wallet-chart-head h4 { margin: 0; font-family: var(--font-display); color: var(--gold-bright); }
+.wallet-chart-panel .hint, .token-card.has-logo-bg .wallet-chart-panel .hint { color: #c9d4ec; }
+.wallet-chart-panel .chart-price-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-top: 0.55rem; flex-wrap: wrap; }
+.wallet-chart-panel .chart-price { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.01em; color: #fff; }
+.wallet-chart-panel .chart-unit { font-size: 0.92rem; color: #c9d4ec; font-weight: 600; }
+.wallet-chart-panel .chart-change { padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.9rem; border: 1px solid transparent; white-space: nowrap; }
+.wallet-chart-panel .chart-change.up { color: #3ddc97; border-color: rgba(61, 220, 151, 0.45); background: rgba(61, 220, 151, 0.1); }
+.wallet-chart-panel .chart-change.down { color: #ff6b7d; border-color: rgba(255, 107, 125, 0.45); background: rgba(255, 107, 125, 0.1); }
+.wallet-chart-panel .chart-change.flat { color: var(--muted); border-color: var(--line); }
+.wallet-chart-panel .chart-tfs { display: flex; gap: 0.35rem; margin: 0.6rem 0 0.3rem; flex-wrap: wrap; }
+.wallet-chart-panel .chip { border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; background: rgba(9, 13, 28, 0.7); color: #c9d4ec; font: inherit; font-size: 0.86rem; cursor: pointer; min-width: 3rem; }
+.wallet-chart-panel .chip:hover { color: #fff; border-color: var(--amber); }
+.wallet-chart-panel .chip.active { color: #041018; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+.wallet-chart-panel .chart-plot { position: relative; width: 100%; margin-top: 0.2rem; }
+.wallet-chart-panel .chart-svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.wallet-chart-panel .chart-grid { stroke: rgba(255,255,255,0.09); stroke-width: 1; }
+.wallet-chart-panel .chart-axis { fill: #c9d4ec; font-size: 12px; }
+.wallet-chart-panel .chart-cross-line { stroke: rgba(255,255,255,0.45); stroke-width: 1; stroke-dasharray: 3 3; }
+.wallet-chart-panel .chart-tip { position: absolute; top: 6px; transform: translateX(-50%); pointer-events: none; display: grid; gap: 0.05rem; padding: 0.3rem 0.55rem; border-radius: 8px; background: rgba(6, 9, 22, 0.94); border: 1px solid var(--line); font-size: 0.8rem; white-space: nowrap; }
+.wallet-chart-panel .chart-tip[hidden] { display: none; }
+.wallet-chart-panel .chart-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+.wallet-chart-panel .chart-metrics > div { display: grid; gap: 0.05rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: 10px; background: rgba(9, 13, 28, 0.7); min-width: 0; }
+.wallet-chart-panel .chart-metrics .hint { font-size: 0.8rem; }
+.wallet-chart-panel .chart-metrics strong { font-size: 0.9rem; color: #fff; overflow-wrap: normal; word-break: normal; }
+.wallet-chart-panel .chart-metrics strong .chart-unit { white-space: nowrap; overflow-wrap: normal; }
+.wallet-chart-panel .chart-price .chart-unit { overflow-wrap: normal; }
+.wallet-chart-panel .chart-source { margin: 0.45rem 0 0; font-size: 0.82rem; }
+.wallet-chart-empty { margin: 0.6rem 0 0.2rem; }
+.wallet-chart-skeleton { height: 200px; margin-top: 0.6rem; border-radius: 12px; background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.10), rgba(255,255,255,0.04)); background-size: 200% 100%; animation: wallet-chart-shimmer 1.3s infinite; }
+@keyframes wallet-chart-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (max-width: 420px) {
+  .wallet-chart-panel .chart-metrics { grid-template-columns: 1fr; }
+  .wallet-chart-panel .chart-metrics > div { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.6rem; }
+  .wallet-chart-panel .chart-metrics > div:last-child { grid-column: auto; }
+  .wallet-chart-panel .chart-metrics strong { font-size: 0.92rem; text-align: right; white-space: nowrap; }
+  .wallet-chart-panel .chart-metrics > div:last-child { grid-column: 1 / -1; }
+  .token-card .actions.wallet-actions { flex-wrap: wrap; }
+  .token-card .actions.wallet-actions .btn { flex: 1 1 6.5rem; }
+}

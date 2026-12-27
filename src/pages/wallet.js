@@ -18,6 +18,10 @@ import {
 import {
   cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge,
 } from "../lib/wallet-links.js"
+import {
+  TIMEFRAMES, WALLET_CHART_CACHE_MS, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage,
+  loadWalletChart, walletChartSvg,
+} from "../lib/wallet-chart.js"
 
 const main = mountPage("wallet")
 setPageMeta({
@@ -42,6 +46,12 @@ const state = {
 let showAllIssued = false
 // Token keys whose AMM pool panel is expanded.
 const expandedPools = new Set()
+// Card keys whose price chart panel is expanded, and the timeframe picked on each card.
+const expandedCharts = new Set()
+const chartTimeframes = new Map()
+// key -> { status: "loading" | "ready" | "error", data, error, at, networkId }
+const chartStates = new Map()
+let chartGradientSeq = 0
 
 const addressInput = el("input", {
   id: "wallet-view-address", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
@@ -439,7 +449,9 @@ function xrpCard(data) {
     data.usd ? el("p", { class: "hint" }, "USD estimate uses the live " + data.usd.symbol + "/XRP AMM rate (1 XRP ≈ $" + data.usd.rate.toFixed(4) + ").") : null,
     el("div", { class: "actions wallet-actions" }, [
       el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+      chartToggle("XRP", "XRP"),
     ]),
+    chartPanel("XRP", "XRP", { currency: "XRP", native: true }),
   ])
 }
 
@@ -518,16 +530,18 @@ function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
       price
         ? el("p", { class: "hint" }, "Live on-chain AMM estimate: 1 " + symbol + " ≈ " + formatNumber(price.priceXrp, 8) + " XRP in the " + symbol + "/XRP pool.")
         : el("p", { class: "hint" }, "No " + symbol + "/XRP AMM pool found, so there is no live price."),
-      tokenActions(pools, tokenKey(line.currency, line.issuerAddress)),
+      tokenActions(pools, tokenKey(line.currency, line.issuerAddress), symbol, chartTargetFor(line.currency, line.issuerAddress)),
       ammPanel(pools, tokenKey(line.currency, line.issuerAddress)),
+      chartPanel(tokenKey(line.currency, line.issuerAddress), symbol, chartTargetFor(line.currency, line.issuerAddress)),
     ])
 }
 
-// Swap button, plus an AMM Pools toggle when this token has liquidity positions.
-function tokenActions(pools, key) {
+// Swap button, a Chart toggle, plus an AMM Pools toggle when this token has liquidity positions.
+function tokenActions(pools, key, symbol = "", chartTarget = null) {
   const open = expandedPools.has(key)
   return el("div", { class: "actions wallet-actions" }, [
     el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+    chartTarget ? chartToggle(key, symbol) : null,
     pools.length ? el("button", {
       type: "button",
       class: "btn ghost wallet-amm-toggle" + (open ? " open" : ""),
@@ -620,10 +634,149 @@ function poolOnlyCard(key, pools, data) {
     el("p", { class: "wallet-balance" }, "0 " + symbol),
     el("p", { class: "hint" }, "Held only through AMM liquidity pools (no direct " + symbol + " trust line balance)."),
     el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(issuer)), " ", copyButton(issuer, "Copy")]),
-    tokenActions(pools, key),
+    tokenActions(pools, key, symbol, chartTargetFor(currency, issuer)),
     ammPanel(pools, key),
+    chartPanel(key, symbol, chartTargetFor(currency, issuer)),
   ])
 }
+
+// ---- price charts (lazy: nothing is fetched until Chart is tapped) ---------------------------------
+function chartTargetFor(currency, issuer) {
+  return { currency, issuer, native: false }
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg"
+function chartIcon() {
+  const svg = document.createElementNS(SVG_NS, "svg")
+  svg.setAttribute("class", "wallet-chart-icon")
+  svg.setAttribute("viewBox", "0 0 16 16")
+  svg.setAttribute("width", "14")
+  svg.setAttribute("height", "14")
+  svg.setAttribute("aria-hidden", "true")
+  const path = document.createElementNS(SVG_NS, "path")
+  path.setAttribute("d", "M1.5 12.5 L5.5 8 L8.5 10.5 L14.5 3.5")
+  path.setAttribute("fill", "none")
+  path.setAttribute("stroke", "currentColor")
+  path.setAttribute("stroke-width", "1.8")
+  path.setAttribute("stroke-linecap", "round")
+  path.setAttribute("stroke-linejoin", "round")
+  svg.append(path)
+  return svg
+}
+
+function chartToggle(key, symbol) {
+  const open = expandedCharts.has(key)
+  return el("button", {
+    type: "button",
+    class: "btn ghost wallet-chart-toggle" + (open ? " open" : ""),
+    ariaExpanded: open ? "true" : "false",
+    ariaLabel: (open ? "Hide" : "Show") + " the " + symbol + " price chart",
+    "data-chart-toggle": key,
+    onClick: () => toggleChart(key, symbol),
+  }, [chartIcon(), " Chart ", el("span", { class: "wallet-chevron", ariaHidden: true }, open ? "▴" : "▾")])
+}
+
+function toggleChart(key, symbol) {
+  if (expandedCharts.has(key)) {
+    expandedCharts.delete(key)
+    render()
+    return
+  }
+  expandedCharts.add(key)
+  render()
+  const card = document.querySelector('[data-chart-panel="' + CSS.escape(key) + '"]')
+  card?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+}
+
+async function ensureChart(key, symbol, target, force = false) {
+  const networkId = state.data?.networkId || getNetworkId()
+  const existing = chartStates.get(key)
+  if (!force && existing && existing.networkId === networkId) {
+    if (existing.status === "loading") return
+    if (existing.status === "ready" && Date.now() - existing.at < WALLET_CHART_CACHE_MS) return
+    if (existing.status === "error") return
+  }
+  const entry = { status: "loading", data: null, error: "", at: Date.now(), networkId }
+  chartStates.set(key, entry)
+  try {
+    const client = await getClient(networkId)
+    const data = await loadWalletChart((command, params) => request(client, command, params), target, symbol)
+    if (chartStates.get(key) !== entry) return
+    entry.status = "ready"
+    entry.data = data
+    entry.at = Date.now()
+  } catch (error) {
+    if (chartStates.get(key) !== entry) return
+    entry.status = "error"
+    entry.error = "Could not read price history from the XRP Ledger just now."
+  }
+  if (expandedCharts.has(key)) render()
+}
+
+function chartPanel(key, symbol, target) {
+  if (!expandedCharts.has(key)) return null
+  const entry = chartStates.get(key)
+  const networkId = state.data?.networkId || getNetworkId()
+  // Errors wait for "Try again" so a failing server is not hammered on every re-render.
+  const usable = entry && entry.networkId === networkId && (entry.status !== "ready" || Date.now() - entry.at < WALLET_CHART_CACHE_MS)
+  if (!usable) {
+    // Start the fetch after this render finishes; the panel shows a loading state meanwhile.
+    setTimeout(() => ensureChart(key, symbol, target), 0)
+  }
+  const tf = chartTimeframes.get(key) || "1D"
+  const nodes = [
+    el("div", { class: "wallet-chart-head" }, [
+      el("h4", {}, symbol + " price chart"),
+      el("span", { class: "hint" }, entry?.data?.pairLabel || ""),
+    ]),
+  ]
+  if (!usable || entry.status === "loading") {
+    nodes.push(el("p", { class: "hint", role: "status" }, "Reading price history from XRPL Mainnet…"), el("div", { class: "wallet-chart-skeleton", ariaHidden: true }))
+  } else if (entry.status === "error") {
+    nodes.push(el("div", { class: "status bad" }, [
+      el("p", {}, entry.error),
+      el("button", { type: "button", class: "btn ghost small", onClick: () => { chartStates.delete(key); ensureChart(key, symbol, target, true); render() } }, "Try again"),
+    ]))
+  } else {
+    const data = entry.data
+    const view = chartView(data, tf)
+    if (view.kind !== "ready" && view.kind !== "nowindow") {
+      nodes.push(el("p", { class: "hint wallet-chart-empty", "data-chart-empty": view.kind }, emptyChartMessage(view.kind, symbol, data.pairLabel)))
+      if (view.kind === "nohistory") nodes.push(el("p", { class: "hint" }, "The chart appears once this pool has validated trades on the ledger."))
+    } else {
+      const usd = chartUsdText(view.current, data.quoteSymbol, data.usdPerXrp)
+      nodes.push(el("div", { class: "chart-price-row" }, [
+        el("div", {}, [
+          el("div", { class: "chart-price" }, [chartPriceText(view.current), el("span", { class: "chart-unit" }, " " + data.quoteSymbol)]),
+          usd ? el("span", { class: "hint" }, usd) : null,
+        ]),
+        view.kind === "ready" ? el("span", { class: "chart-change " + (view.change == null ? "flat" : view.change >= 0 ? "up" : "down") }, chartPctText(view.change) + " " + tf) : null,
+      ]))
+      nodes.push(el("div", { class: "chart-tfs", role: "tablist", ariaLabel: symbol + " chart timeframe" }, TIMEFRAMES.map((item) => el("button", {
+        type: "button",
+        class: "chip chart-tf wallet-chart-tf" + (tf === item.id ? " active" : ""),
+        role: "tab",
+        ariaSelected: tf === item.id ? "true" : "false",
+        onClick: () => { chartTimeframes.set(key, item.id); render() },
+      }, item.label))))
+      if (view.kind === "ready") {
+        chartGradientSeq += 1
+        nodes.push(walletChartSvg(view.points, tf, view.up, "wallet-chart-grad-" + chartGradientSeq, symbol + " price chart, " + tf))
+        if (view.liveOnly) nodes.push(el("p", { class: "hint wallet-chart-empty" }, "No trades in the recent on-chain history, so only the live pool price is shown."))
+      } else {
+        nodes.push(el("p", { class: "hint wallet-chart-empty", "data-chart-empty": "nowindow" }, emptyChartMessage("nowindow", symbol, data.pairLabel)))
+      }
+      nodes.push(el("div", { class: "chart-metrics" }, [
+        el("div", {}, [el("span", { class: "hint" }, "Period High"), el("strong", {}, view.high != null ? [chartPriceText(view.high), el("span", { class: "chart-unit" }, " " + data.quoteSymbol)] : "–")]),
+        el("div", {}, [el("span", { class: "hint" }, "Period Low"), el("strong", {}, view.low != null ? [chartPriceText(view.low), el("span", { class: "chart-unit" }, " " + data.quoteSymbol)] : "–")]),
+        el("div", {}, [el("span", { class: "hint" }, data.truncated ? "Highest (recent history)" : "All-Time High"), el("strong", {}, view.ath ? [chartPriceText(view.ath.price), el("span", { class: "chart-unit" }, " " + data.quoteSymbol)] : "–")]),
+      ]))
+      nodes.push(el("p", { class: "hint chart-source" }, (data.source || "Live XRPL AMM history") + " · " + (data.series || []).length + " price points" + (data.quoteSymbol === "USD" && data.quoteNote ? " · " + data.quoteNote + " treated as $1" : "")))
+    }
+  }
+  return el("div", { class: "wallet-chart-panel", "data-chart-panel": key }, nodes)
+}
+
 
 
 function renderEscrowsOffers(data) {

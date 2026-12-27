@@ -9,6 +9,10 @@ import {
   tokenXrpPriceFromAmm, xrpUsdFromStablePool,
 } from "../src/lib/wallet-dashboard.js"
 import { dateToRippleTime } from "../src/lib/escrow.js"
+import {
+  TIMEFRAMES, chartAxisPrice, chartCandidates, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage,
+  loadWalletChart, walletChartKey,
+} from "../src/lib/wallet-chart.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (file) => readFileSync(path.join(root, file), "utf8")
@@ -429,7 +433,7 @@ describe("wallet: AMM pools consolidated into token cards", () => {
     assert.ok(page.includes("ammToggleLabel(pools.length)"))
     assert.ok(page.includes("wallet-amm-panel"))
     assert.ok(page.includes("Manage Liquidity"))
-    assert.ok(page.includes("tokenActions(pools, tokenKey(line.currency, line.issuerAddress))"))
+    assert.ok(page.includes("tokenActions(pools, tokenKey(line.currency, line.issuerAddress), symbol,"))
     assert.ok(page.includes("poolOnlyCard(key, pools, data)"))
     assert.ok(!page.includes("renderPositions(state.data)"))
     assert.ok(!page.includes('id: "wallet-amm"'))
@@ -509,5 +513,137 @@ describe("wallet: verified badges and token links", () => {
     assert.ok(page.includes("wallet-link-pill"))
     assert.ok(page.includes('rel: "noopener noreferrer"'))
     assert.ok(page.includes("tokenLinkPills(linksFor(line.currency, line.issuerAddress))"))
+  })
+})
+
+describe("wallet: expandable price chart on token cards", () => {
+  const page = readFileSync(new URL("../src/pages/wallet.js", import.meta.url), "utf8")
+  const css = readFileSync(new URL("../src/styles/main.css", import.meta.url), "utf8")
+
+  it("puts a Chart toggle next to Swap on the XRP card and on every token card", () => {
+    assert.ok(page.includes('chartToggle("XRP", "XRP")'))
+    assert.ok(page.includes("chartTarget ? chartToggle(key, symbol) : null"))
+    // tokenRow (held and issued lines) and poolOnlyCard both pass a chart target.
+    assert.equal((page.match(/tokenActions\(pools, [^\n]*chartTargetFor\(/g) || []).length, 2)
+    assert.ok(page.includes('" Chart "'))
+    assert.ok(page.includes("wallet-chevron"))
+  })
+
+  it("lazy-loads: chart panels render only when expanded, and history is fetched only from the panel", () => {
+    assert.ok(page.includes("if (!expandedCharts.has(key)) return null"))
+    assert.ok(page.includes("expandedCharts.add(key)"))
+    assert.ok(page.includes("expandedCharts.delete(key)"))
+    // loadWalletChart is only called inside ensureChart, which only the expanded panel schedules.
+    assert.equal((page.match(/loadWalletChart\(/g) || []).length, 1)
+    const ensure = page.slice(page.indexOf("async function ensureChart"), page.indexOf("function chartPanel"))
+    assert.ok(ensure.includes("loadWalletChart("))
+    const panel = page.slice(page.indexOf("function chartPanel"), page.indexOf("function renderEscrowsOffers"))
+    assert.ok(panel.includes("setTimeout(() => ensureChart(key, symbol, target), 0)"))
+    assert.ok(!/loadAccount[\s\S]*?loadWalletChart/.test(page.slice(page.indexOf("async function loadAccount"), page.indexOf("// ---- token logos"))))
+  })
+
+  it("shows loading, error with retry, and honest empty states inside a dark panel", () => {
+    assert.ok(page.includes("Reading price history from XRPL Mainnet…"))
+    assert.ok(page.includes("Try again"))
+    assert.ok(page.includes("emptyChartMessage(view.kind, symbol, data.pairLabel)"))
+    assert.ok(css.includes(".wallet-chart-panel"))
+    assert.match(css, /\.wallet-chart-panel \{[^}]*background: rgba\(7, 11, 24, 0\.8/)
+  })
+
+  it("uses the same timeframes as the swap.html charts", () => {
+    assert.deepEqual(TIMEFRAMES.map((tf) => tf.id), ["1D", "1W", "1M", "1Y", "ALL"])
+  })
+
+  it("prices XRP in USD via RLUSD then USDC, and tokens in XRP with a stablecoin fallback", () => {
+    const xrp = chartCandidates({ currency: "XRP", native: true })
+    assert.deepEqual(xrp.map((c) => c.quoteNote), ["RLUSD", "USDC"])
+    assert.ok(xrp.every((c) => c.quoteSymbol === "USD"))
+    const token = chartCandidates({ currency: WSTAR, issuer: WSTAR_ISSUER })
+    assert.equal(token[0].quoteSymbol, "XRP")
+    assert.deepEqual(token.slice(1).map((c) => c.quoteNote), ["RLUSD", "USDC"])
+    const rlusd = chartCandidates({ currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" })
+    assert.deepEqual(rlusd.map((c) => c.quoteSymbol), ["XRP", "USD"])
+    assert.equal(walletChartKey("XRP", "", true), "XRP")
+    assert.equal(walletChartKey(WSTAR.toLowerCase(), WSTAR_ISSUER), WSTAR + ":" + WSTAR_ISSUER)
+  })
+
+  it("loads real WSTAR/XRP history from the pool account_tx and reports no pool honestly", async () => {
+    const fixture = JSON.parse(readFileSync(new URL("./fixtures/wstar-amm-account-tx.json", import.meta.url), "utf8"))
+    const calls = []
+    const request = async (command, params) => {
+      calls.push(command)
+      if (command === "amm_info") {
+        if (params.asset2?.issuer === WSTAR_ISSUER || params.asset?.issuer === WSTAR_ISSUER) {
+          return { amm: { account: POOL, amount: "700000000", amount2: { currency: WSTAR, issuer: WSTAR_ISSUER, value: "5000000" } } }
+        }
+        if (params.asset2?.currency?.startsWith("524C555344")) {
+          return { amm: { account: "rUsdPool", amount: "1000000000", amount2: { currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", value: "800" } } }
+        }
+        const err = new Error("actNotFound"); err.data = { error: "actNotFound" }; throw err
+      }
+      if (command === "account_tx") return { transactions: fixture }
+      throw new Error("unexpected " + command)
+    }
+    const data = await loadWalletChart(request, { currency: WSTAR, issuer: WSTAR_ISSUER }, "WSTAR")
+    assert.equal(data.pool, POOL)
+    assert.equal(data.quoteSymbol, "XRP")
+    assert.equal(data.pairLabel, "WSTAR / XRP")
+    assert.ok(data.series.length >= 3)
+    assert.ok(Math.abs(data.usdPerXrp - 0.8) < 1e-9)
+    const view = chartView(data, "ALL")
+    assert.equal(view.kind, "ready")
+    assert.ok(view.high >= view.low)
+    assert.ok(view.current > 0)
+
+    const none = await loadWalletChart(async (command) => {
+      if (command === "amm_info") { const err = new Error("actNotFound"); err.data = { error: "actNotFound" }; throw err }
+      throw new Error("should not fetch history")
+    }, { currency: "ABC", issuer: "rNoPoolIssuerxxxxxxxxxxxxxxxxxxxx" }, "ABC")
+    assert.equal(none.pool, null)
+    assert.equal(chartView(none, "1D").kind, "nopool")
+    assert.match(emptyChartMessage("nopool", "ABC", ""), /No AMM pool was found for ABC/)
+    assert.match(emptyChartMessage("nohistory", "ABC", "ABC / XRP"), /No on-chain trade history/)
+    assert.match(emptyChartMessage("nowindow", "ABC", ""), /No trades in this timeframe/)
+  })
+
+  it("computes change, high and low over the selected window and flags a live-only series", () => {
+    const now = 1_800_000_000
+    const series = [
+      { t: now - 3 * 86400, price: 2 },
+      { t: now - 3600, price: 1 },
+      { t: now - 60, price: 1.5 },
+    ]
+    const day = chartView({ pool: "rP", series }, "1D", now)
+    assert.equal(day.kind, "ready")
+    assert.equal(day.current, 1.5)
+    assert.equal(day.high, 2)
+    assert.equal(day.low, 1)
+    assert.ok(Math.abs(day.change - ((1.5 - 2) / 2) * 100) < 1e-9)
+    assert.equal(day.up, false)
+    const all = chartView({ pool: "rP", series }, "ALL", now)
+    assert.ok(Math.abs(all.change - ((1.5 - 2) / 2) * 100) < 1e-9)
+    const live = chartView({ pool: "rP", series: [{ t: now, price: 3, live: true }] }, "1D", now)
+    assert.equal(live.liveOnly, true)
+    assert.equal(chartView({ pool: "rP", series: [] }, "1D", now).kind, "nohistory")
+  })
+
+  it("formats prices, percents and USD estimates without inventing values", () => {
+    assert.equal(chartPctText(1.234), "+1.23%")
+    assert.equal(chartPctText(-0.5), "-0.5%")
+    assert.equal(chartPctText(0), "0%")
+    assert.equal(chartPctText(null), "–")
+    assert.equal(chartPriceText(NaN), "–")
+    assert.equal(chartAxisPrice(0.000000612856).startsWith("0.0000006"), true)
+    assert.ok(!chartAxisPrice(0.000000612856).includes("e"))
+    assert.equal(chartUsdText(0.5, "XRP", 0.8), "≈ $0.4")
+    assert.equal(chartUsdText(0.5, "USD", 1), "")
+    assert.equal(chartUsdText(0.5, "XRP", null), "")
+  })
+
+  it("keeps the existing wallet features and adds no XPMarket links", () => {
+    for (const needle of ["wallet-xrp-card", "wallet-amm-toggle", "verifiedBadgeEl", "tokenLinkPills"]) assert.ok(page.includes(needle), needle)
+    assert.ok(!/xpmarket/i.test(page + read("src/lib/wallet-chart.js")))
+    const swap = read("src/pages/swap.js")
+    assert.ok(swap.includes("Token Performance Chart"))
   })
 })
