@@ -7,7 +7,7 @@
 export const KNOWN_LOGOS = [
   { symbol: "XRP", currency: "XRP", issuer: "", logo: "./logos/xrp.svg", native: true },
   { symbol: "WSTAR", currency: "5753544152000000000000000000000000000000", issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw", logo: "./logos/wstar.png" },
-  { symbol: "RLUSD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", logo: "./logos/rlusd.png" },
+  { symbol: "RLUSD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", logo: "./logos/rlusd.svg" },
   { symbol: "USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", logo: "./logos/usdc.svg" },
   { symbol: "RCH", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", logo: "./logos/rch.jpg" },
   // Active McCoyCoin issuer only, never the retired issuer.

@@ -51,7 +51,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "",
     } },
-  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", verification: "verified-issuer", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.png",
+  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", verification: "verified-issuer", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.svg",
     info: {
       category: "Stablecoin",
       description: "RLUSD (Ripple USD) is Ripple's US dollar stablecoin, issued on the XRP Ledger.",

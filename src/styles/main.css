@@ -784,3 +784,8 @@ pre, .toml {
   .token-card-bg { opacity: 1; background-size: auto 165%; background-position: right center; }
   .token-card-scrim { background: linear-gradient(90deg, rgba(7, 11, 24, 0.88) 0%, rgba(7, 11, 24, 0.74) 55%, rgba(7, 11, 24, 0.3) 80%, rgba(7, 11, 24, 0.18) 100%); }
 }
+
+/* Small raster logos (under 200px): blurred fill behind a centered copy that is not stretched as far. */
+.token-card-bg.blur { filter: blur(22px) saturate(1.25) brightness(1.1); transform: scale(1.25); opacity: 0.85; }
+.token-card-bg.crisp-center { background-size: auto min(72%, 220px); background-position: right 6% center; filter: none; transform: none; }
+.xrp-card .wallet-badge.info { letter-spacing: 0.01em; }

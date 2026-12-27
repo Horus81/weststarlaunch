@@ -229,6 +229,40 @@ async function resolveRemoteLogos(data) {
   if (state.data === data) render()
 }
 
+
+// Raster logos smaller than this (in pixels) look blocky when stretched across a card background.
+const LOW_RES_PX = 200
+const logoSizes = new Map()
+function checkLogoSize(url) {
+  if (!url || logoSizes.has(url) || /\.svg(\?|$)/i.test(url)) return
+  logoSizes.set(url, null)
+  const probe = new Image()
+  probe.onload = () => {
+    const size = Math.min(probe.naturalWidth || 0, probe.naturalHeight || 0)
+    logoSizes.set(url, size)
+    if (size > 0 && size < LOW_RES_PX) render()
+  }
+  probe.onerror = () => {}
+  probe.src = url
+}
+function isLowResLogo(url) {
+  const size = logoSizes.get(url)
+  return typeof size === "number" && size > 0 && size < LOW_RES_PX
+}
+
+// Background layers for a token card: the logo artwork, plus a soft blurred copy underneath when the
+// logo is a small raster, and the dark readability scrim on top.
+function cardBackground(logo, bg) {
+  if (!bg) return []
+  checkLogoSize(logo)
+  const low = isLowResLogo(logo)
+  return [
+    low ? el("span", { class: "token-card-bg blur", ariaHidden: true }) : null,
+    el("span", { class: "token-card-bg" + (low ? " crisp-center" : ""), ariaHidden: true }),
+    el("span", { class: "token-card-scrim", ariaHidden: true }),
+  ]
+}
+
 // ---- rendering helpers -------------------------------------------------------------------------
 function copyButton(text, label = "Copy") {
   return el("button", { type: "button", class: "btn ghost wallet-mini", ariaLabel: label + " " + text, onClick: (event) => copyText(text, event.currentTarget) }, label)
@@ -311,14 +345,10 @@ function renderOverview(data) {
       extLink(explorerAccountUrl(data.address, networkId), "View on XRPL explorer ↗", "btn ghost"),
     ]),
     el("dl", { class: "wallet-stats", id: "wallet-xrp-stats" }, [
-      el("dt", {}, "Total XRP"), el("dd", {}, formatNumber(b.totalXrp) + " XRP"),
-      el("dt", {}, "Spendable XRP"), el("dd", {}, formatNumber(b.spendableXrp) + " XRP"),
-      el("dt", {}, "Locked reserve"), el("dd", {}, formatNumber(b.lockedXrp) + " XRP"),
+      el("dt", {}, "XRP balance"), el("dd", {}, formatNumber(b.totalXrp) + " XRP"),
+      el("dt", {}, "Owned objects"), el("dd", {}, String(b.ownerCount)),
     ]),
-    el("p", { class: "hint" }, "Locked reserve = base reserve " + formatNumber(b.baseXrp) + " XRP + owner reserve " + formatNumber(b.ownerXrp) +
-      " XRP × " + b.ownerCount + " owned object" + (b.ownerCount === 1 ? "" : "s") + " (" + formatNumber(b.ownerReserveXrp) + " XRP). " +
-      (b.source === "ledger" ? "Reserve amounts read live from the ledger." : "The ledger reserve was unavailable, so the standard 1 XRP base + 0.2 XRP per object is used.")),
-    usdText(b.totalXrp, data.usd) ? el("p", { class: "hint" }, "Total XRP " + usdText(b.totalXrp, data.usd) + " at the live " + data.usd.symbol + "/XRP AMM rate.") : null,
+    el("p", { class: "hint" }, ["Spendable XRP, locked reserve, and USD value are in the ", el("a", { href: "#wallet-tokens" }, "XRP card under Token Holdings"), "."]),
     el("h3", {}, "Account status"),
     badges.length
       ? el("ul", { class: "wallet-badges", id: "wallet-badges" }, badges.map((badge) => el("li", { class: "wallet-badge " + badge.tone, title: badge.note }, badge.label)))
@@ -338,9 +368,45 @@ function decodeDomain(hex) {
   }
 }
 
+
+// Dedicated XRP card at the top of Token Holdings.
+function xrpCard(data) {
+  const b = data.breakdown
+  const logo = logoFor("XRP", "", true)
+  const bg = cssLogoUrl(logo)
+  return el("article", {
+    class: "wallet-row token-card xrp-card" + (bg ? " has-logo-bg" : ""),
+    id: "wallet-xrp-card",
+    "data-token": "XRP",
+    "data-logo": logo || "none",
+    "data-logo-bg": bg ? "true" : "false",
+    style: bg ? "--token-logo: " + bg : null,
+  }, [
+    ...cardBackground(logo, bg),
+    el("div", { class: "wallet-row-top" }, [
+      logoBadge(logo, "XRP"),
+      el("strong", { class: "wallet-symbol" }, "XRP"),
+      el("span", { class: "wallet-badge info" }, "Native XRPL asset"),
+    ]),
+    el("p", { class: "wallet-balance" }, formatNumber(b.totalXrp) + " XRP"),
+    el("dl", { class: "wallet-stats small" }, [
+      el("dt", {}, "Total XRP"), el("dd", {}, formatNumber(b.totalXrp) + " XRP"),
+      el("dt", {}, "Spendable XRP"), el("dd", {}, formatNumber(b.spendableXrp) + " XRP"),
+      el("dt", {}, "Locked reserve"), el("dd", {}, formatNumber(b.lockedXrp) + " XRP"),
+      el("dt", {}, "Est. value (USD)"), el("dd", {}, data.usd ? usdText(b.totalXrp, data.usd) : "—"),
+    ]),
+    el("p", { class: "hint" }, "Locked reserve = base reserve " + formatNumber(b.baseXrp) + " XRP + " + formatNumber(b.ownerXrp) +
+      " XRP × " + b.ownerCount + " owned object" + (b.ownerCount === 1 ? "" : "s") + ". Spendable XRP is the total minus that reserve."),
+    data.usd ? el("p", { class: "hint" }, "USD estimate uses the live " + data.usd.symbol + "/XRP AMM rate (1 XRP ≈ $" + data.usd.rate.toFixed(4) + ").") : null,
+    el("div", { class: "actions wallet-actions" }, [
+      el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+    ]),
+  ])
+}
+
 function renderTokens(data) {
   const rows = data.tokens
-  const body = []
+  const body = [xrpCard(data)]
   if (data.linesError) body.push(statusBox("bad", "Could not load trust lines", "The ledger did not answer. Tap Refresh."))
   else if (!rows.length) body.push(el("p", { class: "hint" }, "This account has no token trust lines."))
   const held = rows.filter(({ line }) => !line.issuedByThisAccount)
@@ -360,7 +426,7 @@ function renderTokens(data) {
   }
   return el("section", { class: "card", id: "wallet-tokens" }, [
     sectionHead("Token Holdings", [el("a", { class: "text-link", href: "./swap.html" }, "West Star Swap →")]),
-    el("p", { class: "hint" }, "Every token trust line on this account, live from the ledger. Values are spot estimates from live AMM pools and ignore trading fees and slippage."),
+    el("p", { class: "hint" }, "XRP plus every token trust line on this account, live from the ledger. Values are spot estimates from live AMM pools and ignore trading fees and slippage."),
     ...body,
   ])
 }
@@ -377,10 +443,10 @@ function tokenRow(line, price, data, issuedByThisAccount) {
       "data-token": symbol,
       "data-logo": logo || "none",
       "data-logo-bg": bg ? "true" : "false",
+      "data-logo-lowres": bg && isLowResLogo(logo) ? "true" : null,
       style: bg ? "--token-logo: " + bg : null,
     }, [
-      bg ? el("span", { class: "token-card-bg", ariaHidden: true }) : null,
-      bg ? el("span", { class: "token-card-scrim", ariaHidden: true }) : null,
+      ...cardBackground(logo, bg),
       el("div", { class: "wallet-row-top" }, [
         logoBadge(logo, symbol),
         el("strong", { class: "wallet-symbol" }, symbol),
@@ -432,8 +498,7 @@ function renderPositions(data) {
       "data-logo-bg": bg ? "true" : "false",
       style: bg ? "--token-logo: " + bg : null,
     }, [
-      bg ? el("span", { class: "token-card-bg", ariaHidden: true }) : null,
-      bg ? el("span", { class: "token-card-scrim", ariaHidden: true }) : null,
+      ...cardBackground(bgLogo, bg),
       el("div", { class: "wallet-row-top" }, [
         el("span", { class: "wallet-pair-logos", ariaHidden: true }, [
           logoBadge(logoA, symA, "pair"),

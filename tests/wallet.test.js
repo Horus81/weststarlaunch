@@ -242,7 +242,7 @@ describe("wallet: token logos", () => {
     assert.equal(knownLogo("RCH", "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f"), "./logos/rch.jpg")
     assert.equal(knownLogo("4D63436F79436F696E0000000000000000000000", "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF"), "./logos/mccoy.png")
     assert.equal(knownLogo("534C484900000000000000000000000000000000", "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4"), "./logos/slhi.jpg")
-    assert.equal(knownLogo("524C555344000000000000000000000000000000", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"), "./logos/rlusd.png")
+    assert.equal(knownLogo("524C555344000000000000000000000000000000", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"), "./logos/rlusd.svg")
     assert.equal(knownLogo("XRP", "", true), "./logos/xrp.svg")
     // Retired McCoyCoin issuer and copycat tickers do not get the ecosystem logo.
     assert.equal(knownLogo("4D63436F79436F696E0000000000000000000000", "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3"), "")
@@ -297,5 +297,70 @@ describe("wallet: token logos", () => {
     const css = read("src/styles/main.css")
     assert.match(css, /\.token-card-bg \{[^}]*background-image: var\(--token-logo\)/)
     assert.match(css, /\.token-card-scrim/)
+  })
+})
+
+import { readFileSync as readLogoFile } from "node:fs"
+
+describe("wallet: dedicated XRP card and crisp RLUSD logo", () => {
+  it("puts a dedicated XRP card at the top of Token Holdings", () => {
+    const page = read("src/pages/wallet.js")
+    assert.match(page, /function xrpCard\(data\)/)
+    assert.match(page, /const body = \[xrpCard\(data\)\]/)
+    assert.match(page, /id: "wallet-xrp-card"/)
+    assert.match(page, /"Native XRPL asset"/)
+    const card = page.slice(page.indexOf("function xrpCard"), page.indexOf("function renderTokens"))
+    for (const text of ["Total XRP", "Spendable XRP", "Locked reserve", "Est. value (USD)", "./swap.html", 'logoFor("XRP", "", true)' , "cardBackground"]) {
+      assert.ok(card.includes(text), text)
+    }
+    assert.equal(knownLogo("XRP", "", true), "./logos/xrp.svg")
+  })
+
+  it("uses a vector SVG for RLUSD on the wallet and swap pages", () => {
+    assert.equal(knownLogo("524C555344000000000000000000000000000000", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"), "./logos/rlusd.svg")
+    assert.match(read("content/swap.js"), /logo: "logos\/rlusd\.svg"/)
+    const svg = readLogoFile(path.join(root, "public/logos/rlusd.svg"), "utf8")
+    assert.match(svg, /^<svg /)
+    assert.match(svg, /<circle /)
+    assert.match(svg, /<path /)
+    assert.doesNotMatch(svg, /<image/)
+  })
+
+  it("keeps every wallet logo crisp: vector or at least 256px", () => {
+    for (const item of KNOWN_LOGOS) {
+      const file = path.join(root, "public", item.logo.replace("./", ""))
+      assert.ok(existsSync(file), item.logo)
+      if (file.endsWith(".svg")) continue
+      const buf = readLogoFile(file)
+      let w = 0
+      let h = 0
+      if (buf.slice(1, 4).toString() === "PNG") {
+        w = buf.readUInt32BE(16)
+        h = buf.readUInt32BE(20)
+      } else if (buf[0] === 0xff && buf[1] === 0xd8) {
+        let i = 2
+        while (i < buf.length) {
+          const marker = buf[i + 1]
+          const len = buf.readUInt16BE(i + 2)
+          if (marker >= 0xc0 && marker <= 0xc3) {
+            h = buf.readUInt16BE(i + 5)
+            w = buf.readUInt16BE(i + 7)
+            break
+          }
+          i += 2 + len
+        }
+      }
+      assert.ok(Math.min(w, h) >= 256, item.logo + " is " + w + "x" + h)
+    }
+  })
+
+  it("softens small external raster logos used as card backgrounds", () => {
+    const page = read("src/pages/wallet.js")
+    assert.match(page, /LOW_RES_PX = 200/)
+    assert.match(page, /token-card-bg blur/)
+    assert.match(page, /crisp-center/)
+    const css = read("src/styles/main.css")
+    assert.match(css, /\.token-card-bg\.blur/)
+    assert.match(css, /\.token-card-bg\.crisp-center/)
   })
 })
