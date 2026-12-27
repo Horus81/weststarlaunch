@@ -692,3 +692,12 @@ pre, .toml {
 
 /* Keep every nav link, including Swap and Verify, visible on phones by wrapping instead of scrolling sideways. */
 @media (max-width: 720px) { .nav { flex-wrap: wrap; overflow-x: visible; row-gap: 0.45rem; } }
+
+/* Client xrp-ledger.toml builder (setup.html and client-toml.html) */
+.client-toml-builder h3 { margin: 1.2rem 0 0.6rem; }
+.client-toml-builder textarea { width: 100%; font: inherit; }
+.client-toml-error { color: #ffb4c0; margin: -0.5rem 0 0.9rem; }
+.client-toml-steps { margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.client-toml-steps li { margin-bottom: 0.8rem; }
+.client-toml-steps .mono { margin: 0.4rem 0 0; overflow-wrap: anywhere; }
+.client-toml-message { margin: 0.4rem 0; padding: 0.7rem; border-radius: 10px; background: color-mix(in srgb, var(--gold) 8%, transparent); }

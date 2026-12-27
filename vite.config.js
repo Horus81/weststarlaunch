@@ -49,6 +49,10 @@ const pages = {
     title: "Verification Gate (Private Preview) · " + siteConfig.siteName,
     description: "Private preview of the West Star Launch KYC and KYB verification gate. Not publicly listed.",
   },
+  "client-toml.html": {
+    title: `Create Your xrp-ledger.toml File — For West Star Launch Clients · ${siteConfig.siteName}`,
+    description: "Client tool for West Star Launch customers to create their xrp-ledger.toml file. Not part of the public menu.",
+  },
   "owner-toml.html": {
     title: `Owner toml · ${siteConfig.siteName}`,
     description: "Owner tool for preparing an xrp-ledger.toml file. Not part of the public menu.",

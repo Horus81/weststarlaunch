@@ -8,7 +8,7 @@ import { clearPending, getNetworkId, loadOrder, loadPending, loadSignResult, loc
 import { NETWORKS } from "../lib/network.js"
 import { ensureWatch, requestSignature } from "../lib/sign.js"
 import { setupSteps } from "../lib/steps.js"
-import { buildLedgerToml } from "../lib/toml.js"
+import { createClientTomlBuilder } from "../ui/client-toml.js"
 import { fetchReserves } from "../lib/verify.js"
 import { fundingGuide } from "../lib/reserves.js"
 import { LSF_ALLOW_TRUST_LINE_CLAWBACK, LSF_ALLOW_TRUST_LINE_LOCKING } from "../lib/transactions.js"
@@ -573,31 +573,36 @@ function signatureBits(purpose) {
   return nodes
 }
 
+let tomlBuilder = null
+
 function paintToml() {
   const order = loadOrder()
   if (!order?.issuer || !order?.distribution || !order?.currencyCode || order.service === "xpr") {
     tomlHost.replaceChildren()
+    tomlBuilder = null
     return
   }
-  const toml = buildLedgerToml({
-    domain: order.domain,
+  const prefill = {
+    domain: order.domain || "",
     issuer: order.issuer,
+    ticker: order.tickerInput || order.currencyCode,
+    tokenName: order.tokenName || "",
+    logoUrl: order.logoUrl || "",
     distribution: order.distribution,
-    currencyCode: order.currencyCode,
-    ticker: order.tickerInput,
-    tokenName: order.tokenName,
-    networkId: order.network,
-    logoUrl: order.logoUrl,
-  })
-  tomlHost.replaceChildren(el("section", { class: "card", id: "toml-card" }, [
-    el("h2", {}, "xrp-ledger.toml"),
-    el("p", {}, "Optional. Publish this on the domain you set, at /.well-known/xrp-ledger.toml, over HTTPS. The issuer's Domain field has to match that host before wallets treat it as verified."),
-    el("div", { id: "toml-listing-note" }, [
+    networkId: order.network || getNetworkId(),
+  }
+  // Keep the builder (and anything the customer typed) across the frequent repaints of this page.
+  if (tomlBuilder && tomlHost.contains(tomlBuilder.root)) {
+    tomlBuilder.updatePrefill(prefill)
+    return
+  }
+  tomlBuilder = createClientTomlBuilder({ prefill, idPrefix: "setup-toml", embedded: true })
+  tomlHost.replaceChildren(el("section", { class: "stack", id: "toml-card" }, [
+    tomlBuilder.root,
+    el("div", { class: "card", id: "toml-listing-note" }, [
       el("p", {}, tomlLogoNote),
       el("p", {}, el("a", { href: swapPage }, "West Star Swap")),
     ]),
-    el("pre", { class: "toml" }, toml),
-    el("button", { type: "button", class: "btn ghost", onClick: (event) => copyText(toml, event.currentTarget) }, "Copy the file"),
   ]))
 }
 
