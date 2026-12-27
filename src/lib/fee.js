@@ -12,6 +12,17 @@ export function foundingRateLabel(config = siteConfig) {
   return usd(config.feeUsd) + " Founding Client Launch Rate for the first " + config.foundingClientLimit + " businesses (regularly " + usd(config.regularFeeUsd) + " flat fee)"
 }
 
+/** "$500 Returning Client Rate (50% off the regular $1,000 flat fee)" */
+export function returningClientRateLabel(config = siteConfig) {
+  const usd = (value) => "$" + Number(value).toLocaleString("en-US")
+  return usd(config.returningClientFeeUsd) + " Returning Client Rate (" + config.returningClientDiscountPercent + "% off the regular " + usd(config.regularFeeUsd) + " flat fee)"
+}
+
+/** Note for verified businesses that come back to launch another token. */
+export function returningClientNote(config = siteConfig) {
+  return "Returning clients: a verified business that comes back to launch another token gets the " + returningClientRateLabel(config) + " for each additional token. Returning verified clients do not need to redo KYC/KYB through the Gates of Lera unless their business entity changed, and the new token's [[ACCOUNTS]] and [[CURRENCIES]] blocks are added to their existing xrp-ledger.toml file. The order page charges the current launch rate, so contact West Star Launch before you pay for an additional token and we will apply the returning-client rate."
+}
+
 export function serviceAmount(_service, config = siteConfig) {
   return String(config.feeUsd ?? "").trim()
 }

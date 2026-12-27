@@ -52,6 +52,10 @@ export const siteConfig = {
   feeUsd: "700",
   regularFeeUsd: "1000",
   foundingClientLimit: 10,
+  // Returning Client Rate: 50% off the regular $1,000 flat fee, so $500 for each additional
+  // token launch by the same verified business. Shown as a note; the order page still charges feeUsd.
+  returningClientFeeUsd: "500",
+  returningClientDiscountPercent: 50,
   // Public XRP classic address that receives XRP, USDC and RLUSD on the XRP Ledger. It starts with r.
   feeAddress: "rsWYqVF4VSBgQoKKiZEArf1ipnYAHde53N",
   // Every way to pay. Only these issuers, contracts and addresses are accepted.

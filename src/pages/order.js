@@ -4,7 +4,7 @@ import { learnPage } from "../../content/learn.js"
 import { tomlLogoNote, swapPage } from "../../content/faq.js"
 import { whyNow } from "../../content/why-now.js"
 import { describeCurrency, encodeCurrencyCode } from "../lib/currency.js"
-import { describeFee, feePaymentPlan, foundingRateLabel, tokenPaymentPlan } from "../lib/fee.js"
+import { describeFee, feePaymentPlan, foundingRateLabel, returningClientNote, tokenPaymentPlan } from "../lib/fee.js"
 import { dropsToXrp, normalizeIssuedValue } from "../lib/amount.js"
 import { fetchXrpUsd } from "../lib/price.js"
 import {
@@ -94,6 +94,7 @@ function expectBox() {
     el("h2", {}, "What you'll pay and what to expect"),
     el("ul", { class: "plain" }, [
       el("li", {}, "The package fee is the " + foundingRateLabel() + ", kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata for free indexing on Xaman and XRPLMeta."),
+      el("li", { id: "returning-client-rate" }, returningClientNote()),
       el("li", {}, "You can pay in XRP, USDC or RLUSD on the XRP Ledger, USDC on Ethereum, or XMD or XUSDT on XPR Network. Each option shows its exact network, coin, address and a warning. The XRP amount is the dollar fee at the live price plus a 1% buffer, and it is locked when you tap Pay."),
       el("li", {}, reserveLine()),
       el("li", {}, "The ledger also charges a small transaction fee each time you sign. That fee is separate from the package, and it is tiny next to the reserve."),
@@ -133,6 +134,7 @@ function formCard(values = {}) {
   const form = el("form", { class: "card", novalidate: "true" }, [
     el("h2", {}, values?.id ? "Order details" : "New order"),
     el("p", {}, serviceFeeSentence()),
+    el("p", { class: "hint", id: "returning-client-note" }, returningClientNote()),
     el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
     field("Your name", input("customerName", "text", values.customerName, { autocomplete: "name", required: "true", maxlength: "80" })),
     field("Email", input("email", "email", values.email, { autocomplete: "email", required: "true", maxlength: "120" }), "Used only if you choose to email the order. It is not written on the ledger."),
@@ -297,6 +299,7 @@ function payCard(order) {
     el("h2", {}, "Pay the " + formatUsd(usd) + " fee"),
     el("p", {}, "Order " + order.id + ". The order id is the memo on every payment: " + memo + ". Your email is not included."),
     el("p", {}, "The fee is the " + foundingRateLabel() + ", kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
+    el("p", { class: "hint" }, returningClientNote()),
     el("p", { class: "warn-note" }, "Pick ONE way to pay. Each option below lists the exact network, coin and address. " + ALERT_LINE),
     fee.ok ? null : el("div", {}, [
       statusBox("wait", "Payment", "Payment isn't open yet. The fee settings need attention before anyone can pay."),

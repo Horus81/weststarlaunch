@@ -1,4 +1,5 @@
 import { packageIncludes } from "./package.js"
+import { returningClientRateLabel } from "../src/lib/fee.js"
 
 export const swapPage = "./swap.html"
 
@@ -36,6 +37,15 @@ export const faqEntries = [
     q: "What am I paying for?",
     a: "One package, and one fee: the $700 Founding Client Launch Rate for the first 10 businesses (regularly $1,000 flat fee). The amount is shown on the order page before you pay. It is not an investment, and it is not a promise that a token or a loan will earn anything. The package includes:",
     items: packageIncludes,
+  },
+  {
+    q: "I'm a returning client and want to launch another token. Do I pay the full fee again?",
+    a: "Returning verified clients get 50% off when launching another token: the " + returningClientRateLabel() + ", for each additional token launch by the same verified business. You do not need to redo KYC/KYB through the Gates of Lera unless your business entity changed. The new token's [[ACCOUNTS]] and [[CURRENCIES]] blocks are added to your existing xrp-ledger.toml file, so you do not need a second website. The order page charges the current launch rate, so contact West Star Launch before you pay for an additional token and we will apply the returning-client rate.",
+    link: { href: "./order.html#what-youll-pay", label: "What you'll pay and what to expect" },
+  },
+  {
+    q: "Can I mint more of a token I already launched?",
+    a: "Yes, if you did not blackhole the issuer. You own your issuer wallet, so you can mint more supply of that same existing token yourself, and that only costs the tiny XRP Ledger network fee. There is no new West Star Launch fee unless you want hands-on help. A blackholed issuer is permanently locked and cannot issue more. Minting more of the same token is different from launching another, separate token, which is a new launch at the returning-client rate.",
   },
   {
     q: "Why are there two accounts?",

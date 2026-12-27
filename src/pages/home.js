@@ -1,5 +1,5 @@
 import { siteConfig } from "../../site.config.js"
-import { foundingRateLabel } from "../lib/fee.js"
+import { foundingRateLabel, returningClientNote } from "../lib/fee.js"
 import { packageIncludes } from "../../content/package.js"
 import { setupGaps } from "../lib/gaps.js"
 import { copyText, el, fill } from "../ui/dom.js"
@@ -92,6 +92,7 @@ fill(main, [
     el("h2", {}, "Launch package"),
     el("p", {}, foundingRateLabel() + " covers the whole package, including a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
     el("ul", { class: "plain" }, packageIncludes.map((item) => el("li", {}, item))),
+    el("p", { id: "returning-client-rate" }, returningClientNote()),
     el("a", { class: "text-link", href: "./order.html#what-youll-pay" }, "What you'll pay and what to expect"),
   ]),
   el("section", { class: "card", id: "swap-callout" }, [
@@ -113,6 +114,7 @@ fill(main, [
   el("section", { class: "card" }, [
     el("h2", {}, "The fee"),
     el("p", {}, "The package fee is the " + foundingRateLabel() + ", kept by West Star Launch. It includes a verified listing on West Star Swap and xrp-ledger.toml explorer metadata."),
+    el("p", {}, returningClientNote()),
     el("p", {}, "Pay in any ONE of these ways. Check the network first."),
     el("ul", { class: "plain pay-list" }, payOptionItems()),
     el("p", { class: "warn-note" }, "Double-check the address. Crypto payments can't be reversed."),
