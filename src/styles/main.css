@@ -789,3 +789,21 @@ pre, .toml {
 .token-card-bg.blur { filter: blur(22px) saturate(1.25) brightness(1.1); transform: scale(1.25); opacity: 0.85; }
 .token-card-bg.crisp-center { background-size: auto min(72%, 220px); background-position: right 6% center; filter: none; transform: none; }
 .xrp-card .wallet-badge.info { letter-spacing: 0.01em; }
+
+/* AMM pools consolidated inside token cards */
+.wallet-amm-toggle .wallet-chevron { margin-left: 0.35rem; font-size: 0.8em; opacity: 0.85; }
+.wallet-amm-toggle.open { border-color: var(--gold); color: var(--gold-bright); }
+.wallet-amm-panel { margin: 0.2rem 0 0.9rem; padding: 0.7rem; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 12px; background: rgba(7, 11, 24, 0.78); }
+.wallet-amm-panel h4 { margin: 0 0 0.5rem; font-family: var(--font-display); color: var(--gold-bright); }
+.wallet-pool { padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.wallet-pool:first-of-type { border-top: 0; padding-top: 0; }
+.wallet-pool .wallet-stats { margin-bottom: 0.4rem; }
+
+/* Verified badges and token link pills */
+.wallet-badge.verified { color: #d8ffe6; border-color: rgba(72, 214, 128, 0.75); background: rgba(24, 120, 64, 0.38); font-weight: 700; }
+.wallet-verified-line { margin: 0.35rem 0 0.2rem; }
+.wallet-links-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.15rem 0 0.55rem; }
+.wallet-link-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.6rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: rgba(7, 11, 24, 0.72); color: var(--gold-bright); font-size: 0.78rem; font-weight: 600; text-decoration: none; line-height: 1.4; }
+.wallet-link-pill:hover, .wallet-link-pill:focus-visible { background: rgba(243, 210, 122, 0.18); }
+.token-card .actions.wallet-actions { flex-wrap: nowrap; }
+.token-card .actions.wallet-actions .btn { flex: 1 1 0; min-width: 0; padding-left: 0.6rem; padding-right: 0.6rem; white-space: nowrap; }

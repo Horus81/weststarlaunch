@@ -10,11 +10,14 @@ import {
   USD_REFERENCE_POOLS, accountBadges, currencyLabel, ecosystemToken, escrowSummary, explorerAccountUrl, explorerTxUrl,
   formatNumber, isLpLine, lpPosition, lpPositionLines, offerSummary, parseViewAddress, reserveBreakdown,
   reservesFromServerInfo, shortAddress, summarizeTransaction, tokenLines, tokenXrpPriceFromAmm, xrpUsdFromStablePool,
-  formatShare,
+  formatShare, ammToggleLabel, groupPositionsByToken, tokenKey,
 } from "../lib/wallet-dashboard.js"
 import {
   cachedRemoteLogo, cssLogoUrl, fetchRemoteLogo, knownLogo, logoKey, monogramText,
 } from "../lib/wallet-logos.js"
+import {
+  cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge,
+} from "../lib/wallet-links.js"
 
 const main = mountPage("wallet")
 setPageMeta({
@@ -37,6 +40,8 @@ const state = {
   connecting: false,
 }
 let showAllIssued = false
+// Token keys whose AMM pool panel is expanded.
+const expandedPools = new Set()
 
 const addressInput = el("input", {
   id: "wallet-view-address", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
@@ -207,6 +212,26 @@ function logoBadge(url, symbol, extraClass = "") {
   return img
 }
 
+
+// ---- verified badges and token links -------------------------------------------------------------
+// Green checkmark badge from the Gates of Lera verified-wallets registry (content/kyc.js).
+function verifiedBadgeEl(address, short = false) {
+  const badge = verifiedBadge(address)
+  if (!badge) return null
+  return el("span", { class: "wallet-badge verified", title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
+}
+
+function linksFor(currency, issuer, native = false) {
+  const remote = native ? [] : linksFromXrplMeta(cachedTokenMeta(currency, issuer))
+  return mergeTokenLinks(knownTokenLinks(currency, issuer, native), remote)
+}
+
+function tokenLinkPills(links) {
+  if (!links.length) return null
+  return el("div", { class: "wallet-links-row", ariaLabel: "Token links" }, links.map((link) =>
+    el("a", { class: "wallet-link-pill", href: link.url, target: "_blank", rel: "noopener noreferrer", title: link.url }, link.label + " ↗")))
+}
+
 // Look up logos for tokens that are not shipped with the site, then repaint once.
 async function resolveRemoteLogos(data) {
   if (!data || data.notFound) return
@@ -224,8 +249,20 @@ async function resolveRemoteLogos(data) {
       }
     }
   }
-  if (!wanted.size) return
-  await Promise.all([...wanted.values()].slice(0, 40).map(([currency, issuer]) => fetchRemoteLogo(currency, issuer)))
+  const metaWanted = new Map()
+  const considerMeta = (currency, issuer) => {
+    if (!currency || !issuer || currency === "XRP") return
+    if (cachedTokenMeta(currency, issuer) === undefined) metaWanted.set(logoKey(currency, issuer), [currency, issuer])
+  }
+  for (const { line } of data.tokens || []) considerMeta(line.currency, line.issuerAddress)
+  for (const { position } of data.positions || []) {
+    for (const asset of [position?.a, position?.b]) if (asset && !asset.native) considerMeta(asset.currency, asset.issuer)
+  }
+  if (!wanted.size && !metaWanted.size) return
+  await Promise.all([
+    ...[...wanted.values()].slice(0, 40).map(([currency, issuer]) => fetchRemoteLogo(currency, issuer)),
+    ...[...metaWanted.values()].slice(0, 40).map(([currency, issuer]) => fetchTokenMeta(currency, issuer)),
+  ])
   if (state.data === data) render()
 }
 
@@ -339,6 +376,7 @@ function renderOverview(data) {
     sectionHead("Account Overview"),
     el("p", { class: "kicker" }, label + " · " + NETWORKS[networkId].label),
     el("p", { class: "wallet-address mono", id: "wallet-address" }, data.address),
+    verifiedBadgeEl(data.address) ? el("p", { class: "wallet-verified-line", id: "wallet-verified" }, verifiedBadgeEl(data.address)) : null,
     el("div", { class: "actions wallet-actions" }, [
       copyButton(data.address, "Copy address"),
       el("button", { type: "button", class: "btn ghost", onClick: () => refresh() }, "Refresh"),
@@ -388,6 +426,7 @@ function xrpCard(data) {
       el("strong", { class: "wallet-symbol" }, "XRP"),
       el("span", { class: "wallet-badge info" }, "Native XRPL asset"),
     ]),
+    tokenLinkPills(linksFor("XRP", "", true)),
     el("p", { class: "wallet-balance" }, formatNumber(b.totalXrp) + " XRP"),
     el("dl", { class: "wallet-stats small" }, [
       el("dt", {}, "Total XRP"), el("dd", {}, formatNumber(b.totalXrp) + " XRP"),
@@ -406,13 +445,24 @@ function xrpCard(data) {
 
 function renderTokens(data) {
   const rows = data.tokens
+  const grouped = groupPositionsByToken(data.positions)
+  const poolsFor = (currency, issuer) => grouped.byToken.get(tokenKey(currency, issuer)) || []
   const body = [xrpCard(data)]
   if (data.linesError) body.push(statusBox("bad", "Could not load trust lines", "The ledger did not answer. Tap Refresh."))
   else if (!rows.length) body.push(el("p", { class: "hint" }, "This account has no token trust lines."))
   const held = rows.filter(({ line }) => !line.issuedByThisAccount)
   const issued = rows.filter(({ line }) => line.issuedByThisAccount)
   if (!data.linesError && rows.length && !held.length) body.push(el("p", { class: "hint" }, "This account holds no tokens from other issuers."))
-  for (const { line, price } of held) body.push(tokenRow(line, price, data, false))
+  for (const { line, price } of held) body.push(tokenRow(line, price, data, false, poolsFor(line.currency, line.issuerAddress)))
+  // AMM positions whose token has no trust line on this account still get their own token card.
+  const shownKeys = new Set(rows.map(({ line }) => tokenKey(line.currency, line.issuerAddress)))
+  const poolOnly = [...grouped.byToken.entries()].filter(([key]) => !shownKeys.has(key))
+  for (const [key, pools] of poolOnly) body.push(poolOnlyCard(key, pools, data))
+  if (grouped.unplaced.length) {
+    body.push(el("h3", {}, "Other AMM liquidity positions"))
+    body.push(el("p", { class: "hint" }, "These pool details could not be matched to a token right now. Tap Refresh."))
+    for (const entry of grouped.unplaced) body.push(poolEntry(entry))
+  }
   if (issued.length) {
     body.push(el("h3", {}, "Issued by this account (" + issued.length + " holder trust line" + (issued.length === 1 ? "" : "s") + ")"))
     body.push(el("p", { class: "hint" }, "This account is the issuer of these tokens. Each line is one holder, and the amount is what that holder holds."))
@@ -431,7 +481,7 @@ function renderTokens(data) {
   ])
 }
 
-function tokenRow(line, price, data, issuedByThisAccount) {
+function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
     const balance = issuedByThisAccount ? Math.abs(Number(line.balance)) : Number(line.balance)
     const eco = ecosystemToken(line.currency, line.issuerAddress)
     const symbol = eco ? eco.symbol : currencyLabel(line.currency)
@@ -451,7 +501,9 @@ function tokenRow(line, price, data, issuedByThisAccount) {
         logoBadge(logo, symbol),
         el("strong", { class: "wallet-symbol" }, symbol),
         eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
+        verifiedBadgeEl(line.issuerAddress, true),
       ]),
+      tokenLinkPills(linksFor(line.currency, line.issuerAddress)),
       eco ? el("p", { class: "hint" }, eco.name) : null,
       el("p", { class: "wallet-balance" }, formatNumber(balance) + " " + symbol),
       issuedByThisAccount
@@ -466,67 +518,113 @@ function tokenRow(line, price, data, issuedByThisAccount) {
       price
         ? el("p", { class: "hint" }, "Live on-chain AMM estimate: 1 " + symbol + " ≈ " + formatNumber(price.priceXrp, 8) + " XRP in the " + symbol + "/XRP pool.")
         : el("p", { class: "hint" }, "No " + symbol + "/XRP AMM pool found, so there is no live price."),
-      el("div", { class: "actions wallet-actions" }, [
-        el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
-      ]),
+      tokenActions(pools, tokenKey(line.currency, line.issuerAddress)),
+      ammPanel(pools, tokenKey(line.currency, line.issuerAddress)),
     ])
 }
 
-function renderPositions(data) {
-  const body = []
-  if (!data.positions.length) body.push(el("p", { class: "hint" }, "This account has no AMM liquidity positions."))
-  for (const { line, position } of data.positions) {
-    if (!position) {
-      body.push(el("article", { class: "wallet-row" }, [
-        el("strong", {}, "LP tokens in pool " + shortAddress(line.account)),
-        el("p", {}, formatNumber(line.balance) + " LP tokens"),
-        el("p", { class: "hint" }, "The pool details could not be loaded right now. Tap Refresh."),
-      ]))
-      continue
-    }
-    const symA = position.a.native ? "XRP" : currencyLabel(position.a.currency)
-    const symB = position.b.native ? "XRP" : currencyLabel(position.b.currency)
-    const logoA = assetLogo(position.a)
-    const logoB = assetLogo(position.b)
-    // Background uses the non-XRP side's logo when it has one, otherwise the other side.
-    const bgLogo = (!position.a.native && logoA) ? logoA : (!position.b.native && logoB) ? logoB : (logoA || logoB)
-    const bg = cssLogoUrl(bgLogo)
-    body.push(el("article", {
-      class: "wallet-row token-card" + (bg ? " has-logo-bg" : ""),
-      "data-pool": position.poolAccount,
-      "data-logo": bgLogo || "none",
-      "data-logo-bg": bg ? "true" : "false",
-      style: bg ? "--token-logo: " + bg : null,
-    }, [
-      ...cardBackground(bgLogo, bg),
-      el("div", { class: "wallet-row-top" }, [
-        el("span", { class: "wallet-pair-logos", ariaHidden: true }, [
-          logoBadge(logoA, symA, "pair"),
-          logoBadge(logoB, symB, "pair overlap"),
-        ]),
-        el("strong", { class: "wallet-symbol" }, symA + " / " + symB + " pool"),
-      ]),
-      el("p", { class: "wallet-issuer" }, ["Pool ", el("span", { class: "mono" }, shortAddress(position.poolAccount)), " ", copyButton(position.poolAccount, "Copy")]),
-      el("dl", { class: "wallet-stats small" }, [
-        el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
-        el("dt", {}, "Your " + symA), el("dd", {}, formatNumber(position.amountA) + " " + symA),
-        el("dt", {}, "Your " + symB), el("dd", {}, formatNumber(position.amountB) + " " + symB),
-        el("dt", {}, "Your LP tokens"), el("dd", {}, formatNumber(position.lpBalance)),
-        el("dt", {}, "Pool " + symA), el("dd", {}, formatNumber(position.a.value) + " " + symA),
-        el("dt", {}, "Pool " + symB), el("dd", {}, formatNumber(position.b.value) + " " + symB),
-        el("dt", {}, "Trading fee"), el("dd", {}, position.feeText),
-      ]),
-    ]))
-  }
-  return el("section", { class: "card", id: "wallet-amm" }, [
-    sectionHead("AMM Liquidity Positions", [
-      el("a", { class: "text-link", href: "./liquidity.html" }, "Liquidity guide →"),
-      el("a", { class: "text-link", href: "./swap.html" }, "Pools on West Star Swap →"),
-    ]),
-    el("p", { class: "hint" }, "Your share of each AMM pool, and the underlying tokens that share is worth right now."),
-    ...body,
+// Swap button, plus an AMM Pools toggle when this token has liquidity positions.
+function tokenActions(pools, key) {
+  const open = expandedPools.has(key)
+  return el("div", { class: "actions wallet-actions" }, [
+    el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+    pools.length ? el("button", {
+      type: "button",
+      class: "btn ghost wallet-amm-toggle" + (open ? " open" : ""),
+      ariaExpanded: open ? "true" : "false",
+      onClick: () => {
+        if (open) expandedPools.delete(key)
+        else expandedPools.add(key)
+        render()
+      },
+    }, [ammToggleLabel(pools.length) + " ", el("span", { class: "wallet-chevron", ariaHidden: true }, open ? "▴" : "▾")]) : null,
   ])
 }
+
+function ammPanel(pools, key) {
+  if (!pools.length || !expandedPools.has(key)) return null
+  return el("div", { class: "wallet-amm-panel", "data-amm-panel": key }, [
+    el("h4", {}, pools.length === 1 ? "Your AMM pool" : "Your AMM pools"),
+    ...pools.map((entry) => poolEntry(entry)),
+  ])
+}
+
+function poolEntry({ line, position }) {
+  if (!position) {
+    return el("div", { class: "wallet-pool" }, [
+      el("strong", {}, "LP tokens in pool " + shortAddress(line.account)),
+      el("p", {}, formatNumber(line.balance) + " LP tokens"),
+      el("p", { class: "hint" }, "The pool details could not be loaded right now. Tap Refresh."),
+    ])
+  }
+  const symA = position.a.native ? "XRP" : currencyLabel(position.a.currency)
+  const symB = position.b.native ? "XRP" : currencyLabel(position.b.currency)
+  const logoA = assetLogo(position.a)
+  const logoB = assetLogo(position.b)
+  return el("div", { class: "wallet-pool", "data-pool": position.poolAccount }, [
+    el("div", { class: "wallet-row-top" }, [
+      el("span", { class: "wallet-pair-logos", ariaHidden: true }, [
+        logoBadge(logoA, symA, "pair"),
+        logoBadge(logoB, symB, "pair overlap"),
+      ]),
+      el("strong", { class: "wallet-symbol" }, symA + " / " + symB + " pool"),
+    ]),
+    el("p", { class: "wallet-issuer" }, ["Pool ", el("span", { class: "mono" }, shortAddress(position.poolAccount)), " ", copyButton(position.poolAccount, "Copy")]),
+    el("dl", { class: "wallet-stats small" }, [
+      el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
+      el("dt", {}, "Your " + symA), el("dd", {}, formatNumber(position.amountA) + " " + symA),
+      el("dt", {}, "Your " + symB), el("dd", {}, formatNumber(position.amountB) + " " + symB),
+      el("dt", {}, "Your LP tokens"), el("dd", {}, formatNumber(position.lpBalance)),
+      el("dt", {}, "Pool " + symA), el("dd", {}, formatNumber(position.a.value) + " " + symA),
+      el("dt", {}, "Pool " + symB), el("dd", {}, formatNumber(position.b.value) + " " + symB),
+      el("dt", {}, "Trading fee"), el("dd", {}, position.feeText),
+    ]),
+    el("div", { class: "actions wallet-actions" }, [
+      el("a", { class: "btn ghost", href: "./liquidity.html" }, "Manage Liquidity"),
+    ]),
+  ])
+}
+
+
+// A token card for a token the account only holds through AMM LP tokens (no direct trust line).
+function poolOnlyCard(key, pools, data) {
+  const target = null
+  let asset = null
+  for (const { position } of pools) {
+    for (const side of [position?.a, position?.b]) {
+      if (side && !side.native && tokenKey(side.currency, side.issuer) === key) asset = side
+    }
+  }
+  const currency = asset?.currency || key.split(":")[0]
+  const issuer = asset?.issuer || key.slice(key.indexOf(":") + 1)
+  const eco = ecosystemToken(currency, issuer)
+  const symbol = eco ? eco.symbol : currencyLabel(currency)
+  const logo = logoFor(currency, issuer)
+  const bg = cssLogoUrl(logo)
+  return el("article", {
+    class: "wallet-row token-card" + (eco ? " ecosystem" : "") + (bg ? " has-logo-bg" : ""),
+    "data-token": symbol,
+    "data-pool-only": "true",
+    "data-logo": logo || "none",
+    "data-logo-bg": bg ? "true" : "false",
+    style: bg ? "--token-logo: " + bg : null,
+  }, [
+    ...cardBackground(logo, bg),
+    el("div", { class: "wallet-row-top" }, [
+      logoBadge(logo, symbol),
+      el("strong", { class: "wallet-symbol" }, symbol),
+      eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
+      verifiedBadgeEl(issuer, true),
+    ]),
+    tokenLinkPills(linksFor(currency, issuer)),
+    el("p", { class: "wallet-balance" }, "0 " + symbol),
+    el("p", { class: "hint" }, "Held only through AMM liquidity pools (no direct " + symbol + " trust line balance)."),
+    el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(issuer)), " ", copyButton(issuer, "Copy")]),
+    tokenActions(pools, key),
+    ammPanel(pools, key),
+  ])
+}
+
 
 function renderEscrowsOffers(data) {
   const body = []
@@ -626,7 +724,7 @@ function render() {
     ]))
   } else if (state.data) {
     if (state.loading) nodes.push(el("p", { class: "hint", role: "status" }, "Refreshing…"))
-    nodes.push(renderOverview(state.data), renderTokens(state.data), renderPositions(state.data), renderEscrowsOffers(state.data), renderActivity(state.data))
+    nodes.push(renderOverview(state.data), renderTokens(state.data), renderEscrowsOffers(state.data), renderActivity(state.data))
     if (state.data.usd) {
       nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XRP ≈ $" + state.data.usd.rate.toFixed(4) + " from the live " + state.data.usd.symbol + "/XRP AMM pool on Mainnet (" + state.data.usd.symbol + " treated as $1)."))
     }

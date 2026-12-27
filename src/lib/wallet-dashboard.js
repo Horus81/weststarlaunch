@@ -445,3 +445,45 @@ export function summarizeTransaction(entry, account) {
     ledgerIndex: tx.ledger_index ?? entry?.ledger_index ?? null,
   }
 }
+
+// ---- AMM positions grouped onto token cards ---------------------------------------------------
+export function tokenKey(currency, issuer) {
+  return String(currency || "").toUpperCase() + ":" + String(issuer || "")
+}
+
+// Which token cards an AMM position belongs to.
+// token/XRP pool: the token. token/token pool: both tokens, unless exactly one side is a dollar
+// stablecoin (RLUSD or USDC), in which case it attaches to the other token (e.g. McCoyCoin/RLUSD -> McCoyCoin).
+export function positionTokenTargets(position) {
+  if (!position) return []
+  const sides = [position.a, position.b].filter((asset) => asset && !asset.native && !asset.mpt)
+  if (sides.length <= 1) return sides.map((asset) => ({ currency: asset.currency, issuer: asset.issuer }))
+  const isStable = (asset) => USD_REFERENCE_POOLS.some((ref) => ref.issuer === asset.issuer && String(ref.currency).toUpperCase() === String(asset.currency).toUpperCase())
+  const nonStable = sides.filter((asset) => !isStable(asset))
+  const chosen = nonStable.length === 1 ? nonStable : sides
+  return chosen.map((asset) => ({ currency: asset.currency, issuer: asset.issuer }))
+}
+
+// positions: [{ line, position }]. Returns { byToken: Map(key -> entries), unplaced: entries }.
+export function groupPositionsByToken(positions) {
+  const byToken = new Map()
+  const unplaced = []
+  for (const entry of positions || []) {
+    const targets = positionTokenTargets(entry.position)
+    if (!targets.length) {
+      unplaced.push(entry)
+      continue
+    }
+    for (const target of targets) {
+      const key = tokenKey(target.currency, target.issuer)
+      if (!byToken.has(key)) byToken.set(key, [])
+      byToken.get(key).push(entry)
+    }
+  }
+  return { byToken, unplaced }
+}
+
+export function ammToggleLabel(count) {
+  const n = Number(count) || 0
+  return (n === 1 ? "AMM Pool (1)" : "AMM Pools (" + n + ")")
+}

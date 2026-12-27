@@ -364,3 +364,150 @@ describe("wallet: dedicated XRP card and crisp RLUSD logo", () => {
     assert.match(css, /\.token-card-bg\.crisp-center/)
   })
 })
+
+import {
+  ammToggleLabel, groupPositionsByToken, positionTokenTargets, tokenKey,
+} from "../src/lib/wallet-dashboard.js"
+import {
+  MAX_TOKEN_LINKS, knownTokenLinks, linkLabel, linksFromXrplMeta, mergeTokenLinks, safeHttpsUrl, verifiedBadge, verifiedWallet,
+} from "../src/lib/wallet-links.js"
+
+const MCCOY = { currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF" }
+const WSTAR_HEX = "5753544152000000000000000000000000000000"
+const RLUSD_HEX = "524C555344000000000000000000000000000000"
+const USDC_HEX = "5553444300000000000000000000000000000000"
+
+describe("wallet: AMM pools consolidated into token cards", () => {
+  const page = readFileSync(new URL("../src/pages/wallet.js", import.meta.url), "utf8")
+
+  it("attaches token/XRP pools to the token card", () => {
+    const targets = positionTokenTargets({ a: { native: true }, b: { currency: WSTAR_HEX, issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw" } })
+    assert.deepEqual(targets, [{ currency: WSTAR_HEX, issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw" }])
+  })
+
+  it("attaches token/stablecoin pools to the non-stablecoin token", () => {
+    const targets = positionTokenTargets({
+      a: { currency: MCCOY.currency, issuer: MCCOY.issuer },
+      b: { currency: RLUSD_HEX, issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" },
+    })
+    assert.deepEqual(targets, [MCCOY])
+    const usdc = positionTokenTargets({
+      a: { currency: USDC_HEX, issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE" },
+      b: { currency: MCCOY.currency, issuer: MCCOY.issuer },
+    })
+    assert.deepEqual(usdc, [MCCOY])
+  })
+
+  it("attaches a pool of two non-stable tokens to both token cards", () => {
+    const targets = positionTokenTargets({
+      a: { currency: MCCOY.currency, issuer: MCCOY.issuer },
+      b: { currency: WSTAR_HEX, issuer: "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw" },
+    })
+    assert.equal(targets.length, 2)
+  })
+
+  it("groups several pools of one token together and keeps unmatched pools", () => {
+    const pool = (a, b) => ({ line: {}, position: { a, b } })
+    const grouped = groupPositionsByToken([
+      pool({ native: true }, { currency: MCCOY.currency, issuer: MCCOY.issuer }),
+      pool({ currency: MCCOY.currency, issuer: MCCOY.issuer }, { currency: RLUSD_HEX, issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" }),
+      pool({ currency: MCCOY.currency, issuer: MCCOY.issuer }, { currency: USDC_HEX, issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE" }),
+      { line: { account: "rPool" }, position: null },
+    ])
+    assert.equal(grouped.byToken.get(tokenKey(MCCOY.currency, MCCOY.issuer)).length, 3)
+    assert.equal(grouped.unplaced.length, 1)
+  })
+
+  it("labels the toggle AMM Pool (1) or AMM Pools (n)", () => {
+    assert.equal(ammToggleLabel(1), "AMM Pool (1)")
+    assert.equal(ammToggleLabel(4), "AMM Pools (4)")
+  })
+
+  it("renders the toggle and panel inside token cards and drops the standalone section", () => {
+    assert.ok(page.includes("wallet-amm-toggle"))
+    assert.ok(page.includes("ariaExpanded"))
+    assert.ok(page.includes("ammToggleLabel(pools.length)"))
+    assert.ok(page.includes("wallet-amm-panel"))
+    assert.ok(page.includes("Manage Liquidity"))
+    assert.ok(page.includes("tokenActions(pools, tokenKey(line.currency, line.issuerAddress))"))
+    assert.ok(page.includes("poolOnlyCard(key, pools, data)"))
+    assert.ok(!page.includes("renderPositions(state.data)"))
+    assert.ok(!page.includes('id: "wallet-amm"'))
+    assert.ok(!page.includes("AMM Liquidity Positions\""))
+  })
+})
+
+describe("wallet: verified badges and token links", () => {
+  const page = readFileSync(new URL("../src/pages/wallet.js", import.meta.url), "utf8")
+
+  it("reads verified status from the Gates of Lera registry", () => {
+    assert.equal(verifiedWallet("rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw").status, "platform-admin")
+    assert.equal(verifiedBadge("rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw").label, "Platform Admin / Verified ✓")
+    assert.equal(verifiedBadge("rBYHA8stoht12YwogvDLzQTuQVR7gRfDaN").status, "platform-admin")
+    assert.equal(verifiedBadge("rHsvzZYjA4f3qkjbChR9VnMwKS8TToqE2W").status, "platform-admin")
+    assert.equal(verifiedBadge("rNotVerified111111111111111111111"), null)
+    assert.equal(verifiedBadge("christopherw"), null)
+    assert.equal(verifiedBadge(""), null)
+  })
+
+  it("shows the badge on the overview and on token cards by issuer", () => {
+    assert.ok(page.includes('id: "wallet-verified"'))
+    assert.ok(page.includes("verifiedBadgeEl(data.address)"))
+    assert.ok(page.includes("verifiedBadgeEl(line.issuerAddress, true)"))
+    assert.ok(page.includes("verifiedBadgeEl(issuer, true)"))
+  })
+
+  it("accepts only https links", () => {
+    assert.equal(safeHttpsUrl("https://weststarlaunch.com"), "https://weststarlaunch.com/")
+    assert.equal(safeHttpsUrl("http://example.com"), "")
+    assert.equal(safeHttpsUrl("javascript:alert(1)"), "")
+    assert.equal(safeHttpsUrl("https://user:pw@example.com"), "")
+    assert.equal(safeHttpsUrl(""), "")
+  })
+
+  it("labels social links by host", () => {
+    assert.equal(linkLabel("https://x.com/a"), "X")
+    assert.equal(linkLabel("https://twitter.com/a"), "X")
+    assert.equal(linkLabel("https://t.me/a"), "Telegram")
+    assert.equal(linkLabel("https://discord.gg/a"), "Discord")
+    assert.equal(linkLabel("https://www.youtube.com/a"), "YouTube")
+    assert.equal(linkLabel("https://instagram.com/a"), "Instagram")
+    assert.equal(linkLabel("https://facebook.com/a"), "Facebook")
+    assert.equal(linkLabel("https://weststarlaunch.com"), "Website")
+  })
+
+  it("uses the checked West Star Swap links for ecosystem tokens", () => {
+    assert.deepEqual(knownTokenLinks(WSTAR_HEX, "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw").map((l) => l.url), ["https://weststarlaunch.com/"])
+    const mccoy = knownTokenLinks(MCCOY.currency, MCCOY.issuer).map((l) => l.label)
+    assert.deepEqual(mccoy, ["Website", "GitHub", "X"])
+    assert.deepEqual(knownTokenLinks(MCCOY.currency, "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3"), [])
+    assert.deepEqual(knownTokenLinks("XRP", "", true).map((l) => l.url), ["https://xrpl.org/"])
+  })
+
+  it("extracts https links from XRPLMeta metadata", () => {
+    const links = linksFromXrplMeta({ meta: { token: { urls: [
+      { url: "https://example.org", type: "website" },
+      { url: "https://x.com/example", type: "social" },
+      { url: "http://insecure.example" },
+      "https://t.me/example",
+    ] } } })
+    assert.deepEqual(links.map((l) => l.label), ["Website", "X", "Telegram"])
+    assert.deepEqual(linksFromXrplMeta(null), [])
+  })
+
+  it("merges, dedupes, and caps links at four", () => {
+    const merged = mergeTokenLinks(
+      [{ url: "https://www.circle.com/usdc", label: "Website" }],
+      [{ url: "https://circle.com/", label: "Website" }, { url: "https://x.com/circle", label: "X" }, { url: "http://bad.example" }],
+    )
+    assert.deepEqual(merged.map((l) => l.url), ["https://www.circle.com/usdc", "https://x.com/circle"])
+    const many = mergeTokenLinks([1, 2, 3, 4, 5, 6].map((n) => ({ url: "https://site" + n + ".example/" })))
+    assert.equal(many.length, MAX_TOKEN_LINKS)
+  })
+
+  it("renders link pills that open safely in a new tab", () => {
+    assert.ok(page.includes("wallet-link-pill"))
+    assert.ok(page.includes('rel: "noopener noreferrer"'))
+    assert.ok(page.includes("tokenLinkPills(linksFor(line.currency, line.issuerAddress))"))
+  })
+})
