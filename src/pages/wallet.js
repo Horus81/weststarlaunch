@@ -4,6 +4,7 @@ import { mountPage, setPageMeta } from "../ui/shell.js"
 import { connectProvider, disconnectProvider, readSession } from "../lib/sign.js"
 import { xamanKeyReady } from "../lib/xaman.js"
 import { getClient } from "../lib/ledger.js"
+import { xrplRequest } from "../lib/swap-net.js"
 import { getNetworkId, loadWallet } from "../lib/storage.js"
 import { NETWORKS } from "../lib/network.js"
 import {
@@ -699,8 +700,20 @@ async function ensureChart(key, symbol, target, force = false) {
   const entry = { status: "loading", data: null, error: "", at: Date.now(), networkId }
   chartStates.set(key, entry)
   try {
-    const client = await getClient(networkId)
-    const data = await loadWalletChart((command, params) => request(client, command, params), target, symbol)
+    // Mainnet chart reads use the same multi-server request helper as the swap.html charts
+    // (retries and falls back across public servers). Testnet uses the page's own connection.
+    let ask
+    if (networkId === "mainnet") {
+      ask = async (command, params) => {
+        const result = await xrplRequest(command, params, { timeoutMs: 20000 })
+        if (result?.error) { const err = new Error(String(result.error)); err.data = { error: result.error }; throw err }
+        return result
+      }
+    } else {
+      const client = await getClient(networkId)
+      ask = (command, params) => request(client, command, params)
+    }
+    const data = await loadWalletChart(ask, target, symbol)
     if (chartStates.get(key) !== entry) return
     entry.status = "ready"
     entry.data = data
