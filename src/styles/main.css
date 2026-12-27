@@ -863,3 +863,14 @@ pre, .toml {
 .wallet-chain-label { font-weight: 700; }
 .wallet-chain-sub { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
 #xpr-verified .wallet-badge + .wallet-badge { margin-left: 0.4rem; }
+
+/* Metal X Lending and Metal Pay shortcuts in the XPR Network wallet */
+.wallet-metal-links { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.wallet-metal-link { min-height: 36px; padding: 0.3rem 0.85rem; font-size: 0.86rem; width: auto; flex: 0 1 auto; white-space: nowrap; }
+.actions.wallet-actions .wallet-metal-links { flex: 1 1 100%; }
+.actions.wallet-actions .wallet-metal-links .wallet-metal-link { flex: 1 1 9rem; }
+@media (max-width: 520px) {
+  .wallet-section-head .wallet-links { width: 100%; align-items: center; }
+  .wallet-section-head .wallet-metal-links { flex: 1 1 100%; }
+  .wallet-section-head .wallet-metal-link { flex: 1 1 8rem; }
+}

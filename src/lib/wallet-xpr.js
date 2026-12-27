@@ -238,6 +238,22 @@ export function indexTokenRegistry(rows) {
 export const LOCAL_XPR_LOGOS = {
   "eosio.token:XPR": "./logos/xpr.png",
   "xmd.token:XMD": "./logos/xmd.png",
+  // Crisp vectors for small Metal X raster icons (64px), so card backgrounds stay sharp.
+  "xtokens:XXLM": "./logos/xlm.svg",
+  "xtokens:XLUNR": "./logos/xlunr.svg",
+  "xtokens:XETH": "./logos/xeth.svg",
+  "xtokens:XBTC": "./logos/xbtc.svg",
+  "xtokens:XUSDC": "./logos/xusdc.svg",
+  "xtokens:XDOGE": "./logos/xdoge.svg",
+  "xtokens:XHBAR": "./logos/xhbar.svg",
+  "xtokens:XXRP": "./logos/xrp.svg",
+  "xtokens:METAL": "./logos/xmetal.svg",
+  "xtokens:XLTC": "./logos/xltc.svg",
+  "xtokens:XADA": "./logos/xada.svg",
+  "xtokens:XEOS": "./logos/xeos.svg",
+  "xtokens:XBNB": "./logos/xbnb.svg",
+  "xtokens:XUSDT": "./logos/xusdt.svg",
+  "loan.token:LOAN": "./logos/loan.svg",
 }
 
 export function xprTokenLogo(contract, symbol, registry) {

@@ -78,6 +78,17 @@ function pct(n) {
 function copyButton(text, label = "Copy") {
   return el("button", { type: "button", class: "btn ghost wallet-mini", ariaLabel: label + " " + text, onClick: (event) => copyText(text, event.currentTarget) }, label)
 }
+
+const METALX_LENDING_URL = "https://app.metalx.com/lending"
+const METAL_PAY_URL = "https://www.metalpay.com/"
+
+function metalServiceButtons() {
+  return el("div", { class: "wallet-metal-links" }, [
+    extLink(METALX_LENDING_URL, "Metal X Lending ↗", "btn ghost wallet-metal-link"),
+    extLink(METAL_PAY_URL, "Metal Pay ↗", "btn ghost wallet-metal-link"),
+  ])
+}
+
 function extLink(href, label, cls = "text-link") {
   return el("a", { class: cls, href, target: "_blank", rel: "noopener noreferrer" }, label)
 }
@@ -207,6 +218,7 @@ function renderOverview(data) {
       copyButton(data.account, "Copy account"),
       el("button", { type: "button", class: "btn ghost", onClick: () => refresh() }, "Refresh"),
       extLink(xprExplorerAccountUrl(data.account), "View on XPR explorer ↗", "btn ghost"),
+      metalServiceButtons(),
     ]),
     el("dl", { class: "wallet-stats", id: "xpr-balance-stats" }, [
       el("dt", {}, "Liquid XPR"), el("dd", {}, fmt(data.liquid) + " XPR"),
@@ -517,7 +529,7 @@ function renderTokens(data) {
     for (const p of data.unmatchedLp) body.push(poolEntry(p, data))
   }
   return el("section", { class: "card", id: "xpr-tokens" }, [
-    sectionHead("Token Holdings", [el("a", { class: "text-link", href: "./swap.html" }, "West Star Swap →")]),
+    sectionHead("Token Holdings", [el("a", { class: "text-link", href: "./swap.html" }, "West Star Swap →"), metalServiceButtons()]),
     el("p", { class: "hint" }, "XPR plus every XPR Network token with a balance on this account, live from XPR Network. Values are spot estimates from live Metal X pools and ignore trading fees and slippage."),
     ...body,
   ])

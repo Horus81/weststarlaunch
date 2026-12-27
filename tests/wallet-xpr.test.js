@@ -156,10 +156,10 @@ describe("xpr wallet: token registry, logos and links", () => {
 
   it("uses site logos for XPR, registry icons otherwise, and falls back to none", () => {
     assert.equal(xprTokenLogo("eosio.token", "XPR", registry), "./logos/xpr.png")
-    assert.equal(xprTokenLogo("xtokens", "XXLM", registry), "https://app.metalx.com/img/tokens/XLM.png")
+    assert.equal(xprTokenLogo("xtokens", "XXLM", registry), "./logos/xlm.svg")
     assert.equal(xprTokenLogo("unknown", "NONE", registry), "")
     assert.equal(xprTokenLogo("scam", "SCAM", registry), "")
-    assert.equal(xprTokenLogo("xtokens", "XXLM", null), "")
+    assert.equal(xprTokenLogo("xtokens", "XXLM", null), "./logos/xlm.svg")
   })
 
   it("only shows https links", () => {
@@ -279,5 +279,34 @@ describe("xpr wallet: no XPMarket references", () => {
     for (const file of ["src/lib/wallet-xpr.js", "src/pages/wallet-xpr.js", "src/pages/wallet.js", "wallet.html"]) {
       assert.doesNotMatch(read(file), /xpmarket|xp market/i, file)
     }
+  })
+})
+
+describe("xpr wallet: crisp logos and Metal shortcuts", () => {
+  it("uses a crisp vector for Stellar XXLM instead of the 64px Metal X raster", () => {
+    const registry = indexTokenRegistry([
+      { id: 1000033, tcontract: "xtokens", tname: "Stellar", url: "https://xprnetwork.org", iconurl: "https://app.metalx.com/img/tokens/XLM.png", symbol: "6,XXLM", blisted: 0 },
+    ])
+    assert.equal(xprTokenLogo("xtokens", "XXLM", registry), "./logos/xlm.svg")
+    const svg = read("public/logos/xlm.svg")
+    assert.match(svg, /<svg\b/)
+    assert.match(svg, /<path\b/)
+  })
+
+  it("maps other small Metal X icons to local vector logos", () => {
+    assert.equal(xprTokenLogo("xtokens", "XLUNR", null), "./logos/xlunr.svg")
+    assert.equal(xprTokenLogo("xtokens", "XETH", null), "./logos/xeth.svg")
+    assert.equal(xprTokenLogo("xtokens", "XXRP", null), "./logos/xrp.svg")
+  })
+
+  it("shows Metal X Lending and Metal Pay buttons in the XPR overview and token holdings", () => {
+    const page = read("src/pages/wallet-xpr.js")
+    assert.match(page, /https:\/\/app\.metalx\.com\/lending/)
+    assert.match(page, /https:\/\/www\.metalpay\.com\//)
+    assert.match(page, /Metal X Lending ↗/)
+    assert.match(page, /Metal Pay ↗/)
+    const uses = page.split("metalServiceButtons()").length - 1
+    assert.ok(uses >= 3, "helper definition plus overview and holdings")
+    assert.match(page, /target: "_blank"/)
   })
 })
