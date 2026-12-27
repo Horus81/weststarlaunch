@@ -12,6 +12,9 @@ import {
   reservesFromServerInfo, shortAddress, summarizeTransaction, tokenLines, tokenXrpPriceFromAmm, xrpUsdFromStablePool,
   formatShare,
 } from "../lib/wallet-dashboard.js"
+import {
+  cachedRemoteLogo, cssLogoUrl, fetchRemoteLogo, knownLogo, logoKey, monogramText,
+} from "../lib/wallet-logos.js"
 
 const main = mountPage("wallet")
 setPageMeta({
@@ -166,6 +169,66 @@ async function loadAccount(address, networkId) {
   }
 }
 
+
+// ---- token logos -------------------------------------------------------------------------------
+// Logos that failed to load as images fall back to the monogram and the plain card background.
+const brokenLogos = new Set()
+
+function logoFor(currency, issuer, native = false) {
+  const local = knownLogo(currency, issuer, native)
+  const url = local || cachedRemoteLogo(currency, issuer) || ""
+  if (!url || brokenLogos.has(url)) return ""
+  // Make site logos absolute from the page URL, so CSS backgrounds (resolved against the stylesheet
+  // folder) and <img> tags both load the same file.
+  try {
+    return new URL(url, location.href).toString()
+  } catch {
+    return url
+  }
+}
+
+function assetLogo(asset) {
+  if (!asset) return ""
+  return asset.native ? logoFor("XRP", "", true) : logoFor(asset.currency, asset.issuer)
+}
+
+function markBroken(url) {
+  if (!url || brokenLogos.has(url)) return
+  brokenLogos.add(url)
+  render()
+}
+
+// Small round logo beside the ticker, or a circular monogram when there is no logo.
+function logoBadge(url, symbol, extraClass = "") {
+  const mono = () => el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol))
+  if (!url) return mono()
+  const img = el("img", { class: "wallet-token-logo " + extraClass, src: url, alt: "", decoding: "async", loading: "lazy", draggable: "false" })
+  img.addEventListener("error", () => markBroken(url))
+  return img
+}
+
+// Look up logos for tokens that are not shipped with the site, then repaint once.
+async function resolveRemoteLogos(data) {
+  if (!data || data.notFound) return
+  const wanted = new Map()
+  for (const { line } of data.tokens || []) {
+    if (!knownLogo(line.currency, line.issuerAddress) && cachedRemoteLogo(line.currency, line.issuerAddress) === undefined) {
+      wanted.set(logoKey(line.currency, line.issuerAddress), [line.currency, line.issuerAddress])
+    }
+  }
+  for (const { position } of data.positions || []) {
+    for (const asset of [position?.a, position?.b]) {
+      if (!asset || asset.native) continue
+      if (!knownLogo(asset.currency, asset.issuer) && cachedRemoteLogo(asset.currency, asset.issuer) === undefined) {
+        wanted.set(logoKey(asset.currency, asset.issuer), [asset.currency, asset.issuer])
+      }
+    }
+  }
+  if (!wanted.size) return
+  await Promise.all([...wanted.values()].slice(0, 40).map(([currency, issuer]) => fetchRemoteLogo(currency, issuer)))
+  if (state.data === data) render()
+}
+
 // ---- rendering helpers -------------------------------------------------------------------------
 function copyButton(text, label = "Copy") {
   return el("button", { type: "button", class: "btn ghost wallet-mini", ariaLabel: label + " " + text, onClick: (event) => copyText(text, event.currentTarget) }, label)
@@ -307,8 +370,19 @@ function tokenRow(line, price, data, issuedByThisAccount) {
     const eco = ecosystemToken(line.currency, line.issuerAddress)
     const symbol = eco ? eco.symbol : currencyLabel(line.currency)
     const valueXrp = price && balance > 0 ? balance * price.priceXrp : null
-    return el("article", { class: "wallet-row" + (eco ? " ecosystem" : ""), "data-token": symbol }, [
+    const logo = logoFor(line.currency, line.issuerAddress)
+    const bg = cssLogoUrl(logo)
+    return el("article", {
+      class: "wallet-row token-card" + (eco ? " ecosystem" : "") + (bg ? " has-logo-bg" : ""),
+      "data-token": symbol,
+      "data-logo": logo || "none",
+      "data-logo-bg": bg ? "true" : "false",
+      style: bg ? "--token-logo: " + bg : null,
+    }, [
+      bg ? el("span", { class: "token-card-bg", ariaHidden: true }) : null,
+      bg ? el("span", { class: "token-card-scrim", ariaHidden: true }) : null,
       el("div", { class: "wallet-row-top" }, [
+        logoBadge(logo, symbol),
         el("strong", { class: "wallet-symbol" }, symbol),
         eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
       ]),
@@ -346,8 +420,27 @@ function renderPositions(data) {
     }
     const symA = position.a.native ? "XRP" : currencyLabel(position.a.currency)
     const symB = position.b.native ? "XRP" : currencyLabel(position.b.currency)
-    body.push(el("article", { class: "wallet-row", "data-pool": position.poolAccount }, [
-      el("div", { class: "wallet-row-top" }, [el("strong", { class: "wallet-symbol" }, symA + " / " + symB + " pool")]),
+    const logoA = assetLogo(position.a)
+    const logoB = assetLogo(position.b)
+    // Background uses the non-XRP side's logo when it has one, otherwise the other side.
+    const bgLogo = (!position.a.native && logoA) ? logoA : (!position.b.native && logoB) ? logoB : (logoA || logoB)
+    const bg = cssLogoUrl(bgLogo)
+    body.push(el("article", {
+      class: "wallet-row token-card" + (bg ? " has-logo-bg" : ""),
+      "data-pool": position.poolAccount,
+      "data-logo": bgLogo || "none",
+      "data-logo-bg": bg ? "true" : "false",
+      style: bg ? "--token-logo: " + bg : null,
+    }, [
+      bg ? el("span", { class: "token-card-bg", ariaHidden: true }) : null,
+      bg ? el("span", { class: "token-card-scrim", ariaHidden: true }) : null,
+      el("div", { class: "wallet-row-top" }, [
+        el("span", { class: "wallet-pair-logos", ariaHidden: true }, [
+          logoBadge(logoA, symA, "pair"),
+          logoBadge(logoB, symB, "pair overlap"),
+        ]),
+        el("strong", { class: "wallet-symbol" }, symA + " / " + symB + " pool"),
+      ]),
       el("p", { class: "wallet-issuer" }, ["Pool ", el("span", { class: "mono" }, shortAddress(position.poolAccount)), " ", copyButton(position.poolAccount, "Copy")]),
       el("dl", { class: "wallet-stats small" }, [
         el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
@@ -494,6 +587,7 @@ async function refresh() {
     const data = await loadAccount(address, networkId)
     if (seq !== state.seq) return
     state.data = data
+    resolveRemoteLogos(data)
   } catch (error) {
     if (seq !== state.seq) return
     state.data = null

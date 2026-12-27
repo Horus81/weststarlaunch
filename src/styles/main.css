@@ -764,3 +764,23 @@ pre, .toml {
 @media (min-width: 720px) {
   .wallet-stats { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); }
 }
+
+/* Token logos and full-card logo backgrounds on wallet.html */
+.wallet-token-logo { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; background: #0b1122; border: 2px solid color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); }
+.wallet-token-mono { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; font-weight: 600; font-size: 0.82rem; letter-spacing: 0.02em; color: var(--gold-bright); background: linear-gradient(160deg, #1d2a4d, #0b1122); border: 2px solid color-mix(in srgb, var(--gold) 55%, var(--line)); }
+.wallet-pair-logos { display: inline-flex; align-items: center; flex: 0 0 auto; }
+.wallet-pair-logos .overlap { margin-left: -12px; }
+.token-card { position: relative; overflow: hidden; isolation: isolate; }
+.token-card > :not(.token-card-bg):not(.token-card-scrim) { position: relative; z-index: 1; }
+.token-card-bg { position: absolute; inset: -8%; z-index: 0; background-image: var(--token-logo); background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 1; filter: saturate(1.2) brightness(1.2); transform: scale(1.02); pointer-events: none; }
+.token-card-scrim { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, rgba(7, 11, 24, 0.84) 0%, rgba(7, 11, 24, 0.7) 50%, rgba(7, 11, 24, 0.42) 100%); }
+.token-card.has-logo-bg { background: #0a0f20; border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.token-card.has-logo-bg .hint, .token-card.has-logo-bg .wallet-stats dt, .token-card.has-logo-bg .wallet-issuer { color: #dbe4f7; }
+.token-card.has-logo-bg .wallet-symbol, .token-card.has-logo-bg .wallet-stats dd { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+.token-card.has-logo-bg .wallet-balance { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+.token-card.has-logo-bg .btn.ghost { background: rgba(7, 11, 24, 0.72); }
+@media (min-width: 720px) {
+  .wallet-token-logo, .wallet-token-mono { width: 46px; height: 46px; }
+  .token-card-bg { opacity: 1; background-size: auto 165%; background-position: right center; }
+  .token-card-scrim { background: linear-gradient(90deg, rgba(7, 11, 24, 0.88) 0%, rgba(7, 11, 24, 0.74) 55%, rgba(7, 11, 24, 0.3) 80%, rgba(7, 11, 24, 0.18) 100%); }
+}

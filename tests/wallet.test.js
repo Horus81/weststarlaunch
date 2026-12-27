@@ -231,3 +231,71 @@ describe("wallet: site wiring", () => {
     }
   })
 })
+
+import {
+  KNOWN_LOGOS, cssLogoUrl, fetchRemoteLogo, knownLogo, logoFromXrplMeta, monogramText, safeLogoUrl, xrplMetaUrl,
+} from "../src/lib/wallet-logos.js"
+
+describe("wallet: token logos", () => {
+  it("uses the site's own logos for known ecosystem tokens, matched by issuer and currency", () => {
+    assert.equal(knownLogo(WSTAR, WSTAR_ISSUER), "./logos/wstar.png")
+    assert.equal(knownLogo("RCH", "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f"), "./logos/rch.jpg")
+    assert.equal(knownLogo("4D63436F79436F696E0000000000000000000000", "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF"), "./logos/mccoy.png")
+    assert.equal(knownLogo("534C484900000000000000000000000000000000", "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4"), "./logos/slhi.jpg")
+    assert.equal(knownLogo("524C555344000000000000000000000000000000", "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"), "./logos/rlusd.png")
+    assert.equal(knownLogo("XRP", "", true), "./logos/xrp.svg")
+    // Retired McCoyCoin issuer and copycat tickers do not get the ecosystem logo.
+    assert.equal(knownLogo("4D63436F79436F696E0000000000000000000000", "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3"), "")
+    assert.equal(knownLogo(WSTAR, DIST), "")
+    for (const item of KNOWN_LOGOS) assert.ok(existsSync(path.join(root, "public", item.logo.replace("./", ""))), item.logo)
+  })
+
+  it("only accepts https logo URLs (plus the site's own logo files)", () => {
+    assert.equal(safeLogoUrl("https://s1.xrplmeta.org/icon/C201DCB96B.png"), "https://s1.xrplmeta.org/icon/C201DCB96B.png")
+    assert.equal(safeLogoUrl("./logos/wstar.png"), "./logos/wstar.png")
+    assert.equal(safeLogoUrl("http://example.com/logo.png"), "")
+    assert.equal(safeLogoUrl("javascript:alert(1)"), "")
+    assert.equal(safeLogoUrl("data:image/png;base64,AAAA"), "")
+    assert.equal(safeLogoUrl("./logos/../../secret.png"), "")
+    assert.equal(safeLogoUrl(""), "")
+    assert.equal(cssLogoUrl("https://s1.xrplmeta.org/icon/A.png"), 'url("https://s1.xrplmeta.org/icon/A.png")')
+    assert.equal(cssLogoUrl("http://example.com/a.png"), "")
+  })
+
+  it("reads the icon from XRPLMeta v2 replies and builds the lookup URL", () => {
+    assert.equal(xrplMetaUrl("rch", "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f"), "https://s1.xrplmeta.org/v2/token/RCH:r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f")
+    assert.equal(logoFromXrplMeta({ meta: { token: { icon: "https://s1.xrplmeta.org/icon/A.png" } } }), "https://s1.xrplmeta.org/icon/A.png")
+    assert.equal(logoFromXrplMeta({ meta: { token: { icon: "http://insecure/A.png" }, issuer: { icon: "https://s1.xrplmeta.org/icon/B.png" } } }), "https://s1.xrplmeta.org/icon/B.png")
+    assert.equal(logoFromXrplMeta({}), "")
+  })
+
+  it("falls back to an empty logo when XRPLMeta fails", async () => {
+    const failing = async () => { throw new Error("offline") }
+    assert.equal(await fetchRemoteLogo("ZZZ", "rFailFailFailFailFailFailFailFailF", { fetchFn: failing }), "")
+    const notFound = async () => ({ ok: false, status: 404 })
+    assert.equal(await fetchRemoteLogo("YYY", "rNoneNoneNoneNoneNoneNoneNoneNoneN", { fetchFn: notFound }), "")
+    const ok = async () => ({ ok: true, json: async () => ({ meta: { token: { icon: "https://s1.xrplmeta.org/icon/C.png" } } }) })
+    assert.equal(await fetchRemoteLogo("XXX", "rOkOkOkOkOkOkOkOkOkOkOkOkOkOkOkOkO", { fetchFn: ok }), "https://s1.xrplmeta.org/icon/C.png")
+  })
+
+  it("makes a short monogram when a token has no logo", () => {
+    assert.equal(monogramText("RCH"), "RCH")
+    assert.equal(monogramText("McCoyCoin"), "MC")
+    assert.equal(monogramText(""), "?")
+  })
+
+  it("renders logo badges, monograms, and full-card logo backgrounds", () => {
+    const page = read("src/pages/wallet.js")
+    assert.match(page, /wallet-token-logo/)
+    assert.match(page, /wallet-token-mono/)
+    assert.match(page, /"data-logo": logo \|\| "none"/)
+    assert.match(page, /"data-logo-bg": bg \? "true" : "false"/)
+    assert.match(page, /token-card-bg/)
+    assert.match(page, /token-card-scrim/)
+    assert.match(page, /addEventListener\("error"/)
+    assert.match(page, /wallet-pair-logos/)
+    const css = read("src/styles/main.css")
+    assert.match(css, /\.token-card-bg \{[^}]*background-image: var\(--token-logo\)/)
+    assert.match(css, /\.token-card-scrim/)
+  })
+})
