@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const WEBSITE_ID = "bdef5c5c-7f40-4249-b68c-691ed4a3d8a1"
 const TAG = '<script defer src="https://cloud.umami.is/script.js" data-website-id="' + WEBSITE_ID + '"></script>'
 const PAGES = ["index.html", "order.html", "setup.html", "liquidity.html", "xpr.html", "learn.html",
-  "story.html", "faq.html", "swap.html", "verify.html", "owner-toml.html", "client-toml.html", "owner-hub.html"]
+  "story.html", "faq.html", "swap.html", "verify.html", "owner-toml.html", "client-toml.html", "owner-hub.html", "wallet.html"]
 
 describe("Umami Cloud analytics", () => {
   it("is configured in site.config.js", () => {

@@ -70,6 +70,7 @@ const clientLinks = [
   { label: "FAQ Page", url: SITE_URL + "/faq.html" },
   { label: "Liquidity Guide", url: SITE_URL + "/liquidity.html" },
   { label: "West Star Swap", url: SITE_URL + "/swap.html" },
+  { label: "West Star Wallet", note: "Read-only wallet dashboard: XRP and reserves, tokens, AMM liquidity, escrows, offers, and recent activity.", url: SITE_URL + "/wallet.html" },
 ].map((item) => ({ ...item, copy: item.url }))
 
 const jumps = [

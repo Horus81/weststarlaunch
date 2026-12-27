@@ -1,0 +1,609 @@
+import { siteConfig } from "../../site.config.js"
+import { copyText, el, field, fill, statusBox } from "../ui/dom.js"
+import { mountPage, setPageMeta } from "../ui/shell.js"
+import { connectProvider, disconnectProvider, readSession } from "../lib/sign.js"
+import { xamanKeyReady } from "../lib/xaman.js"
+import { getClient } from "../lib/ledger.js"
+import { getNetworkId, loadWallet } from "../lib/storage.js"
+import { NETWORKS } from "../lib/network.js"
+import {
+  USD_REFERENCE_POOLS, accountBadges, currencyLabel, ecosystemToken, escrowSummary, explorerAccountUrl, explorerTxUrl,
+  formatNumber, isLpLine, lpPosition, lpPositionLines, offerSummary, parseViewAddress, reserveBreakdown,
+  reservesFromServerInfo, shortAddress, summarizeTransaction, tokenLines, tokenXrpPriceFromAmm, xrpUsdFromStablePool,
+  formatShare,
+} from "../lib/wallet-dashboard.js"
+
+const main = mountPage("wallet")
+setPageMeta({
+  title: "West Star Wallet · " + siteConfig.siteName,
+  description: "Your read-only West Star Wallet: XRP and reserves, tokens, AMM liquidity, escrows, offers, and recent activity, live from the XRP Ledger.",
+})
+
+const PROVIDER_LABELS = { xaman: "Xaman", gemwallet: "GemWallet", crossmark: "Crossmark" }
+
+const state = {
+  session: null,
+  sessionChecked: false,
+  viewAddress: "",
+  viewError: "",
+  data: null,
+  loading: false,
+  loadError: "",
+  seq: 0,
+  connectError: "",
+  connecting: false,
+}
+let showAllIssued = false
+
+const addressInput = el("input", {
+  id: "wallet-view-address", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+  placeholder: "r...", inputmode: "text",
+})
+
+function activeAddress() {
+  return state.viewAddress || state.session?.account || ""
+}
+
+// ---- ledger reads ------------------------------------------------------------------------------
+async function request(client, command, params) {
+  const response = await client.request({ command, ...params })
+  return response.result
+}
+
+async function requestAll(client, command, params, key) {
+  const out = []
+  let marker
+  for (let page = 0; page < 20; page += 1) {
+    const result = await request(client, command, { ...params, ...(marker ? { marker } : {}) })
+    out.push(...(result[key] || []))
+    marker = result.marker
+    if (!marker) break
+  }
+  return out
+}
+
+async function safe(promise) {
+  try {
+    return await promise
+  } catch (error) {
+    return { __error: error?.data?.error || error?.message || "failed" }
+  }
+}
+
+// account_lines lists the counterparty. A negative balance means this account is the token issuer.
+function issuerOfLine(line, address) {
+  return Number(line.balance) < 0 ? address : line.account
+}
+// Price lookups use the same issuer rule as the holdings list.
+function issuerForPrice(line, address, issuedCurrencies) {
+  if (Number(line.balance) < 0) return address
+  if (Number(line.balance) === 0 && issuedCurrencies.has(String(line.currency).toUpperCase())) return address
+  return line.account
+}
+
+async function loadAccount(address, networkId) {
+  const client = await getClient(networkId)
+  const base = { account: address, ledger_index: "validated" }
+  const info = await safe(request(client, "account_info", base))
+  if (info.__error) {
+    if (info.__error === "actNotFound") return { address, networkId, notFound: true }
+    throw new Error("The XRP Ledger did not answer (" + info.__error + "). Try Refresh in a moment.")
+  }
+  const [serverInfo, lines, objects, txResult] = await Promise.all([
+    safe(request(client, "server_info", {})),
+    safe(requestAll(client, "account_lines", { ...base, limit: 400 }, "lines")),
+    safe(requestAll(client, "account_objects", { ...base, limit: 400 }, "account_objects")),
+    safe(request(client, "account_tx", { account: address, limit: 15, ledger_index_min: -1, ledger_index_max: -1, api_version: 2 })),
+  ])
+
+  const reserves = reservesFromServerInfo(serverInfo.__error ? null : serverInfo)
+  const breakdown = reserveBreakdown(info.account_data.Balance, info.account_data.OwnerCount, reserves)
+  const allLines = Array.isArray(lines) ? lines : []
+  const allObjects = Array.isArray(objects) ? objects : []
+
+  // AMM liquidity positions
+  const lpLines = lpPositionLines(allLines)
+  const positions = await Promise.all(lpLines.map(async (line) => {
+    const amm = await safe(request(client, "amm_info", { amm_account: line.account, ledger_index: "validated" }))
+    return { line, position: amm.__error ? null : lpPosition(line, amm) }
+  }))
+
+  // Token holdings and live XRP price from each token/XRP AMM pool
+  // When this account issued a token, its trust line balance is negative (or zero) and line.account is the holder.
+  // If any line of a currency is negative, this account issues that currency, so its zero-balance lines are holders too.
+  const issuedCurrencies = new Set(tokenLines(allLines).filter((line) => Number(line.balance) < 0).map((line) => String(line.currency).toUpperCase()))
+  const issuedHere = (line) => Number(line.balance) < 0 || (Number(line.balance) === 0 && issuedCurrencies.has(String(line.currency).toUpperCase()))
+  const tokens = tokenLines(allLines).map((line) => ({ ...line, issuerAddress: issuedHere(line) ? address : line.account, issuedByThisAccount: issuedHere(line) }))
+  tokens.sort((a, b) => Number(a.issuedByThisAccount) - Number(b.issuedByThisAccount) || Math.abs(Number(b.balance)) - Math.abs(Number(a.balance)))
+  const priced = await Promise.all(tokens.map(async (line) => {
+    const amm = await safe(request(client, "amm_info", {
+      asset: { currency: "XRP" },
+      asset2: { currency: line.currency, issuer: issuerForPrice(line, address, issuedCurrencies) },
+      ledger_index: "validated",
+    }))
+    const price = amm.__error ? null : tokenXrpPriceFromAmm(amm, line.currency, issuerForPrice(line, address, issuedCurrencies))
+    return { line, price }
+  }))
+
+  // Live XRP/USD from a stablecoin/XRP AMM pool (Mainnet only)
+  let usd = null
+  if (networkId === "mainnet") {
+    for (const ref of USD_REFERENCE_POOLS) {
+      const amm = await safe(request(client, "amm_info", {
+        asset: { currency: "XRP" },
+        asset2: { currency: ref.currency, issuer: ref.issuer },
+        ledger_index: "validated",
+      }))
+      const rate = amm.__error ? null : xrpUsdFromStablePool(amm)
+      if (rate) {
+        usd = { rate, symbol: ref.symbol }
+        break
+      }
+    }
+  }
+
+  const now = Date.now() / 1000
+  const escrows = allObjects.filter((o) => o.LedgerEntryType === "Escrow").map((o) => escrowSummary(o, address, now)).filter(Boolean)
+  escrows.sort((a, b) => (a.finishAfter ?? Infinity) - (b.finishAfter ?? Infinity))
+  const offers = allObjects.filter((o) => o.LedgerEntryType === "Offer").map((o) => offerSummary(o, address)).filter(Boolean)
+  const txs = txResult.__error ? null : (txResult.transactions || []).map((entry) => summarizeTransaction(entry, address))
+
+  return {
+    address,
+    networkId,
+    info,
+    breakdown,
+    linesError: Array.isArray(lines) ? "" : lines.__error,
+    objectsError: Array.isArray(objects) ? "" : objects.__error,
+    tokens: priced,
+    lpLineCount: (allLines.filter(isLpLine)).length,
+    positions,
+    usd,
+    escrows,
+    offers,
+    txs,
+    loadedAt: new Date(),
+  }
+}
+
+// ---- rendering helpers -------------------------------------------------------------------------
+function copyButton(text, label = "Copy") {
+  return el("button", { type: "button", class: "btn ghost wallet-mini", ariaLabel: label + " " + text, onClick: (event) => copyText(text, event.currentTarget) }, label)
+}
+
+function extLink(href, label, cls = "text-link") {
+  return el("a", { class: cls, href, target: "_blank", rel: "noopener noreferrer" }, label)
+}
+
+function usdText(xrpValue, usd) {
+  if (!usd || !Number.isFinite(xrpValue)) return ""
+  return "≈ $" + (xrpValue * usd.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function sectionHead(title, links = []) {
+  return el("div", { class: "wallet-section-head" }, [
+    el("h2", {}, title),
+    links.length ? el("div", { class: "wallet-links" }, links) : null,
+  ])
+}
+
+// ---- sections ----------------------------------------------------------------------------------
+function renderConnectCard() {
+  const network = NETWORKS[getNetworkId()]
+  const session = state.session
+  const mismatch = session?.networkId && session.networkId !== network.id
+  const actions = []
+  if (session) {
+    actions.push(el("button", { type: "button", class: "btn ghost", onClick: disconnect }, "Disconnect on this site"))
+    if (state.viewAddress && state.viewAddress !== session.account) {
+      actions.push(el("button", { type: "button", class: "btn primary", onClick: () => showConnected() }, "Back to my connected wallet"))
+    }
+  } else {
+    actions.push(el("button", {
+      type: "button", class: "btn primary", disabled: !xamanKeyReady() || state.connecting,
+      onClick: () => connect("xaman"),
+    }, state.connecting ? "Waiting for Xaman…" : "Connect Xaman"))
+    actions.push(el("button", { type: "button", class: "btn ghost", disabled: state.connecting, onClick: () => connect("gemwallet") }, "GemWallet"))
+    actions.push(el("button", { type: "button", class: "btn ghost", disabled: state.connecting, onClick: () => connect("crossmark") }, "Crossmark"))
+  }
+
+  const viewButton = el("button", { type: "button", class: "btn primary", onClick: submitView }, "View address")
+  const clearButton = state.viewAddress
+    ? el("button", { type: "button", class: "btn ghost", onClick: () => { addressInput.value = ""; showConnected() } }, "Clear lookup")
+    : null
+
+  return el("section", { class: "card wallet-connect", id: "wallet-connect" }, [
+    el("h2", {}, "Your wallet"),
+    !state.sessionChecked
+      ? statusBox("wait", "Checking for a connected wallet…", "")
+      : session
+        ? statusBox("ok", "Connected with " + (PROVIDER_LABELS[session.provider] || "your wallet"), session.account)
+        : statusBox("wait", "Not connected", "Connect Xaman to load your wallet automatically, or look up any public address below."),
+    mismatch ? statusBox("bad", "Different network", "Your wallet says " + session.networkId + ". The toggle above is " + network.label + ".") : null,
+    state.connectError ? statusBox("bad", "Could not connect", state.connectError) : null,
+    el("div", { class: "actions wallet-actions" }, actions),
+    el("form", { class: "wallet-view-form", onSubmit: (event) => { event.preventDefault(); submitView() } }, [
+      field("View any address (read-only)", addressInput, "Paste any public r-address, like an issuer or distribution wallet. No sign-in needed. Never paste a secret seed or secret numbers."),
+      state.viewError ? el("p", { class: "form-error", role: "alert" }, state.viewError) : null,
+      el("div", { class: "actions wallet-actions" }, [viewButton, clearButton]),
+    ]),
+  ])
+}
+
+function renderOverview(data) {
+  const networkId = data.networkId
+  const b = data.breakdown
+  const accountData = data.info.account_data
+  const badges = accountBadges(accountData, data.info.account_flags)
+  const viewing = state.viewAddress && state.viewAddress === data.address
+  const connected = state.session?.account === data.address
+  const label = connected && !viewing ? "Your connected wallet" : viewing ? "Viewing address (read-only)" : "Account"
+  return el("section", { class: "card", id: "wallet-overview" }, [
+    sectionHead("Account Overview"),
+    el("p", { class: "kicker" }, label + " · " + NETWORKS[networkId].label),
+    el("p", { class: "wallet-address mono", id: "wallet-address" }, data.address),
+    el("div", { class: "actions wallet-actions" }, [
+      copyButton(data.address, "Copy address"),
+      el("button", { type: "button", class: "btn ghost", onClick: () => refresh() }, "Refresh"),
+      extLink(explorerAccountUrl(data.address, networkId), "View on XRPL explorer ↗", "btn ghost"),
+    ]),
+    el("dl", { class: "wallet-stats", id: "wallet-xrp-stats" }, [
+      el("dt", {}, "Total XRP"), el("dd", {}, formatNumber(b.totalXrp) + " XRP"),
+      el("dt", {}, "Spendable XRP"), el("dd", {}, formatNumber(b.spendableXrp) + " XRP"),
+      el("dt", {}, "Locked reserve"), el("dd", {}, formatNumber(b.lockedXrp) + " XRP"),
+    ]),
+    el("p", { class: "hint" }, "Locked reserve = base reserve " + formatNumber(b.baseXrp) + " XRP + owner reserve " + formatNumber(b.ownerXrp) +
+      " XRP × " + b.ownerCount + " owned object" + (b.ownerCount === 1 ? "" : "s") + " (" + formatNumber(b.ownerReserveXrp) + " XRP). " +
+      (b.source === "ledger" ? "Reserve amounts read live from the ledger." : "The ledger reserve was unavailable, so the standard 1 XRP base + 0.2 XRP per object is used.")),
+    usdText(b.totalXrp, data.usd) ? el("p", { class: "hint" }, "Total XRP " + usdText(b.totalXrp, data.usd) + " at the live " + data.usd.symbol + "/XRP AMM rate.") : null,
+    el("h3", {}, "Account status"),
+    badges.length
+      ? el("ul", { class: "wallet-badges", id: "wallet-badges" }, badges.map((badge) => el("li", { class: "wallet-badge " + badge.tone, title: badge.note }, badge.label)))
+      : el("p", { class: "hint", id: "wallet-badges" }, "No special account flags are set."),
+    badges.length ? el("ul", { class: "plain hint wallet-badge-notes" }, badges.map((badge) => el("li", {}, [el("strong", {}, badge.label + ": "), badge.note]))) : null,
+    accountData.Domain ? el("p", { class: "hint" }, "Domain on the ledger: " + decodeDomain(accountData.Domain)) : null,
+    el("p", { class: "hint" }, "Updated " + data.loadedAt.toLocaleTimeString("en-US") + " from validated ledger " + (data.info.ledger_index ?? "") + "."),
+  ])
+}
+
+function decodeDomain(hex) {
+  try {
+    const bytes = String(hex).match(/.{1,2}/g) || []
+    return new TextDecoder().decode(new Uint8Array(bytes.map((byte) => parseInt(byte, 16))))
+  } catch {
+    return hex
+  }
+}
+
+function renderTokens(data) {
+  const rows = data.tokens
+  const body = []
+  if (data.linesError) body.push(statusBox("bad", "Could not load trust lines", "The ledger did not answer. Tap Refresh."))
+  else if (!rows.length) body.push(el("p", { class: "hint" }, "This account has no token trust lines."))
+  const held = rows.filter(({ line }) => !line.issuedByThisAccount)
+  const issued = rows.filter(({ line }) => line.issuedByThisAccount)
+  if (!data.linesError && rows.length && !held.length) body.push(el("p", { class: "hint" }, "This account holds no tokens from other issuers."))
+  for (const { line, price } of held) body.push(tokenRow(line, price, data, false))
+  if (issued.length) {
+    body.push(el("h3", {}, "Issued by this account (" + issued.length + " holder trust line" + (issued.length === 1 ? "" : "s") + ")"))
+    body.push(el("p", { class: "hint" }, "This account is the issuer of these tokens. Each line is one holder, and the amount is what that holder holds."))
+    const shown = issued.slice(0, showAllIssued ? issued.length : 10)
+    for (const { line, price } of shown) body.push(tokenRow(line, price, data, true))
+    if (issued.length > 10) {
+      body.push(el("div", { class: "actions wallet-actions" }, [
+        el("button", { type: "button", class: "btn ghost", onClick: () => { showAllIssued = !showAllIssued; render() } }, showAllIssued ? "Show fewer" : "Show all " + issued.length + " holder lines"),
+      ]))
+    }
+  }
+  return el("section", { class: "card", id: "wallet-tokens" }, [
+    sectionHead("Token Holdings", [el("a", { class: "text-link", href: "./swap.html" }, "West Star Swap →")]),
+    el("p", { class: "hint" }, "Every token trust line on this account, live from the ledger. Values are spot estimates from live AMM pools and ignore trading fees and slippage."),
+    ...body,
+  ])
+}
+
+function tokenRow(line, price, data, issuedByThisAccount) {
+    const balance = issuedByThisAccount ? Math.abs(Number(line.balance)) : Number(line.balance)
+    const eco = ecosystemToken(line.currency, line.issuerAddress)
+    const symbol = eco ? eco.symbol : currencyLabel(line.currency)
+    const valueXrp = price && balance > 0 ? balance * price.priceXrp : null
+    return el("article", { class: "wallet-row" + (eco ? " ecosystem" : ""), "data-token": symbol }, [
+      el("div", { class: "wallet-row-top" }, [
+        el("strong", { class: "wallet-symbol" }, symbol),
+        eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
+      ]),
+      eco ? el("p", { class: "hint" }, eco.name) : null,
+      el("p", { class: "wallet-balance" }, formatNumber(balance) + " " + symbol),
+      issuedByThisAccount
+        ? el("p", { class: "wallet-issuer" }, ["Holder ", el("span", { class: "mono" }, shortAddress(line.account)), " ", copyButton(line.account, "Copy")])
+        : el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(line.issuerAddress)), " ", copyButton(line.issuerAddress, "Copy")]),
+      el("dl", { class: "wallet-stats small" }, [
+        el("dt", {}, "Est. value (XRP)"),
+        el("dd", {}, valueXrp == null ? "—" : "≈ " + formatNumber(valueXrp) + " XRP"),
+        el("dt", {}, "Est. value (USD)"),
+        el("dd", {}, valueXrp != null && data.usd ? usdText(valueXrp, data.usd) : "—"),
+      ]),
+      price
+        ? el("p", { class: "hint" }, "Live on-chain AMM estimate: 1 " + symbol + " ≈ " + formatNumber(price.priceXrp, 8) + " XRP in the " + symbol + "/XRP pool.")
+        : el("p", { class: "hint" }, "No " + symbol + "/XRP AMM pool found, so there is no live price."),
+      el("div", { class: "actions wallet-actions" }, [
+        el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+      ]),
+    ])
+}
+
+function renderPositions(data) {
+  const body = []
+  if (!data.positions.length) body.push(el("p", { class: "hint" }, "This account has no AMM liquidity positions."))
+  for (const { line, position } of data.positions) {
+    if (!position) {
+      body.push(el("article", { class: "wallet-row" }, [
+        el("strong", {}, "LP tokens in pool " + shortAddress(line.account)),
+        el("p", {}, formatNumber(line.balance) + " LP tokens"),
+        el("p", { class: "hint" }, "The pool details could not be loaded right now. Tap Refresh."),
+      ]))
+      continue
+    }
+    const symA = position.a.native ? "XRP" : currencyLabel(position.a.currency)
+    const symB = position.b.native ? "XRP" : currencyLabel(position.b.currency)
+    body.push(el("article", { class: "wallet-row", "data-pool": position.poolAccount }, [
+      el("div", { class: "wallet-row-top" }, [el("strong", { class: "wallet-symbol" }, symA + " / " + symB + " pool")]),
+      el("p", { class: "wallet-issuer" }, ["Pool ", el("span", { class: "mono" }, shortAddress(position.poolAccount)), " ", copyButton(position.poolAccount, "Copy")]),
+      el("dl", { class: "wallet-stats small" }, [
+        el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
+        el("dt", {}, "Your " + symA), el("dd", {}, formatNumber(position.amountA) + " " + symA),
+        el("dt", {}, "Your " + symB), el("dd", {}, formatNumber(position.amountB) + " " + symB),
+        el("dt", {}, "Your LP tokens"), el("dd", {}, formatNumber(position.lpBalance)),
+        el("dt", {}, "Pool " + symA), el("dd", {}, formatNumber(position.a.value) + " " + symA),
+        el("dt", {}, "Pool " + symB), el("dd", {}, formatNumber(position.b.value) + " " + symB),
+        el("dt", {}, "Trading fee"), el("dd", {}, position.feeText),
+      ]),
+    ]))
+  }
+  return el("section", { class: "card", id: "wallet-amm" }, [
+    sectionHead("AMM Liquidity Positions", [
+      el("a", { class: "text-link", href: "./liquidity.html" }, "Liquidity guide →"),
+      el("a", { class: "text-link", href: "./swap.html" }, "Pools on West Star Swap →"),
+    ]),
+    el("p", { class: "hint" }, "Your share of each AMM pool, and the underlying tokens that share is worth right now."),
+    ...body,
+  ])
+}
+
+function renderEscrowsOffers(data) {
+  const body = []
+  if (data.objectsError) body.push(statusBox("bad", "Could not load escrows and offers", "The ledger did not answer. Tap Refresh."))
+  body.push(el("h3", {}, "Escrows (" + data.escrows.length + ")"))
+  if (!data.escrows.length && !data.objectsError) body.push(el("p", { class: "hint" }, "No active escrows."))
+  for (const escrow of data.escrows) {
+    const symbol = escrow.symbol
+    body.push(el("article", { class: "wallet-row", "data-escrow": escrow.sequence ?? "" }, [
+      el("div", { class: "wallet-row-top" }, [
+        el("strong", { class: "wallet-symbol" }, escrow.amountText),
+        escrow.selfEscrow ? el("span", { class: "wallet-badge info" }, "Self-escrow") : null,
+        escrow.owner !== data.address ? el("span", { class: "wallet-badge info" }, "Token escrow from another account") : null,
+      ]),
+      escrow.owner !== data.address ? el("p", { class: "hint" }, ["Created by ", el("span", { class: "mono" }, shortAddress(escrow.owner)), ". The ledger lists token escrows on the token issuer's account too."]) : null,
+      el("dl", { class: "wallet-stats small" }, [
+        el("dt", {}, "Destination"), el("dd", {}, [el("span", { class: "mono" }, shortAddress(escrow.destination)), escrow.selfEscrow ? " (itself)" : ""]),
+        escrow.issuer && !escrow.amount?.mpt ? el("dt", {}, symbol + " issuer") : null,
+        escrow.issuer && !escrow.amount?.mpt ? el("dd", { class: "mono" }, shortAddress(escrow.issuer)) : null,
+        el("dt", {}, "Unlocks"), el("dd", {}, escrow.finishText),
+        escrow.cancelText ? el("dt", {}, "Cancel after") : null,
+        escrow.cancelText ? el("dd", {}, escrow.cancelText) : null,
+        escrow.sequence != null ? el("dt", {}, "Escrow sequence") : null,
+        escrow.sequence != null ? el("dd", {}, String(escrow.sequence)) : null,
+        el("dt", {}, "Status"), el("dd", { class: escrow.ready ? "wallet-ready" : "" }, escrow.status),
+      ]),
+      escrow.condition ? el("p", { class: "hint" }, "This escrow also has a crypto-condition.") : null,
+    ]))
+  }
+  body.push(el("h3", {}, "Open DEX offers (" + data.offers.length + ")"))
+  if (!data.offers.length && !data.objectsError) body.push(el("p", { class: "hint" }, "No open DEX offers."))
+  for (const offer of data.offers) {
+    body.push(el("article", { class: "wallet-row" }, [
+      el("dl", { class: "wallet-stats small" }, [
+        el("dt", {}, "Offering (sells)"), el("dd", {}, offer.getsText),
+        el("dt", {}, "Asking (wants)"), el("dd", {}, offer.paysText),
+        el("dt", {}, "Implied price"), el("dd", {}, offer.priceText),
+        offer.expirationText ? el("dt", {}, "Expires") : null,
+        offer.expirationText ? el("dd", {}, offer.expirationText) : null,
+      ]),
+    ]))
+  }
+  return el("section", { class: "card", id: "wallet-escrows" }, [
+    sectionHead("Active Escrows & Open DEX Offers"),
+    ...body,
+  ])
+}
+
+function renderActivity(data) {
+  const body = []
+  if (data.txs == null) body.push(statusBox("bad", "Could not load recent activity", "The ledger did not answer. Tap Refresh."))
+  else if (!data.txs.length) body.push(el("p", { class: "hint" }, "No transactions found for this account."))
+  else {
+    body.push(el("ul", { class: "wallet-activity" }, data.txs.map((tx) => el("li", { class: "wallet-tx" }, [
+      el("div", { class: "wallet-row-top" }, [
+        el("strong", {}, tx.type),
+        el("span", { class: "wallet-badge " + (tx.success ? "ok" : "bad") }, tx.result || "unknown"),
+      ]),
+      el("p", {}, tx.summary),
+      el("p", { class: "hint" }, [
+        tx.dateText + " · ",
+        tx.hash ? extLink(explorerTxUrl(tx.hash, data.networkId), "Explorer ↗") : null,
+      ]),
+    ]))))
+  }
+  return el("section", { class: "card", id: "wallet-activity" }, [
+    sectionHead("Recent Account Activity"),
+    el("p", { class: "hint" }, "The last 15 validated transactions on this account."),
+    ...body,
+  ])
+}
+
+function render() {
+  const address = activeAddress()
+  const nodes = [
+    el("section", { class: "page-intro" }, [
+      el("p", { class: "kicker" }, "West Star Wallet"),
+      el("h1", {}, "Your wallet, right here on West Star Launch"),
+      el("p", { class: "wallet-readonly", role: "note" }, "Read-only ledger view — West Star Launch never sees your keys. Xaman only opens when you sign a transaction."),
+      el("p", {}, "See your XRP and reserves, tokens, AMM liquidity, escrows, open offers, and recent activity, all live from the XRP Ledger. If you already connected Xaman on another West Star Launch page, your wallet loads here automatically."),
+    ]),
+    renderConnectCard(),
+  ]
+  if (!address) {
+    if (state.sessionChecked) nodes.push(el("section", { class: "card" }, [el("p", {}, "Connect a wallet or enter a public address to see the dashboard.")]))
+  } else if (state.loading && !state.data) {
+    nodes.push(el("section", { class: "card" }, [statusBox("wait", "Loading live ledger data…", shortAddress(address))]))
+  } else if (state.loadError) {
+    nodes.push(el("section", { class: "card" }, [
+      statusBox("bad", "Could not load this account", state.loadError),
+      el("div", { class: "actions wallet-actions" }, [el("button", { type: "button", class: "btn ghost", onClick: () => refresh() }, "Refresh")]),
+    ]))
+  } else if (state.data?.notFound) {
+    nodes.push(el("section", { class: "card", id: "wallet-overview" }, [
+      el("p", { class: "wallet-address mono" }, state.data.address),
+      statusBox("wait", "Not activated on " + NETWORKS[state.data.networkId].label, "The ledger has no account for this address on this network. It may not be funded yet, or it may live on the other network (check the toggle above)."),
+    ]))
+  } else if (state.data) {
+    if (state.loading) nodes.push(el("p", { class: "hint", role: "status" }, "Refreshing…"))
+    nodes.push(renderOverview(state.data), renderTokens(state.data), renderPositions(state.data), renderEscrowsOffers(state.data), renderActivity(state.data))
+    if (state.data.usd) {
+      nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XRP ≈ $" + state.data.usd.rate.toFixed(4) + " from the live " + state.data.usd.symbol + "/XRP AMM pool on Mainnet (" + state.data.usd.symbol + " treated as $1)."))
+    }
+  }
+  fill(main, nodes)
+}
+
+// ---- actions -----------------------------------------------------------------------------------
+async function refresh() {
+  const address = activeAddress()
+  const networkId = getNetworkId()
+  const seq = ++state.seq
+  if (!address) {
+    state.data = null
+    state.loading = false
+    render()
+    return
+  }
+  state.loading = true
+  state.loadError = ""
+  render()
+  try {
+    const data = await loadAccount(address, networkId)
+    if (seq !== state.seq) return
+    state.data = data
+  } catch (error) {
+    if (seq !== state.seq) return
+    state.data = null
+    state.loadError = error?.message || "The XRP Ledger did not answer."
+  }
+  state.loading = false
+  render()
+}
+
+function setUrlAddress(address) {
+  try {
+    const url = new URL(location.href)
+    if (address) url.searchParams.set("address", address)
+    else url.searchParams.delete("address")
+    history.replaceState(null, "", url.pathname + url.search + url.hash)
+  } catch {}
+}
+
+function submitView() {
+  const parsed = parseViewAddress(addressInput.value)
+  if (!parsed.ok) {
+    state.viewError = parsed.error
+    if (parsed.rejectedSecret) addressInput.value = ""
+    render()
+    document.getElementById("wallet-view-address")?.focus()
+    return
+  }
+  state.viewError = ""
+  state.viewAddress = parsed.address
+  addressInput.value = parsed.address
+  state.data = null
+  setUrlAddress(parsed.address)
+  refresh()
+}
+
+function showConnected() {
+  state.viewAddress = ""
+  state.viewError = ""
+  state.data = null
+  setUrlAddress("")
+  refresh()
+}
+
+async function connect(provider) {
+  state.connecting = true
+  state.connectError = ""
+  render()
+  try {
+    const session = await connectProvider(provider)
+    state.session = session?.account ? session : null
+    state.viewAddress = ""
+    setUrlAddress("")
+  } catch (error) {
+    if (!/redirect|authorize/i.test(error?.message || "")) state.connectError = error?.message || "The wallet did not connect."
+  }
+  state.connecting = false
+  state.sessionChecked = true
+  state.data = null
+  refresh()
+}
+
+async function disconnect() {
+  await disconnectProvider()
+  state.session = null
+  state.data = null
+  refresh()
+}
+
+render()
+
+const initial = new URLSearchParams(location.search).get("address")
+if (initial) {
+  const parsed = parseViewAddress(initial)
+  if (parsed.ok) {
+    state.viewAddress = parsed.address
+    addressInput.value = parsed.address
+  } else {
+    state.viewError = parsed.error
+    setUrlAddress("")
+  }
+}
+
+// GemWallet / Crossmark sessions are saved in this site's storage and can be read right away.
+const storedWallet = loadWallet()
+if (storedWallet?.account && storedWallet.provider !== "xaman") state.session = storedWallet
+
+// Start the read-only lookup right away instead of waiting on the Xaman session check.
+if (state.viewAddress || state.session) refresh()
+
+// The Xaman SDK's session check can stay pending when no Xaman wallet is signed in, so never let it
+// block the page: after a few seconds show "Not connected", and still pick up the session if it
+// answers later. A wallet already connected through Xaman on another page answers quickly.
+let sessionSettled = false
+function applySession(found, checked) {
+  const before = activeAddress()
+  if (found?.account) state.session = found
+  else if (checked && state.session?.provider === "xaman") state.session = null
+  if (checked) state.sessionChecked = true
+  if (activeAddress() !== before || checked) refresh()
+  else render()
+}
+const sessionTimer = setTimeout(() => {
+  if (!sessionSettled) applySession(null, true)
+}, 4000)
+readSession().then((found) => {
+  sessionSettled = true
+  clearTimeout(sessionTimer)
+  applySession(found?.account ? found : null, true)
+}).catch(() => {
+  sessionSettled = true
+  clearTimeout(sessionTimer)
+  applySession(null, true)
+})

@@ -19,6 +19,10 @@ const pages = {
     title: `Setup · ${siteConfig.siteName}`,
     description: `Guided XRPL token setup from ${siteConfig.siteName}. Each step is signed in your wallet.`,
   },
+  "wallet.html": {
+    title: `West Star Wallet · ${siteConfig.siteName}`,
+    description: "Your read-only West Star Wallet: XRP and reserves, tokens, AMM liquidity, escrows, offers, and recent activity, live from the XRP Ledger.",
+  },
   "liquidity.html": {
     title: `Liquidity · ${siteConfig.siteName}`,
     description: `Learn the XRPL AMM, then sign a token/XRP pool in your own wallet.`,

@@ -1,0 +1,233 @@
+import { describe, it } from "node:test"
+import assert from "node:assert/strict"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import {
+  accountBadges, currencyLabel, ecosystemToken, escrowSummary, feePercentText, isLpLine, lpPosition, lpPositionLines,
+  offerSummary, parseViewAddress, reserveBreakdown, reservesFromServerInfo, summarizeTransaction, tokenLines,
+  tokenXrpPriceFromAmm, xrpUsdFromStablePool,
+} from "../src/lib/wallet-dashboard.js"
+import { dateToRippleTime } from "../src/lib/escrow.js"
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const read = (file) => readFileSync(path.join(root, file), "utf8")
+
+const WSTAR = "5753544152000000000000000000000000000000"
+const WSTAR_ISSUER = "rMa2PsPrPp7bs4XVtVjbgCvNVvLXDqwkgw"
+const DIST = "rBYHA8stoht12YwogvDLzQTuQVR7gRfDaN"
+const POOL = "rNCBSdk981rTmqDkKDHWXJonZ7MfvmZbuB"
+
+describe("wallet: currency decoding and LP detection", () => {
+  it("decodes 40-character hex currency codes", () => {
+    assert.equal(currencyLabel(WSTAR), "WSTAR")
+    assert.equal(currencyLabel("4D63436F79436F696E0000000000000000000000"), "McCoyCoin")
+    assert.equal(currencyLabel("524C555344000000000000000000000000000000"), "RLUSD")
+    assert.equal(currencyLabel("RCH"), "RCH")
+    assert.equal(currencyLabel("USD"), "USD")
+  })
+
+  it("detects AMM LP token lines (hex starting with 03) and separates holdings", () => {
+    const lp = { account: POOL, currency: "036A1C0EC53811CFB04A55173E3090A6F9F78067", balance: "59160797.83099615" }
+    const wstar = { account: WSTAR_ISSUER, currency: WSTAR, balance: "2000000" }
+    const emptyLp = { account: "rOther", currency: "03AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", balance: "0" }
+    assert.equal(isLpLine(lp), true)
+    assert.equal(isLpLine(wstar), false)
+    assert.deepEqual(lpPositionLines([lp, wstar, emptyLp]), [lp])
+    assert.deepEqual(tokenLines([lp, wstar, emptyLp]), [wstar])
+  })
+
+  it("highlights only ecosystem tokens from the right issuer", () => {
+    assert.equal(ecosystemToken(WSTAR, WSTAR_ISSUER)?.symbol, "WSTAR")
+    assert.equal(ecosystemToken("RCH", "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f")?.symbol, "RCH")
+    assert.equal(ecosystemToken("4D63436F79436F696E0000000000000000000000", "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF")?.symbol, "McCoyCoin")
+    // Retired McCoyCoin issuer is never highlighted.
+    assert.equal(ecosystemToken("4D63436F79436F696E0000000000000000000000", "rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3"), null)
+    // Copycat ticker from another issuer is not highlighted.
+    assert.equal(ecosystemToken(WSTAR, DIST), null)
+  })
+})
+
+describe("wallet: AMM share, fee and price math", () => {
+  const amm = {
+    amm: {
+      account: POOL,
+      amount: "740255958",
+      amount2: { currency: WSTAR, issuer: WSTAR_ISSUER, value: "4765455.836423721" },
+      lp_token: { currency: "036A1C0EC53811CFB04A55173E3090A6F9F78067", issuer: POOL, value: "59160797.83099615" },
+      trading_fee: 1000,
+    },
+  }
+
+  it("computes pool share, underlying amounts and fee", () => {
+    const line = { account: POOL, currency: "036A1C0EC53811CFB04A55173E3090A6F9F78067", balance: "59160797.83099615" }
+    const pos = lpPosition(line, amm)
+    assert.ok(Math.abs(pos.share - 1) < 1e-12)
+    assert.ok(Math.abs(pos.amountA - 740.255958) < 1e-6)
+    assert.ok(Math.abs(pos.amountB - 4765455.836423721) < 1e-6)
+    assert.equal(pos.feeText, "1.00%")
+    const half = lpPosition({ ...line, balance: String(59160797.83099615 / 2) }, amm)
+    assert.ok(Math.abs(half.sharePercent - 50) < 1e-9)
+    assert.ok(Math.abs(half.amountA - 370.127979) < 1e-6)
+  })
+
+  it("formats trading fees", () => {
+    assert.equal(feePercentText(1000), "1.00%")
+    assert.equal(feePercentText(750), "0.75%")
+    assert.equal(feePercentText(0), "0.00%")
+  })
+
+  it("reads a token price in XRP from the token/XRP pool", () => {
+    const price = tokenXrpPriceFromAmm(amm, WSTAR, WSTAR_ISSUER)
+    assert.ok(Math.abs(price.priceXrp - 740.255958 / 4765455.836423721) < 1e-15)
+    assert.equal(tokenXrpPriceFromAmm({ error: "actNotFound" }, WSTAR, WSTAR_ISSUER), null)
+    assert.equal(tokenXrpPriceFromAmm(amm, "RCH", WSTAR_ISSUER), null)
+  })
+
+  it("reads XRP/USD from a stablecoin pool", () => {
+    const stable = { amm: { amount: "1000000000", amount2: { currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", value: "2500" } } }
+    assert.equal(xrpUsdFromStablePool(stable), 2.5)
+    assert.equal(xrpUsdFromStablePool({ error: "actNotFound" }), null)
+  })
+})
+
+describe("wallet: reserves", () => {
+  it("reads live reserves from server_info and falls back to 1 / 0.2", () => {
+    assert.deepEqual(reservesFromServerInfo({ info: { validated_ledger: { reserve_base_xrp: 1, reserve_inc_xrp: 0.2 } } }), { baseXrp: 1, ownerXrp: 0.2, source: "ledger" })
+    assert.deepEqual(reservesFromServerInfo({ info: { validated_ledger: { reserve_base: 1000000, reserve_inc: 200000 } } }), { baseXrp: 1, ownerXrp: 0.2, source: "ledger" })
+    assert.deepEqual(reservesFromServerInfo(null), { baseXrp: 1, ownerXrp: 0.2, source: "fallback" })
+  })
+
+  it("splits total, locked reserve and spendable XRP", () => {
+    const b = reserveBreakdown("6799959", 6, { baseXrp: 1, ownerXrp: 0.2, source: "ledger" })
+    assert.ok(Math.abs(b.totalXrp - 6.799959) < 1e-9)
+    assert.ok(Math.abs(b.lockedXrp - 2.2) < 1e-9)
+    assert.ok(Math.abs(b.spendableXrp - 4.599959) < 1e-9)
+    assert.equal(b.ownerCount, 6)
+    const low = reserveBreakdown("500000", 0, { baseXrp: 1, ownerXrp: 0.2 })
+    assert.equal(low.spendableXrp, 0)
+  })
+})
+
+describe("wallet: escrows and offers", () => {
+  it("decodes Ripple-epoch unlock dates", () => {
+    const finishAfter = dateToRippleTime(new Date("2027-06-22T17:00:00Z"))
+    assert.equal(finishAfter, 866998800)
+    const escrow = escrowSummary({
+      LedgerEntryType: "Escrow", Account: DIST, Destination: DIST, Sequence: 108916573,
+      Amount: { currency: WSTAR, issuer: WSTAR_ISSUER, value: "750000" }, FinishAfter: finishAfter,
+    }, DIST, Date.parse("2026-12-27T08:00:00Z") / 1000)
+    assert.equal(escrow.finishDate.toISOString(), "2027-06-22T17:00:00.000Z")
+    assert.equal(escrow.selfEscrow, true)
+    assert.equal(escrow.amountText, "750,000 WSTAR")
+    assert.equal(escrow.ready, false)
+    assert.match(escrow.status, /Locked/)
+    const later = escrowSummary({ LedgerEntryType: "Escrow", Account: DIST, Destination: DIST, Amount: "5000000", FinishAfter: finishAfter }, DIST, Date.parse("2027-07-01T00:00:00Z") / 1000)
+    assert.equal(later.ready, true)
+    assert.equal(later.amountText, "5 XRP")
+    assert.match(later.status, /Ready for EscrowFinish/)
+  })
+
+  it("summarizes open offers with implied price", () => {
+    const offer = offerSummary({ LedgerEntryType: "Offer", Account: DIST, TakerGets: "10000000", TakerPays: { currency: WSTAR, issuer: WSTAR_ISSUER, value: "5000" } }, DIST)
+    assert.equal(offer.getsText, "10 XRP")
+    assert.equal(offer.paysText, "5,000 WSTAR")
+    assert.equal(offer.price, 500)
+  })
+})
+
+describe("wallet: account badges", () => {
+  it("detects a blackholed issuer and its flags", () => {
+    const badges = accountBadges(
+      { Flags: 1083244544, RegularKey: "rrrrrrrrrrrrrrrrrrrrBZbvji" },
+      { disableMasterKey: true, allowTrustLineLocking: true, defaultRipple: true, allowTrustLineClawback: false, noFreeze: false },
+    ).map((b) => b.label)
+    assert.ok(badges.includes("Blackholed"))
+    assert.ok(badges.includes("DefaultRipple"))
+    assert.ok(badges.includes("AllowTrustLineLocking"))
+    assert.ok(!badges.includes("Clawback Enabled"))
+    assert.ok(!badges.includes("Regular Key Set"))
+  })
+
+  it("detects blackhole from raw Flags when account_flags is missing, and DisableMaster without the lock key", () => {
+    const raw = accountBadges({ Flags: (0x00100000 | 0x80000000 | 0x00200000) >>> 0 }).map((b) => b.label)
+    assert.ok(raw.includes("Blackholed"))
+    assert.ok(raw.includes("Clawback Enabled"))
+    assert.ok(raw.includes("NoFreeze"))
+    const other = accountBadges({ Flags: 0x00100000, RegularKey: DIST }).map((b) => b.label)
+    assert.ok(!other.includes("Blackholed"))
+    assert.ok(other.includes("Master Key Disabled"))
+    assert.deepEqual(accountBadges({ Flags: 0 }), [])
+  })
+})
+
+describe("wallet: view-only address input", () => {
+  it("accepts public r-addresses", () => {
+    assert.deepEqual(parseViewAddress(" " + DIST + " "), { ok: true, address: DIST })
+  })
+
+  it("refuses secret seeds, secret numbers and private keys", () => {
+    for (const secret of [
+      "snoPBrXtMeMyMHUVTgbuqAfg1SUTb",
+      "123456 123456 123456 123456 123456 123456 123456 123456",
+      "0x" + "a".repeat(64),
+    ]) {
+      const result = parseViewAddress(secret)
+      assert.equal(result.ok, false, secret)
+      assert.equal(result.rejectedSecret, true, secret)
+    }
+    assert.equal(parseViewAddress("").ok, false)
+    assert.equal(parseViewAddress("rNotAnAddress").ok, false)
+  })
+})
+
+describe("wallet: activity summaries", () => {
+  it("summarizes API v2 account_tx entries in plain English", () => {
+    const payment = summarizeTransaction({
+      tx: { TransactionType: "Payment", Account: "rSenderXXXXXXXXXXXXXXXXXXXXXXXXXX", Destination: DIST, Amount: "2500000", date: 851316481, hash: "ABC" },
+      meta: { TransactionResult: "tesSUCCESS", delivered_amount: "2500000" },
+    }, DIST)
+    assert.match(payment.summary, /^Received 2\.5 XRP from/)
+    assert.equal(payment.success, true)
+    assert.equal(payment.date.getTime(), (851316481 + 946684800) * 1000)
+    const escrow = summarizeTransaction({
+      tx_json: { TransactionType: "EscrowCreate", Account: DIST, Destination: DIST, Amount: { currency: WSTAR, issuer: WSTAR_ISSUER, value: "750000" }, FinishAfter: 866998800, date: 851316481, hash: "DEF" },
+      meta: { TransactionResult: "tecUNFUNDED_PAYMENT" },
+    }, DIST)
+    assert.match(escrow.summary, /Created an escrow of 750,000 WSTAR for itself/)
+    assert.equal(escrow.success, false)
+  })
+})
+
+describe("wallet: site wiring", () => {
+  it("is in the shared nav and footer, built by Vite, and has analytics", () => {
+    assert.match(read("src/ui/shell.js"), /\["wallet\.html", "Wallet", "wallet"\]/)
+    assert.equal((read("src/ui/shell.js").match(/NAV\.map/g) || []).length, 2)
+    assert.match(read("vite.config.js"), /"wallet\.html": \{/)
+    assert.match(read("tests/analytics.test.js"), /"wallet\.html"/)
+    assert.match(read("wallet.html"), /src\/pages\/wallet\.js/)
+    if (existsSync(path.join(root, "dist/wallet.html"))) {
+      assert.match(read("dist/wallet.html"), /cloud\.umami\.is\/script\.js/)
+    }
+  })
+
+  it("is listed in the Owner Hub quick client links", () => {
+    assert.match(read("src/pages/owner-hub.js"), /"West Star Wallet"/)
+    assert.ok(read("src/pages/owner-hub.js").includes('SITE_URL + "/wallet.html"'))
+  })
+
+  it("reuses the shared wallet session and network toggle, and stays read-only", () => {
+    const page = read("src/pages/wallet.js")
+    assert.match(page, /readSession/)
+    assert.match(page, /getNetworkId/)
+    assert.match(page, /mountPage\("wallet"\)/)
+    assert.match(page, /Read-only ledger view — West Star Launch never sees your keys\. Xaman only opens when you sign a transaction\./)
+    assert.doesNotMatch(page, /requestSignature/)
+  })
+
+  it("has no XPMarket references", () => {
+    for (const file of ["wallet.html", "src/pages/wallet.js", "src/lib/wallet-dashboard.js"]) {
+      assert.doesNotMatch(read(file), /xpmarket|xp market/i, file)
+    }
+  })
+})
