@@ -701,3 +701,27 @@ pre, .toml {
 .client-toml-steps li { margin-bottom: 0.8rem; }
 .client-toml-steps .mono { margin: 0.4rem 0 0; overflow-wrap: anywhere; }
 .client-toml-message { margin: 0.4rem 0; padding: 0.7rem; border-radius: 10px; background: color-mix(in srgb, var(--gold) 8%, transparent); }
+
+/* Owner Hub (unlisted owner-hub.html) */
+.owner-hub-jumps { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.4rem 0 0.6rem; }
+.owner-hub-jumps a { padding: 0.45rem 0.85rem; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+.owner-hub-list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.owner-hub-item { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.owner-hub-item:first-child { border-top: 0; padding-top: 0.2rem; }
+.owner-hub-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.owner-hub-url { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.owner-hub-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.owner-hub-actions .btn { width: auto; flex: 1 1 8rem; min-height: 46px; }
+.owner-hub-preview { margin: 0.2rem 0 0.8rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--gold) 8%, transparent); overflow-wrap: anywhere; word-break: break-all; }
+.owner-hub-warnings:empty { display: none; }
+.owner-hub-talk { margin: 0 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.owner-hub-talk h3 { margin: 0 0 0.5rem; }
+.owner-hub-talk-text { white-space: pre-line; }
+.owner-hub-checklist li { margin-bottom: 0.8rem; }
+#owner-tools, #client-links, #prefill, #checklist, #talking-points { scroll-margin-top: 1rem; }
+@media (min-width: 720px) {
+  .owner-hub-item { flex-direction: row; align-items: center; justify-content: space-between; }
+  .owner-hub-actions { flex: 0 0 auto; }
+  .owner-hub-actions .btn { flex: 0 0 auto; min-width: 7.5rem; }
+  .owner-hub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+}

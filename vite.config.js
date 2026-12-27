@@ -53,6 +53,10 @@ const pages = {
     title: `Create Your xrp-ledger.toml File — For West Star Launch Clients · ${siteConfig.siteName}`,
     description: "Client tool for West Star Launch customers to create their xrp-ledger.toml file. Not part of the public menu.",
   },
+  "owner-hub.html": {
+    title: `Owner Hub · ${siteConfig.siteName}`,
+    description: "Owner hub for West Star Launch tools, dashboards, and client links. Not part of the public menu.",
+  },
   "owner-toml.html": {
     title: `Owner toml · ${siteConfig.siteName}`,
     description: "Owner tool for preparing an xrp-ledger.toml file. Not part of the public menu.",
