@@ -874,3 +874,63 @@ pre, .toml {
   .wallet-section-head .wallet-metal-links { flex: 1 1 100%; }
   .wallet-section-head .wallet-metal-link { flex: 1 1 8rem; }
 }
+
+/* ---- Install App (PWA) ---- */
+.pwa-install { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; max-width: 100%; }
+.pwa-install[hidden] { display: none; }
+.pwa-install-btn { display: inline-flex; align-items: center; gap: 0.4rem; width: auto; cursor: pointer; }
+.pwa-install-icon { font-weight: 700; line-height: 1; }
+.pwa-install-footer { margin: 0 0 0.9rem; }
+.wallet-install-row {
+  width: min(100%, 56rem);
+  margin: 0 auto;
+  padding: 0.6rem 1rem 0;
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+  display: flex;
+  justify-content: flex-end;
+}
+.wallet-install-row:not(:has(.pwa-install:not([hidden]))) { display: none; }
+.pwa-install-wallet { align-items: flex-end; }
+.pwa-install-pill {
+  min-height: 32px;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line));
+  background: color-mix(in srgb, var(--bg-elev) 85%, transparent);
+  color: var(--gold-bright);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.pwa-install-pill:hover { border-color: var(--gold); }
+.pwa-install-btn:focus-visible, .pwa-install-dismiss:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pwa-install-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  max-width: min(100%, 30rem);
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-align: left;
+}
+.pwa-install-panel[hidden] { display: none; }
+.pwa-install-text { margin: 0; flex: 1 1 14rem; }
+.pwa-install-text strong { color: var(--gold-bright); }
+.pwa-install-dismiss {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.15rem 0.7rem;
+  cursor: pointer;
+}

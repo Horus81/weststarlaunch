@@ -89,7 +89,12 @@ function htmlBrand() {
   <meta property="og:url" content="${pageUrl(name)}">
   <meta property="og:image" content="${siteConfig.siteUrl}/hero/ace-og.jpg">
   <meta property="og:image:alt" content="West Star Launch Ace of Swords">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="West Star">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>`,
         )
         .replace("</head>", analyticsTag() + "</head>")

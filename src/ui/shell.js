@@ -12,6 +12,7 @@ import { safeMediaSrc } from "../lib/order.js"
 import { applyTheme } from "./theme.js"
 import { el } from "./dom.js"
 import { contactBlock } from "./contact.js"
+import { bootPwa, createInstallControl } from "../lib/pwa.js"
 
 const NAV = [
   ["index.html", "Home", "home"],
@@ -29,18 +30,20 @@ const NAV = [
 
 export function mountPage(active) {
   applyTheme(siteConfig)
+  bootPwa()
   const app = document.querySelector("#app")
   const main = el("main", { id: "main", tabindex: "-1" })
   const sign = el("div", { id: "sign-banner", class: "sign-banner", hidden: true })
-  app.replaceChildren(
+  app.replaceChildren(...[
     el("a", { class: "skip", href: "#main" }, "Skip to content"),
     renderBanner(),
     renderHeader(active),
     el("div", { class: "star-rule", ariaHidden: true }),
     sign,
+    active === "wallet" ? renderWalletInstall() : null,
     main,
     renderFooter(active),
-  )
+  ].filter(Boolean))
   window.addEventListener("wgd-sign", (event) => showSignBanner(sign, event.detail))
   if (loadPending()) {
     import("../lib/sign.js").then((mod) => mod.ensureWatch())
@@ -110,10 +113,15 @@ function logoMark() {
   return el("span", { class: "brand-mark", ariaHidden: true }, siteConfig.logo.monogram)
 }
 
+function renderWalletInstall() {
+  return el("div", { class: "wallet-install-row" }, [createInstallControl({ variant: "wallet" })])
+}
+
 function renderFooter(active) {
   const gaps = setupGaps()
   return el("footer", { class: "site-footer" }, [
     el("nav", { ariaLabel: "Footer" }, NAV.map(([href, label]) => el("a", { href: `./${href}` }, label))),
+    createInstallControl({ variant: "footer" }),
     contactBlock(),
     (import.meta.env?.DEV || active === "owner") && gaps.length
       ? el("p", { class: "setup-note" }, `Still to fill in site.config.js: ${gaps.join(", ")}.`)
