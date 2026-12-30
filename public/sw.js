@@ -7,7 +7,7 @@
 //   stale-while-revalidate: show the cached copy fast, refresh it in the background.
 // - New versions activate immediately (skipWaiting + clients.claim) and old caches are removed.
 
-const VERSION = "v1"
+const VERSION = "v2"
 const PAGE_CACHE = "wsl-pages-" + VERSION
 const ASSET_CACHE = "wsl-assets-" + VERSION
 const KEEP = new Set([PAGE_CACHE, ASSET_CACHE])
@@ -46,7 +46,7 @@ function cacheable(response) {
 async function networkFirstPage(request) {
   const cache = await caches.open(PAGE_CACHE)
   try {
-    const response = await fetch(request)
+    const response = await fetch(request.url, { cache: "no-cache", credentials: "same-origin" })
     if (cacheable(response)) cache.put(request, response.clone()).catch(() => {})
     return response
   } catch (error) {
