@@ -935,3 +935,12 @@ pre, .toml {
   padding: 0.15rem 0.7rem;
   cursor: pointer;
 }
+
+.start-banner {
+  margin: -0.35rem 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.start-banner a { color: var(--gold); text-underline-offset: 0.15em; }
+.swap-intro + .start-banner { text-align: center; }

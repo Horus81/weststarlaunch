@@ -2,6 +2,7 @@
 // Read-only view of an XPR Network account: WebAuth / Anchor connect, account lookup, overview,
 // token cards with logos and full-card backgrounds, Metal X LP positions, price charts, activity.
 import { copyText, el, field, fill, statusBox } from "../ui/dom.js"
+import { startBanner } from "../ui/start-banner.js"
 import {
   connectWebAuth, disconnectWebAuth, loadWebAuthAccount, restoreWebAuth, saveWebAuthAccount,
 } from "../lib/webauth.js"
@@ -567,6 +568,7 @@ export function renderXprWallet() {
       el("p", { class: "wallet-readonly", role: "note" }, "Read-only ledger view — West Star Launch never sees your keys. WebAuth/Anchor only opens when you sign a transaction."),
       el("p", {}, "See your XPR and staked XPR, resources, tokens, Metal X liquidity pools, price charts, and recent activity, all live from XPR Network."),
     ]),
+    startBanner(),
     switcher(),
     renderConnectCard(),
   ]

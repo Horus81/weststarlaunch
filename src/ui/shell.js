@@ -16,6 +16,7 @@ import { bootPwa, createInstallControl } from "../lib/pwa.js"
 
 const NAV = [
   ["index.html", "Home", "home"],
+  ["start.html", "Get Started", "start"],
   ["order.html", "Order", "order"],
   ["setup.html", "XRPL setup", "setup"],
   ["wallet.html", "Wallet", "wallet"],

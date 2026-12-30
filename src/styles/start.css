@@ -1,0 +1,45 @@
+.start-page { overflow-wrap: anywhere; }
+.start-page .kicker { margin-bottom: 0.45rem; }
+.start-page h3 { font-family: var(--font-body, inherit); font-size: 1.12rem; line-height: 1.35; }
+.start-page .start-step { scroll-margin-top: 1rem; }
+.start-options { display: grid; grid-template-columns: 1fr; gap: 0.9rem; margin: 1rem 0 0.7rem; }
+.start-option {
+  min-width: 0;
+  padding: 1rem 1rem 0.1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+}
+.start-option .actions { margin-top: auto; padding-top: 0.4rem; }
+.start-destinations { display: grid; grid-template-columns: 1fr; gap: 0.9rem; margin: 1rem 0; }
+.start-destination { min-width: 0; }
+.start-destination p { color: var(--muted); font-size: 0.92rem; text-align: center; margin: 0.5rem 0 0; }
+.start-page .btn { text-align: center; white-space: normal; }
+.start-safety { border-top: 1px solid var(--line); padding-top: 1rem; }
+.start-badges { list-style: none; padding: 0; }
+.start-badges li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-bottom: 0.75rem; }
+.start-badge-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.start-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.start-badge.gold { color: #1a1406; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold); }
+.start-badge.blue { color: #bfe9ff; border-color: color-mix(in srgb, var(--amber) 55%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+.start-badge.green { color: var(--success); border-color: color-mix(in srgb, var(--success) 55%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); }
+@media (min-width: 680px) {
+  .start-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.start-page .start-option .actions { flex-direction: column; }
+.start-page .start-option .actions .btn { width: 100%; }
+.start-actions { flex-wrap: wrap; }

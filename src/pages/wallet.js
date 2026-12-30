@@ -1,6 +1,7 @@
 import { siteConfig } from "../../site.config.js"
 import { copyText, el, field, fill, statusBox } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
+import { startBanner } from "../ui/start-banner.js"
 import { connectProvider, disconnectProvider, readSession } from "../lib/sign.js"
 import { xamanKeyReady } from "../lib/xaman.js"
 import { getClient } from "../lib/ledger.js"
@@ -82,14 +83,14 @@ function showXpr() {
     xprModule.showXprWallet({ main, switcher: chainSwitcher })
     return
   }
-  fill(main, [chainSwitcher(), el("section", { class: "card" }, [statusBox("wait", "Loading XPR Network wallet…", "")])])
+  fill(main, [startBanner(), chainSwitcher(), el("section", { class: "card" }, [statusBox("wait", "Loading XPR Network wallet…", "")])])
   if (!xprLoading) xprLoading = import("./wallet-xpr.js")
   xprLoading.then((mod) => {
     xprModule = mod
     if (chain === "xpr") mod.showXprWallet({ main, switcher: chainSwitcher })
   }).catch(() => {
     xprLoading = null
-    if (chain === "xpr") fill(main, [chainSwitcher(), el("section", { class: "card" }, [statusBox("bad", "Could not load the XPR Network wallet", "Refresh the page to try again.")])])
+    if (chain === "xpr") fill(main, [startBanner(), chainSwitcher(), el("section", { class: "card" }, [statusBox("bad", "Could not load the XPR Network wallet", "Refresh the page to try again.")])])
   })
 }
 setPageMeta({
@@ -943,6 +944,7 @@ function render() {
       el("p", { class: "wallet-readonly", role: "note" }, "Read-only ledger view — West Star Launch never sees your keys. Xaman only opens when you sign a transaction."),
       el("p", {}, "See your XRP and reserves, tokens, AMM liquidity, escrows, open offers, and recent activity, all live from the XRP Ledger. If you already connected Xaman on another West Star Launch page, your wallet loads here automatically."),
     ]),
+    startBanner(),
     chainSwitcher(),
     renderConnectCard(),
   ]

@@ -5,6 +5,7 @@ import {
 import { siteConfig } from "../../site.config.js"
 import { el, fill } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
+import { startBanner } from "../ui/start-banner.js"
 import { encodeCurrencyCode, decodeCurrencyCode } from "../lib/currency.js"
 import { isValidClassicAddress } from "xrpl"
 import { isUuid } from "../lib/order.js"
@@ -1525,6 +1526,7 @@ function render() {
       el("h1", {}, "Swap tokens"),
       el("p", { class: "lede" }, "Live quotes from the XRP Ledger's order books and AMM pools. You sign every step in your own wallet."),
     ]),
+    startBanner(),
     tabs(),
     trustBanner(),
     state.tab === "xrpl" ? kycGateBanner() : null,

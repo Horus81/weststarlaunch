@@ -11,6 +11,10 @@ const pages = {
     title: siteConfig.siteName,
     description: siteConfig.description,
   },
+  "start.html": {
+    title: "Get Started — West Star Launch",
+    description: "A step-by-step guide for beginners: create an XRP Ledger wallet with Xaman, buy your first XRP, and optionally add a WebAuth wallet.",
+  },
   "order.html": {
     title: `Order · ${siteConfig.siteName}`,
     description: `Order an XRPL token setup from ${siteConfig.siteName}. You keep the keys and sign every step.`,

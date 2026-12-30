@@ -11,7 +11,7 @@ import { IOS_INSTALL_TEXT, OTHER_INSTALL_TEXT, installAction, isIos, isStandalon
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (rel) => readFileSync(path.join(root, rel), "utf8")
 const PAGES = ["index.html", "order.html", "setup.html", "liquidity.html", "xpr.html", "learn.html",
-  "story.html", "faq.html", "swap.html", "verify.html", "owner-toml.html", "client-toml.html", "owner-hub.html", "wallet.html"]
+  "story.html", "faq.html", "swap.html", "verify.html", "owner-toml.html", "client-toml.html", "owner-hub.html", "wallet.html", "start.html"]
 const NOINDEX = ["owner-hub.html", "client-toml.html", "owner-toml.html"]
 
 function pngSize(rel) {
