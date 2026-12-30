@@ -12,7 +12,7 @@
 import {
   METALX_CONTRACT, XPR_RPC_ENDPOINTS, XPR_TOKEN_NAMES, fetchMetalXPools, formatUnits, parseAsset, unitsToNumber,
 } from "./metalx.js"
-import { VERIFIED_STATUS_LABELS, VERIFIED_WALLETS } from "../../content/kyc.js"
+import { TOKEN_VERIFICATION_BADGES, VERIFIED_STATUS_LABELS, VERIFIED_WALLETS } from "../../content/kyc.js"
 import { linkLabel, safeHttpsUrl } from "./wallet-links.js"
 import { liveVerifiedEntry } from "./kyc-gate.js"
 import { safeLogoUrl } from "./wallet-logos.js"
@@ -194,6 +194,51 @@ export function xprRegistryBadge(account, registry = VERIFIED_WALLETS) {
   if (!base) return null
   const short = entry.status === "kyc-verified" ? "KYC" : entry.status === "kyb-verified" ? "KYB" : "Verified"
   return { status: entry.status, label: base + " ✓", short: short + " ✓", note: entry.label ? base + ": " + entry.label + "." : base + "." }
+}
+
+// Official XPR Network Mainnet tokens, checked Dec 30, 2026 against token.proton and each
+// contract's stat table. Only these exact contract + symbol pairs are official.
+const OFFICIAL_XPR_TOKENS = new Map()
+function officialToken(contract, symbol, status, short, note) {
+  const label = status === "official-ecosystem" ? "Official Ecosystem" : TOKEN_VERIFICATION_BADGES[status].label
+  OFFICIAL_XPR_TOKENS.set(contract + ":" + symbol, Object.freeze({
+    status, tone: "blue", label: label + " ✓", short: short + " ✓", note,
+  }))
+}
+officialToken("eosio.token", "XPR", "native", "Native Asset", "Native coin of the XPR Network (eosio.token).")
+officialToken("xmd.token", "XMD", "official-stablecoin", "Official Stablecoin", "Metal Dollar (XMD), Metallicus's reserve-backed stablecoin, issued on xmd.token on XPR Network.")
+for (const symbol of ["XUSDC", "XUSDT", "XPYUSD", "XPAX", "XEUROC"]) {
+  officialToken("xtokens", symbol, "official-stablecoin", "Official Stablecoin",
+    symbol + " is a wrapped stablecoin issued by Metallicus's official xtokens bridge contract on XPR Network.")
+}
+const WRAPPED_XPR_TOKENS = [
+  "XDC", "XMT", "XADA", "XMDA", "XBNB", "XBTC", "XLTC", "XBCH", "XETH", "XUNI", "XFIL", "XSOL",
+  "XXLM", "XXRP", "XEOS", "XDOT", "XTRX", "XPAXG", "XDOGE", "XINCH", "XLINK", "METAL", "XHBAR",
+  "XLUNR", "XAVAX", "XTHETA",
+]
+for (const symbol of WRAPPED_XPR_TOKENS) {
+  const note = symbol === "METAL"
+    ? "Metal Blockchain token (METAL), issued by Metallicus's official xtokens bridge contract on XPR Network."
+    : symbol + " is issued by Metallicus's official xtokens bridge contract on XPR Network."
+  officialToken("xtokens", symbol, "official-ecosystem", "Official", note)
+}
+officialToken("loan.token", "LOAN", "official-ecosystem", "Official", "LOAN, the Metal X Lending protocol token, issued on loan.token on XPR Network.")
+
+/**
+ * Verified badge for an XPR token, or null. Matches the exact contract and symbol, never the
+ * symbol alone. Official assets come first, then Gates of Lera verified issuers (static or live Didit).
+ */
+export function xprTokenBadge(contract, symbol, registry = VERIFIED_WALLETS) {
+  if (typeof contract !== "string" || typeof symbol !== "string") return null
+  if (!isValidXprAccountName(contract) || !/^[A-Z0-9]{1,7}$/.test(symbol)) return null
+  const official = OFFICIAL_XPR_TOKENS.get(contract + ":" + symbol)
+  if (official) return { ...official }
+  const issuer = xprRegistryBadge(contract, registry)
+  if (!issuer) return null
+  if (issuer.status === "platform-admin") {
+    return { ...issuer, tone: "green", label: "Platform Admin ✓", short: "Platform Admin ✓" }
+  }
+  return { ...issuer, tone: "green" }
 }
 
 /** On-chain KYC from the eosio.proton usersinfo row. Returns { verified, providers: [{ provider, date }] }. */

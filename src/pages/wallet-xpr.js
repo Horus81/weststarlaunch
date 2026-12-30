@@ -11,10 +11,11 @@ import {
   TIMEFRAMES, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage, walletChartSvg,
 } from "../lib/wallet-chart.js"
 import {
-  ammToggleLabel, centralTimeText, loadTokenRegistry, loadXprChart, loadXprWallet, parseXprAccountInput,
-  tokenKey, xprExplorerAccountUrl, xprRegistryBadge, xprTokenLinks, xprTokenLogo, xprTokenName, xprTokenPrice,
+  ammToggleLabel, centralTimeText, isValidXprAccountName, loadTokenRegistry, loadXprChart, loadXprWallet, parseXprAccountInput,
+  tokenKey, xprExplorerAccountUrl, xprRegistryBadge, xprTokenBadge, xprTokenLinks, xprTokenLogo, xprTokenName, xprTokenPrice,
 } from "../lib/wallet-xpr.js"
 import { fetchWalletVerification } from "../lib/kyc-gate.js"
+import { whenXprIssuerVerified } from "../ui/xpr-issuer-badges.js"
 
 const state = {
   connected: "",
@@ -155,7 +156,25 @@ function cardBackground(logo, bg) {
 // ---- badges and links -----------------------------------------------------------------------------
 function registryBadgeEl(badge, short = false) {
   if (!badge) return null
-  return el("span", { class: "wallet-badge verified", title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
+  return el("span", { class: "wallet-badge verified" + (badge.tone === "blue" ? " blue" : ""), title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
+}
+function tokenVerificationEl(contract, symbol, meta = null) {
+  if (meta?.blacklisted) return null
+  const badge = xprTokenBadge(contract, symbol)
+  if (badge) return registryBadgeEl(badge, true)
+  if (!isValidXprAccountName(contract)) return null
+  // Hidden until the live Didit bridge confirms this token's issuer.
+  const node = el("span", { class: "wallet-badge verified", hidden: "" })
+  const watching = whenXprIssuerVerified(contract, () => {
+    const live = xprTokenBadge(contract, symbol)
+    if (!live) return
+    node.className = "wallet-badge verified" + (live.tone === "blue" ? " blue" : "")
+    node.title = live.note
+    node.setAttribute("data-verified", live.status)
+    node.textContent = live.short
+    node.removeAttribute("hidden")
+  })
+  return watching ? node : null
 }
 function onChainKycBadgeEl(kyc) {
   if (!kyc?.verified) return null
@@ -275,6 +294,7 @@ function xprCard(data) {
       logoBadge(logo, "XPR"),
       el("strong", { class: "wallet-symbol" }, "XPR"),
       el("span", { class: "wallet-badge info" }, "Native XPR Network coin"),
+      tokenVerificationEl("eosio.token", "XPR", data.registry?.get(key)),
     ]),
     linkPills(xprTokenLinks("eosio.token", "XPR", data.registry)),
     el("p", { class: "wallet-balance" }, fmt(total) + " XPR"),
@@ -305,6 +325,7 @@ function tokenCard(token, data, poolOnly = false) {
     el("div", { class: "wallet-row-top" }, [
       logoBadge(logo, symbol),
       el("strong", { class: "wallet-symbol" }, symbol),
+      tokenVerificationEl(contract, symbol, meta),
       meta?.blacklisted ? el("span", { class: "wallet-badge bad", title: "The XPR Network token registry has blacklisted this token." }, "Blacklisted") : null,
     ]),
     linkPills(xprTokenLinks(contract, symbol, data.registry)),

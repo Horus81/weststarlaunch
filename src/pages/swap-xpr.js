@@ -1,6 +1,8 @@
 // XPR Network tab of swap.html: WebAuth wallet connect, live Metal X swaps and the Metal X pools view.
 import { el, fill } from "../ui/dom.js"
-import { KYC_CONFIG } from "../../content/kyc.js"
+import { xprTokenBadge } from "../lib/wallet-xpr.js"
+import { whenXprIssuerVerified } from "../ui/xpr-issuer-badges.js"
+import { KYC_CONFIG, TOKEN_VERIFICATION_BADGES } from "../../content/kyc.js"
 import { checkWalletVerification, fetchWalletVerification, gateAllows, verifyPageUrl } from "../lib/kyc-gate.js"
 import {
   DEFAULT_PROTOCOL_FEE, XPR_TOKEN_NAMES, assetString, buildSwapTransfer, fetchMetalXPools, fetchProtocolFee,
@@ -255,6 +257,33 @@ function paintWallet() {
   fill(card, nodes)
 }
 
+// ---- token verification ---------------------------------------------------------------------------
+function swapTokenVerification(token, id = null, showIssuer = false) {
+  if (!token) return null
+  // Metal X routing in this page is keyed by symbol. Do not mark a selected token verified if
+  // another tradable pool uses the same symbol from a different contract.
+  const ambiguous = id != null && tradablePools(x.pools).some((pool) =>
+    [pool.a, pool.b].some((side) => side.symbol === token.symbol && side.contract !== token.contract))
+  const resolve = () => ambiguous ? null : xprTokenBadge(token.contract, token.symbol)
+  const node = el("span", { class: "verify-badge" })
+  const apply = () => {
+    const badge = resolve()
+    const info = badge || TOKEN_VERIFICATION_BADGES["community-unverified"]
+    node.className = "verify-badge tone-" + info.tone
+    node.textContent = info.label
+    node.title = ambiguous ? "More than one contract uses this token symbol. Check the token contract before you trade."
+      : badge ? badge.note : "This token has not been verified. Check the token contract before you trade."
+    node.setAttribute("data-verified", badge ? badge.status : "community-unverified")
+  }
+  apply()
+  if (!ambiguous && !resolve()) whenXprIssuerVerified(token.contract, apply)
+  return el("div", { class: "info-verify xpr-token-verify", id, "data-contract": token.contract, "data-token": token.symbol }, [
+    showIssuer ? el("strong", {}, token.symbol) : null,
+    node,
+    showIssuer ? el("span", { class: "mono hint" }, token.contract) : null,
+  ])
+}
+
 // ---- swap card ------------------------------------------------------------------------------------
 function tokenSelect(id, value, options, onChange) {
   const select = el("select", { class: "xpr-select", id, ariaLabel: id === "xpr-from" ? "You pay" : "You receive", onChange: (e) => onChange(e.target.value) },
@@ -394,6 +423,7 @@ function paintSwap() {
         el("input", { class: "xpr-amount", id: "xpr-amount", type: "text", inputmode: "decimal", autocomplete: "off", value: x.amount, ariaLabel: "Amount to pay", onInput: (e) => { x.amount = e.target.value; x.result = null; paintQuoteOnly() } }),
         tokenSelect("xpr-from", x.from, list, setFrom),
       ]),
+      swapTokenVerification(tokens().get(x.from), "xpr-from-verify", true),
     ]),
     el("div", { class: "xpr-flip-row" }, [el("button", { type: "button", class: "xpr-flip", id: "xpr-flip", ariaLabel: "Switch tokens", title: "Switch tokens", onClick: flip }, "⇅")]),
     el("div", { class: "xpr-leg" }, [
@@ -402,6 +432,7 @@ function paintSwap() {
         el("output", { class: "xpr-amount xpr-out", id: "xpr-out", for: "xpr-amount" }, quote ? fmt(quote.amountOut, quote.outPrecision) : "0"),
         tokenSelect("xpr-to", x.to, toOptions.length ? toOptions : list, setTo),
       ]),
+      swapTokenVerification(tokens().get(x.to), "xpr-to-verify", true),
     ]),
     el("div", { class: "xpr-slip", id: "xpr-slip" }, [
       el("span", { class: "field-label" }, "Slippage"),
@@ -477,6 +508,7 @@ function paintPools() {
         el("span", {}, fmt(pool.a.units, pool.a.precision, 4) + " " + pool.a.symbol),
         el("span", {}, fmt(pool.b.units, pool.b.precision, 4) + " " + pool.b.symbol),
       ]),
+      el("div", { class: "xpr-pool-verify" }, [swapTokenVerification(pool.a, null, true), swapTokenVerification(pool.b, null, true)]),
       el("div", { class: "xpr-pool-meta" }, [
         el("span", {}, "1 " + pool.a.symbol + " ≈ " + fmtNum(s.priceBperA, 8) + " " + pool.b.symbol),
         el("span", {}, "Fee " + s.feePercent.toFixed(2) + "%"),
