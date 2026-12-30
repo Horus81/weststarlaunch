@@ -801,6 +801,7 @@ pre, .toml {
 
 /* Verified badges and token link pills */
 .wallet-badge.verified { color: #d8ffe6; border-color: rgba(72, 214, 128, 0.75); background: rgba(24, 120, 64, 0.38); font-weight: 700; }
+.wallet-badge.verified.blue { border-color: rgba(111, 183, 255, 0.7); color: #bfe0ff; background: rgba(45, 118, 210, 0.24); }
 .wallet-verified-line { margin: 0.35rem 0 0.2rem; }
 .wallet-links-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.15rem 0 0.55rem; }
 .wallet-link-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.6rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: rgba(7, 11, 24, 0.72); color: var(--gold-bright); font-size: 0.78rem; font-weight: 600; text-decoration: none; line-height: 1.4; }

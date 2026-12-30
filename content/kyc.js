@@ -69,6 +69,7 @@ export const VERIFIED_STATUS_LABELS = {
 export const TOKEN_VERIFICATION_BADGES = {
   "platform-verified": { label: "West Star Platform", tone: "gold", note: "Issued by West Star Launch." },
   "verified-issuer": { label: "Verified Issuer", tone: "blue", note: "Established issuer with a published issuer domain." },
+  "official-stablecoin": { label: "Official Stablecoin", tone: "blue", note: "Official regulated XRPL stablecoin from its verified issuer." },
   "native": { label: "Native Asset", tone: "blue", note: "Native coin of the XRP Ledger." },
   "kyb-verified": { label: "KYB Verified", tone: "green", note: "The business passed KYB and the ownership checks." },
   "creator-kyc-verified": { label: "Creator KYC Verified", tone: "green", note: "The token creator passed individual Didit KYC through the Gates of Lera." },

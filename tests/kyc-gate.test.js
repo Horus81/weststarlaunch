@@ -126,9 +126,11 @@ describe("token verification badges", () => {
   it("labels WSTAR as West Star Platform", () => {
     assert.equal(tokenVerificationBadge(WSTAR).label, "West Star Platform")
   })
-  it("labels RLUSD and USDC as Verified Issuer and XRP as Native Asset", () => {
-    assert.equal(tokenVerificationBadge(byId("rlusd")).label, "Verified Issuer")
-    assert.equal(tokenVerificationBadge(byId("usdc")).label, "Verified Issuer")
+  it("labels RLUSD and USDC as Official Stablecoin and XRP as Native Asset", () => {
+    assert.equal(tokenVerificationBadge(byId("rlusd")).label, "Official Stablecoin")
+    assert.equal(tokenVerificationBadge(byId("rlusd")).tone, "blue")
+    assert.equal(tokenVerificationBadge(byId("usdc")).label, "Official Stablecoin")
+    assert.equal(tokenVerificationBadge(byId("usdc")).tone, "blue")
     assert.equal(tokenVerificationBadge(byId("xrp")).label, "Native Asset")
   })
   it("labels pending community tokens as KYB Pending and RCH/MCH as Creator KYC Verified, never KYB Verified", () => {

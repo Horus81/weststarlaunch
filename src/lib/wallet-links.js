@@ -40,14 +40,23 @@ export function verifiedBadge(address) {
   const text = String(address || "").trim()
   if (!text) return null
   const token = [WSTAR, ...SWAP_TOKENS].filter(Boolean).find(
-    (item) => !item.native && item.issuer === text && (item.verification === "creator-kyc-verified" || item.verification === "kyb-verified")
+    (item) => !item.native && item.issuer === text && (
+      item.verification === "creator-kyc-verified"
+      || item.verification === "kyb-verified"
+      || item.verification === "official-stablecoin"
+    )
   )
   if (!token) return null
   const meta = TOKEN_VERIFICATION_BADGES[token.verification]
   if (!meta) return null
-  const short = token.verification === "creator-kyc-verified" ? "Creator KYC" : "KYB"
+  const short = token.verification === "creator-kyc-verified"
+    ? "Creator KYC"
+    : token.verification === "official-stablecoin"
+      ? "Official Stablecoin"
+      : "KYB"
   return {
     status: token.verification,
+    tone: meta.tone || "green",
     label: meta.label + " ✓",
     short: short + " ✓",
     note: meta.note || meta.label + ".",

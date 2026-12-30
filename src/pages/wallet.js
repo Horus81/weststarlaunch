@@ -296,7 +296,7 @@ function logoBadge(url, symbol, extraClass = "") {
 function verifiedBadgeEl(address, short = false) {
   const badge = verifiedBadge(address)
   if (!badge) return null
-  return el("span", { class: "wallet-badge verified", title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
+  return el("span", { class: "wallet-badge verified" + (badge.tone === "blue" ? " blue" : ""), title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
 }
 
 function linksFor(currency, issuer, native = false) {

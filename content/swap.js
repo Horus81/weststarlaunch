@@ -51,7 +51,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "",
     } },
-  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", verification: "verified-issuer", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.svg",
+  { id: "rlusd", symbol: "RLUSD", name: "Ripple USD", currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", verification: "official-stablecoin", accent: "#9fb4ff", glyph: "R", logo: "logos/rlusd.svg",
     info: {
       category: "Stablecoin",
       description: "RLUSD (Ripple USD) is Ripple's US dollar stablecoin, issued on the XRP Ledger.",
@@ -59,7 +59,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "https://x.com/Ripple",
     } },
-  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", verification: "verified-issuer", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg",
+  { id: "usdc", symbol: "USDC", name: "Circle USDC", currency: "5553444300000000000000000000000000000000", issuer: "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE", verification: "official-stablecoin", accent: "#6fb7ff", glyph: "$", logo: "logos/usdc.svg",
     info: {
       category: "Stablecoin",
       description: "USDC is Circle's US dollar stablecoin. On the XRP Ledger it is issued by Circle.",
