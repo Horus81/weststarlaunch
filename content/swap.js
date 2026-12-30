@@ -67,7 +67,7 @@ export const SWAP_TOKENS = [
       githubSite: "",
       xUrl: "https://x.com/circle",
     } },
-  { id: "rch", verification: "kyb-pending", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg",
+  { id: "rch", verification: "creator-kyc-verified", symbol: "RCH", name: "The Real ChristoSophia", currency: "RCH", issuer: "r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f", accent: "#c9a6ff", glyph: "✦", logo: "logos/rch.jpg",
     info: {
       category: "Community Token",
       description: "RCH, The Real ChristoSophia token on the XRP Ledger.",

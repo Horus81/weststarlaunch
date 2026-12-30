@@ -451,6 +451,8 @@ describe("wallet: verified badges and token links", () => {
     assert.equal(verifiedBadge("rHsvzZYjA4f3qkjbChR9VnMwKS8TToqE2W").status, "platform-admin")
     assert.equal(verifiedBadge("rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6").short, "Creator KYC ✓")
     assert.equal(verifiedBadge("rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6").status, "creator-kyc-verified")
+    assert.equal(verifiedBadge("r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f").short, "Creator KYC ✓")
+    assert.equal(verifiedBadge("r4Qeko4Mxa8NQbijgYg9XnrbKLy5QQVm2f").status, "creator-kyc-verified")
     assert.equal(verifiedBadge("rNotVerified111111111111111111111"), null)
     assert.equal(verifiedBadge("christopherw"), null)
     assert.equal(verifiedBadge(""), null)

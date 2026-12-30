@@ -131,13 +131,15 @@ describe("token verification badges", () => {
     assert.equal(tokenVerificationBadge(byId("usdc")).label, "Verified Issuer")
     assert.equal(tokenVerificationBadge(byId("xrp")).label, "Native Asset")
   })
-  it("labels pending community tokens as KYB Pending and MCH as Creator KYC Verified, never KYB Verified", () => {
-    for (const id of ["rch", "mccoy", "slhi"]) {
+  it("labels pending community tokens as KYB Pending and RCH/MCH as Creator KYC Verified, never KYB Verified", () => {
+    for (const id of ["mccoy", "slhi"]) {
       assert.equal(tokenVerificationBadge(byId(id)).label, "KYB Verification Required / Pending", id)
     }
-    const mchBadge = tokenVerificationBadge(byId("mch"))
-    assert.equal(mchBadge.label, "Creator KYC Verified")
-    assert.equal(mchBadge.tone, "green")
+    for (const id of ["rch", "mch"]) {
+      const b = tokenVerificationBadge(byId(id))
+      assert.equal(b.label, "Creator KYC Verified", id)
+      assert.equal(b.tone, "green", id)
+    }
     assert.doesNotMatch(JSON.stringify([...SWAP_TOKENS, WSTAR]), /"kyb-verified"/)
   })
   it("labels custom or unknown tokens as Not Verified", () => {
