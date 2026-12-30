@@ -6,8 +6,11 @@ import path from "node:path"
 import { KYC_CONFIG, VERIFIED_WALLETS } from "../content/kyc.js"
 import { SWAP_TOKENS, WSTAR } from "../content/swap.js"
 import {
-  buildDiditUrl, checkWalletVerification, diditLinkReady, gateAllows, parseWalletInput, tokenVerificationBadge, verifyPageUrl,
+  BRIDGE_CACHE_MS, bridgeBaseUrl, buildDiditUrl, checkWalletVerification, clearBridgeCache, createVerificationSession,
+  diditLinkReady, fetchWalletVerification, gateAllows, parseWalletInput, tokenVerificationBadge, verifyPageUrl,
 } from "../src/lib/kyc-gate.js"
+import { verifiedBadge } from "../src/lib/wallet-links.js"
+import { xprRegistryBadge } from "../src/lib/wallet-xpr.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (file) => readFileSync(path.join(root, file), "utf8")
@@ -191,5 +194,159 @@ describe("Live Didit UniLinks for West Star Launch labs", () => {
     assert.match(page, /200\+ countries/)
     assert.match(page, /AML, sanctions, and PEP/)
     assert.match(page, /Pass Through the Gates of Lera/)
+  })
+})
+
+describe("live Didit verification bridge", () => {
+  const BRIDGE = "https://weststar-kyc-bridge.aquarianstar2018.workers.dev"
+  const NEW_XRPL = "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"
+  const NEW_XPR = "june55"
+  const jsonResponse = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
+
+  it("points at the live bridge and keeps the owner wallets and Didit UniLinks as fallback", () => {
+    assert.equal(KYC_CONFIG.bridgeApiUrl, BRIDGE)
+    assert.equal(bridgeBaseUrl(), BRIDGE)
+    assert.equal(VERIFIED_WALLETS.filter((w) => w.status === "platform-admin").length, 5)
+    assert.equal(KYC_CONFIG.kycVerificationUrl, "https://verify.didit.me/u/XPhKlfxsQlm2PAHJMGoLSw")
+    assert.equal(KYC_CONFIG.kybVerificationUrl, "https://verify.didit.me/u/DdeSmTYNTmOxMhPtDEASrg")
+    assert.doesNotMatch(read("content/kyc.js"), /api[_-]?key\s*[:=]\s*["'][^"']+/i)
+  })
+
+  it("approves a newly verified XRPL wallet from the bridge so gateAllows unlocks immediately", async () => {
+    clearBridgeCache()
+    const calls = []
+    const fetchImpl = async (url, init) => {
+      calls.push({ url, init })
+      return jsonResponse({ verified: true, status: "kyc-verified", label: "KYC Verified", chain: "xrpl", wallet: NEW_XRPL })
+    }
+    assert.equal(gateAllows(NEW_XRPL).allowed, false)
+    const result = await fetchWalletVerification(NEW_XRPL, { fetchImpl })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, BRIDGE + "/api/status?wallet=" + NEW_XRPL)
+    assert.equal(calls[0].init.method, "GET")
+    assert.equal(result.verified, true)
+    assert.equal(result.source, "bridge")
+    assert.equal(checkWalletVerification(NEW_XRPL).statusLabel, "KYC Verified")
+    assert.equal(checkWalletVerification(NEW_XRPL).live, true)
+    assert.equal(gateAllows(NEW_XRPL).allowed, true)
+    assert.equal(verifiedBadge(NEW_XRPL).label, "KYC Verified ✓")
+    clearBridgeCache()
+    assert.equal(gateAllows(NEW_XRPL).allowed, false)
+  })
+
+  it("approves a newly verified XPR account from the bridge so gateAllows unlocks immediately", async () => {
+    clearBridgeCache()
+    let asked = ""
+    const fetchImpl = async (url) => {
+      asked = url
+      return jsonResponse({ verified: true, status: "kyb-verified", label: "KYB Verified", chain: "xpr", wallet: NEW_XPR })
+    }
+    assert.equal(gateAllows("@" + NEW_XPR).allowed, false)
+    const result = await fetchWalletVerification("@" + NEW_XPR, { fetchImpl })
+    assert.equal(asked, BRIDGE + "/api/status?wallet=" + encodeURIComponent("@" + NEW_XPR))
+    assert.equal(result.verified, true)
+    assert.equal(checkWalletVerification(NEW_XPR).status, "kyb-verified")
+    assert.equal(gateAllows("@" + NEW_XPR).allowed, true)
+    assert.equal(gateAllows(NEW_XPR).allowed, true)
+    assert.equal(xprRegistryBadge(NEW_XPR).label, "KYB Verified ✓")
+    clearBridgeCache()
+  })
+
+  it("leaves an unverified bridge answer locked and caches answers for about 30 seconds", async () => {
+    clearBridgeCache()
+    let count = 0
+    const fetchImpl = async () => {
+      count += 1
+      return jsonResponse({ verified: false, status: "unverified", chain: "xrpl", wallet: NEW_XRPL })
+    }
+    const first = await fetchWalletVerification(NEW_XRPL, { fetchImpl, now: 1000 })
+    assert.equal(first.verified, false)
+    assert.equal(first.bridgeOk, true)
+    const second = await fetchWalletVerification(NEW_XRPL, { fetchImpl, now: 1000 + BRIDGE_CACHE_MS - 1 })
+    assert.equal(second.source, "cache")
+    assert.equal(count, 1)
+    await fetchWalletVerification(NEW_XRPL, { fetchImpl, now: 1000 + BRIDGE_CACHE_MS + 1 })
+    assert.equal(count, 2)
+    await fetchWalletVerification(NEW_XRPL, { fetchImpl, force: true, now: 1000 + BRIDGE_CACHE_MS + 2 })
+    assert.equal(count, 3)
+    assert.equal(gateAllows(NEW_XRPL).allowed, false)
+    clearBridgeCache()
+  })
+
+  it("falls back to the built-in owner wallets when the bridge is unreachable", async () => {
+    clearBridgeCache()
+    const offline = async () => { throw new TypeError("Failed to fetch") }
+    for (const a of [...ADMINS, "@christopherw"]) {
+      const result = await fetchWalletVerification(a, { fetchImpl: offline })
+      assert.equal(result.verified, true, a)
+      assert.equal(result.source, "local")
+      assert.equal(result.status, "platform-admin", a)
+      assert.equal(gateAllows(a).allowed, true, a)
+    }
+    const stranger = await fetchWalletVerification(STRANGER, { fetchImpl: offline })
+    assert.equal(stranger.verified, false)
+    assert.equal(stranger.bridgeOk, false)
+    const serverError = async () => jsonResponse({ error: "boom" }, 500)
+    assert.equal((await fetchWalletVerification(ADMINS[1], { fetchImpl: serverError })).verified, true)
+    // A bridge answer can never remove an owner wallet.
+    const denies = async () => jsonResponse({ verified: false, status: "unverified" })
+    assert.equal((await fetchWalletVerification(ADMINS[1], { fetchImpl: denies })).verified, true)
+    assert.equal(gateAllows(ADMINS[1]).allowed, true)
+    clearBridgeCache()
+  })
+
+  it("does not call the bridge for invalid input or secret keys", async () => {
+    let called = false
+    const fetchImpl = async () => { called = true; return jsonResponse({}) }
+    const secret = await fetchWalletVerification("snoPBrXtMeMyMHUVTgbuqAfg1SUTb", { fetchImpl })
+    assert.equal(secret.ok, false)
+    assert.equal(called, false)
+  })
+
+  it("createVerificationSession sends { wallet, type } to /api/session and returns the Didit url", async () => {
+    const calls = []
+    const fetchImpl = async (url, init) => {
+      calls.push({ url, init })
+      return jsonResponse({ url: "https://verify.didit.me/session/abc", session_id: "sess-1" })
+    }
+    const kyc = await createVerificationSession(NEW_XRPL, "kyc", { fetchImpl })
+    assert.deepEqual(kyc, { ok: true, url: "https://verify.didit.me/session/abc", session_id: "sess-1" })
+    assert.equal(calls[0].url, BRIDGE + "/api/session")
+    assert.equal(calls[0].init.method, "POST")
+    assert.equal(calls[0].init.headers["Content-Type"], "application/json")
+    assert.deepEqual(JSON.parse(calls[0].init.body), { wallet: NEW_XRPL, type: "kyc" })
+
+    const kyb = await createVerificationSession(NEW_XPR, "kyb", { fetchImpl })
+    assert.equal(kyb.ok, true)
+    assert.deepEqual(JSON.parse(calls[1].init.body), { wallet: "@" + NEW_XPR, type: "kyb" })
+  })
+
+  it("createVerificationSession reports failures and refuses secret keys", async () => {
+    const notReady = async () => jsonResponse({ error: "Verification is not configured yet." }, 503)
+    const failed = await createVerificationSession(NEW_XRPL, "kyc", { fetchImpl: notReady })
+    assert.equal(failed.ok, false)
+    assert.match(failed.error, /not configured/)
+    const offline = async () => { throw new TypeError("Failed to fetch") }
+    assert.equal((await createVerificationSession(NEW_XRPL, "kyc", { fetchImpl: offline })).ok, false)
+    let called = false
+    const spy = async () => { called = true; return jsonResponse({}) }
+    assert.equal((await createVerificationSession("snoPBrXtMeMyMHUVTgbuqAfg1SUTb", "kyc", { fetchImpl: spy })).ok, false)
+    assert.equal(called, false)
+    const insecure = async () => jsonResponse({ url: "http://evil.example/session", session_id: "x" })
+    assert.equal((await createVerificationSession(NEW_XRPL, "kyc", { fetchImpl: insecure })).ok, false)
+  })
+
+  it("wires the bridge into verify, swap and wallet pages and keeps the Gates of Lera headline", () => {
+    const verify = read("src/pages/verify.js")
+    assert.match(verify, /createVerificationSession\(/)
+    assert.match(verify, /fetchWalletVerification\(/)
+    assert.match(verify, /Start Individual KYC/)
+    assert.match(verify, /Start Small Business KYB/)
+    assert.match(verify, /Refresh status/)
+    assert.match(verify, /verificationSessionId/)
+    assert.match(verify, /el\("h1", \{\}, "Pass Through the Gates of Lera"\)/)
+    for (const f of ["src/pages/swap.js", "src/pages/swap-xpr.js", "src/pages/wallet.js", "src/pages/wallet-xpr.js"]) {
+      assert.match(read(f), /fetchWalletVerification\(/, f)
+    }
   })
 })

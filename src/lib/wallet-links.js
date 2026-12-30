@@ -6,6 +6,7 @@
 // then from XRPLMeta token metadata. Only https:// links are ever shown.
 
 import { VERIFIED_WALLETS, VERIFIED_STATUS_LABELS } from "../../content/kyc.js"
+import { liveVerifiedEntry } from "./kyc-gate.js"
 import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
 
 // ---- verified wallets ---------------------------------------------------------------------------
@@ -14,7 +15,11 @@ import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
 export function verifiedWallet(address) {
   const text = String(address || "").trim()
   if (!text) return null
-  return VERIFIED_WALLETS.find((entry) => entry.chain === "xrpl" && entry.address === text) || null
+  const listed = VERIFIED_WALLETS.find((entry) => entry.chain === "xrpl" && entry.address === text)
+  if (listed) return listed
+  // Wallets the live Didit bridge confirmed as verified during this visit.
+  const live = liveVerifiedEntry(text)
+  return live && live.chain === "xrpl" ? live : null
 }
 
 // Badge for a verified XRPL address: { status, label, short, note } or null.

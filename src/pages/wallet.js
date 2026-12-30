@@ -19,6 +19,7 @@ import {
 import {
   cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge,
 } from "../lib/wallet-links.js"
+import { fetchWalletVerification } from "../lib/kyc-gate.js"
 import {
   TIMEFRAMES, WALLET_CHART_CACHE_MS, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage,
   loadWalletChart, walletChartSvg,
@@ -970,8 +971,23 @@ function render() {
 }
 
 // ---- actions -----------------------------------------------------------------------------------
+setInterval(() => { if (chain !== "xpr") syncLiveBadge(activeAddress()) }, 5000)
+// Ask the live Didit bridge whether this wallet is verified, then repaint its badge.
+let liveBadgeFor = ""
+let liveBadgeAt = 0
+async function syncLiveBadge(address) {
+  if (!address) return
+  if (address === liveBadgeFor && (verifiedBadge(address) || Date.now() - liveBadgeAt < 30000)) return
+  liveBadgeFor = address
+  liveBadgeAt = Date.now()
+  if (verifiedBadge(address)) return
+  const result = await fetchWalletVerification(address)
+  if (result?.verified && activeAddress() === address) render()
+}
+
 async function refresh() {
   const address = activeAddress()
+  syncLiveBadge(address)
   const networkId = getNetworkId()
   const seq = ++state.seq
   if (!address) {

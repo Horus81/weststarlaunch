@@ -14,6 +14,7 @@ import {
 } from "./metalx.js"
 import { VERIFIED_STATUS_LABELS, VERIFIED_WALLETS } from "../../content/kyc.js"
 import { linkLabel, safeHttpsUrl } from "./wallet-links.js"
+import { liveVerifiedEntry } from "./kyc-gate.js"
 import { safeLogoUrl } from "./wallet-logos.js"
 import { mergeSeries } from "./price-chart.js"
 
@@ -182,7 +183,12 @@ export function resourcesFromAccount(info) {
 export function xprRegistryBadge(account, registry = VERIFIED_WALLETS) {
   const name = String(account || "").replace(/^@/, "").toLowerCase()
   if (!name) return null
-  const entry = (registry || []).find((item) => item.chain === "xpr" && String(item.address || "").replace(/^@/, "").toLowerCase() === name)
+  let entry = (registry || []).find((item) => item.chain === "xpr" && String(item.address || "").replace(/^@/, "").toLowerCase() === name)
+  if (!entry && registry === VERIFIED_WALLETS) {
+    // Accounts the live Didit bridge confirmed as verified during this visit.
+    const live = liveVerifiedEntry("@" + name)
+    if (live && live.chain === "xpr") entry = live
+  }
   if (!entry) return null
   const base = VERIFIED_STATUS_LABELS[entry.status]
   if (!base) return null

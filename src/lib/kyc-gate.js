@@ -35,14 +35,26 @@ function registryKey(chain, wallet) {
   return chain === "xpr" ? "@" + wallet.toLowerCase() : wallet
 }
 
-/** Look up a wallet in the verified registry. */
+/**
+ * Look up a wallet in the verified registry.
+ * Also honours wallets the live Didit bridge confirmed as verified (see fetchWalletVerification),
+ * so every page that calls this (or gateAllows) unlocks as soon as the bridge answers.
+ */
 export function checkWalletVerification(address, registry = VERIFIED_WALLETS) {
   const parsed = parseWalletInput(address)
   if (!parsed.ok) return { ...parsed, verified: false }
   const key = registryKey(parsed.chain, parsed.wallet)
-  const entry = (registry || []).find((item) => registryKey(item.chain || "xrpl", String(item.address || "").replace(/^@/, "")) === key
+  let entry = (registry || []).find((item) => registryKey(item.chain || "xrpl", String(item.address || "").replace(/^@/, "")) === key
     && (item.chain || "xrpl") === parsed.chain
     && Object.prototype.hasOwnProperty.call(VERIFIED_STATUS_LABELS, item.status))
+  let live = false
+  if (!entry) {
+    const fromBridge = liveVerified.get(liveKey(parsed.chain, parsed.wallet))
+    if (fromBridge) {
+      entry = fromBridge
+      live = true
+    }
+  }
   return {
     ok: true,
     chain: parsed.chain,
@@ -51,6 +63,156 @@ export function checkWalletVerification(address, registry = VERIFIED_WALLETS) {
     status: entry ? entry.status : "unverified",
     statusLabel: entry ? VERIFIED_STATUS_LABELS[entry.status] : "Not verified",
     label: entry?.label || "",
+    live,
+  }
+}
+
+// ---- live Didit verification bridge -------------------------------------------------------------
+// Wallets the bridge reported as verified during this page visit: "xrpl:r..." / "xpr:name" -> entry.
+const liveVerified = new Map()
+// Recent bridge answers (verified or not), so repeated checks within ~30 s do not re-fetch.
+const statusCache = new Map()
+const inflight = new Map()
+export const BRIDGE_CACHE_MS = 30000
+const BRIDGE_TIMEOUT_MS = 8000
+const VERIFIED_STATUSES = ["kyc-verified", "kyb-verified", "platform-admin"]
+
+function liveKey(chain, wallet) {
+  return chain + ":" + (chain === "xpr" ? String(wallet).toLowerCase() : wallet)
+}
+
+/** Bridge base URL without a trailing slash, or "" when not configured. */
+export function bridgeBaseUrl(config = KYC_CONFIG) {
+  const url = String(config?.bridgeApiUrl ?? "").trim().replace(/\/+$/, "")
+  return /^https:\/\//i.test(url) ? url : ""
+}
+
+/** Wallet text sent to the bridge: XRPL address as-is, XPR account as @name. */
+function bridgeWalletText(parsed) {
+  return parsed.chain === "xpr" ? "@" + parsed.wallet : parsed.wallet
+}
+
+/** The live bridge record for a wallet confirmed verified, or null. Used by wallet badge helpers. */
+export function liveVerifiedEntry(address) {
+  const parsed = parseWalletInput(address)
+  if (!parsed.ok) return null
+  return liveVerified.get(liveKey(parsed.chain, parsed.wallet)) || null
+}
+
+/** Forget cached bridge answers (tests). */
+export function clearBridgeCache() {
+  liveVerified.clear()
+  statusCache.clear()
+  inflight.clear()
+}
+
+async function fetchJsonWithTimeout(fetchImpl, url, init, timeoutMs) {
+  const controller = typeof AbortController === "function" ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
+  try {
+    const response = await fetchImpl(url, controller ? { ...init, signal: controller.signal } : init)
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      data = null
+    }
+    return { response, data }
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/**
+ * Ask the live Didit bridge whether a wallet is verified.
+ * Returns the same shape as checkWalletVerification plus { source: "bridge" | "local" | "cache", bridgeOk }.
+ * Falls back to the built-in registry (content/kyc.js) when the bridge is not configured, offline,
+ * slow, or returns an error, so the 5 owner wallets always stay verified.
+ * options: { fetchImpl, force, now, cacheMs, timeoutMs, config, registry }
+ */
+export async function fetchWalletVerification(wallet, options = {}) {
+  const local = () => ({ ...checkWalletVerification(wallet, options.registry), source: "local", bridgeOk: false })
+  const parsed = parseWalletInput(wallet)
+  if (!parsed.ok) return local()
+  const base = bridgeBaseUrl(options.config || KYC_CONFIG)
+  const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null)
+  if (!base || !fetchImpl) return local()
+
+  const key = liveKey(parsed.chain, parsed.wallet)
+  const now = options.now ?? Date.now()
+  const cacheMs = options.cacheMs ?? BRIDGE_CACHE_MS
+  const cached = statusCache.get(key)
+  if (!options.force && cached && now - cached.at < cacheMs) {
+    return { ...checkWalletVerification(wallet, options.registry), source: "cache", bridgeOk: true, bridge: cached.data }
+  }
+  if (!options.force && inflight.has(key)) return inflight.get(key)
+
+  const task = (async () => {
+    try {
+      const { response, data } = await fetchJsonWithTimeout(
+        fetchImpl,
+        base + "/api/status?wallet=" + encodeURIComponent(bridgeWalletText(parsed)),
+        { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" },
+        options.timeoutMs ?? BRIDGE_TIMEOUT_MS,
+      )
+      if (!response.ok || !data || typeof data !== "object") return local()
+      const status = String(data.status || "")
+      if (data.verified === true && VERIFIED_STATUSES.includes(status)) {
+        liveVerified.set(key, {
+          address: parsed.wallet,
+          chain: parsed.chain,
+          status,
+          label: "Verified through Didit",
+        })
+      }
+      statusCache.set(key, { at: options.now ?? Date.now(), data })
+      return { ...checkWalletVerification(wallet, options.registry), source: "bridge", bridgeOk: true, bridge: data }
+    } catch {
+      return local()
+    } finally {
+      inflight.delete(key)
+    }
+  })()
+  inflight.set(key, task)
+  return task
+}
+
+/**
+ * Create a Didit verification session bound to a wallet through the bridge.
+ * type is "kyc" (individual) or "kyb" (small business).
+ * Returns { ok: true, url, session_id } or { ok: false, error }.
+ */
+export async function createVerificationSession(wallet, type = "kyc", options = {}) {
+  const parsed = parseWalletInput(wallet)
+  if (!parsed.ok) return { ok: false, error: parsed.error || "Enter your XRPL address or XPR account." }
+  const kind = type === "kyb" ? "kyb" : "kyc"
+  const base = bridgeBaseUrl(options.config || KYC_CONFIG)
+  const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch : null)
+  if (!base || !fetchImpl) return { ok: false, error: "The verification bridge is not configured." }
+  try {
+    const { response, data } = await fetchJsonWithTimeout(
+      fetchImpl,
+      base + "/api/session",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ wallet: bridgeWalletText(parsed), type: kind }),
+      },
+      options.timeoutMs ?? 15000,
+    )
+    if (!response.ok || !data || typeof data.url !== "string") {
+      return { ok: false, error: (data && typeof data.error === "string" && data.error) || "Could not start the Didit verification." }
+    }
+    let target
+    try {
+      target = new URL(data.url)
+    } catch {
+      return { ok: false, error: "Didit returned an unexpected link." }
+    }
+    if (target.protocol !== "https:") return { ok: false, error: "Didit returned an unexpected link." }
+    return { ok: true, url: target.toString(), session_id: typeof data.session_id === "string" ? data.session_id : "" }
+  } catch {
+    return { ok: false, error: "Could not reach the verification bridge. Please try again." }
   }
 }
 

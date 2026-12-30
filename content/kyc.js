@@ -26,6 +26,12 @@ export const KYC_CONFIG = {
   // Keep false until that setting is enabled, or the Start buttons would open a rejected link.
   attachVendorData: false,
 
+  // Live Didit verification bridge (Cloudflare Worker, free tier). Creates Didit sessions tagged
+  // with the visitor's wallet (POST /api/session) and reports live verification status
+  // (GET /api/status?wallet=...). Public URL only: no API key or secret belongs here.
+  // If the bridge is unreachable, the site falls back to the Didit UniLinks above and VERIFIED_WALLETS below.
+  bridgeApiUrl: "https://weststar-kyc-bridge.aquarianstar2018.workers.dev",
+
   // Page the preview links point back to.
   swapPage: "./swap.html",
   verifyPage: "./verify.html",

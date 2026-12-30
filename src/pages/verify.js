@@ -5,7 +5,9 @@ import { siteConfig } from "../../site.config.js"
 import { KYC_CONFIG } from "../../content/kyc.js"
 import { el, fill } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
-import { buildDiditUrl, checkWalletVerification, parseWalletInput } from "../lib/kyc-gate.js"
+import {
+  bridgeBaseUrl, buildDiditUrl, checkWalletVerification, createVerificationSession, fetchWalletVerification, parseWalletInput,
+} from "../lib/kyc-gate.js"
 
 
 const main = mountPage("verify")
@@ -16,14 +18,24 @@ setPageMeta({
 
 const params = new URLSearchParams(location.search)
 const initialWallet = (params.get("wallet") || "").trim()
+// Didit sends people back here with ?wallet=...&status=done (the bridge also passes verificationSessionId when Didit adds it).
+const returnedFromDidit = params.get("status") === "done" || Boolean(params.get("verificationSessionId"))
 const state = {
   type: params.get("type") === "kyb" ? "kyb" : "kyc",
   wallet: initialWallet,
   checked: initialWallet ? checkWalletVerification(initialWallet) : null,
   proofs: { toml: false, email: false, social: false },
+  liveBusy: false,
+  liveNote: "",
+  starting: false,
+  startNote: "",
+  returned: returnedFromDidit,
 }
+let pollTimer = null
+let pollCount = 0
 
 const isBiz = () => state.type === "kyb"
+const bridgeReady = () => Boolean(bridgeBaseUrl())
 
 function hero() {
   return el("section", { class: "lera-hero", id: "lera-hero" }, [
@@ -87,45 +99,153 @@ function stepHead(n, title) {
   return el("div", { class: "step-head" }, [el("span", { class: "step-num", ariaHidden: true }, String(n)), el("h2", {}, title)])
 }
 
+function boundWallet() {
+  const parsed = parseWalletInput(state.wallet)
+  return parsed.ok ? parsed : null
+}
+
+function walletTextOf(wallet) {
+  return wallet.chain === "xpr" ? "@" + wallet.wallet : wallet.wallet
+}
+
+// ---- live status ----------------------------------------------------------------------------------
+async function refreshLiveStatus({ force = false } = {}) {
+  const wallet = boundWallet()
+  if (!wallet || !bridgeReady()) return
+  const text = walletTextOf(wallet)
+  state.liveBusy = true
+  paintResult()
+  const result = await fetchWalletVerification(text, { force })
+  if (!boundWallet() || walletTextOf(boundWallet()) !== text) return
+  state.liveBusy = false
+  state.checked = checkWalletVerification(text)
+  if (state.checked.verified) {
+    state.liveNote = ""
+    stopPolling()
+  } else if (!result.bridgeOk) {
+    state.liveNote = "Could not reach the live verification service right now. Your saved verification status is shown; tap Refresh status to try again."
+  } else if (state.returned) {
+    state.liveNote = "Didit is still reviewing your verification, or the result has not arrived yet. This usually takes a minute or two. Tap Refresh status to check again."
+  } else {
+    state.liveNote = ""
+  }
+  paintResult()
+  paintDidit()
+}
+
+function stopPolling() {
+  if (pollTimer) clearTimeout(pollTimer)
+  pollTimer = null
+}
+
+// After returning from Didit, re-check a few times while the webhook result lands.
+function schedulePoll() {
+  stopPolling()
+  if (!state.returned || !state.checked || state.checked.verified || pollCount >= 12) return
+  pollTimer = setTimeout(async () => {
+    pollCount += 1
+    await refreshLiveStatus({ force: true })
+    schedulePoll()
+  }, 10000)
+}
+
 function walletResult() {
   const c = state.checked
   if (!c) return null
   if (!c.ok) return el("div", { class: "wallet-result bad", role: "alert" }, [el("p", {}, c.error)])
   const shown = c.chain === "xpr" ? "@" + c.wallet : c.wallet
+  const refreshButton = bridgeReady()
+    ? el("button", {
+        type: "button", class: "btn ghost small verify-refresh", id: "verify-refresh", disabled: state.liveBusy,
+        onClick: () => refreshLiveStatus({ force: true }),
+      }, state.liveBusy ? "Checking…" : "Refresh status")
+    : null
   if (c.verified) {
-    return el("div", { class: "wallet-result ok", role: "status" }, [
+    return el("div", { class: "wallet-result ok", role: "status", id: "verify-status" }, [
       el("p", {}, [el("strong", {}, "✓ " + c.statusLabel), " · ", el("span", { class: "mono" }, shown)]),
-      el("p", { class: "hint" }, (c.label ? c.label + ". " : "") + "This wallet can use West Star Launch."),
+      el("p", { class: "hint" }, (c.label && !c.live ? c.label + ". " : "") + "This wallet can use West Star Launch." + (c.live ? " Verified automatically through Didit." : "")),
     ])
   }
-  return el("div", { class: "wallet-result wait", role: "status" }, [
-    el("p", {}, [el("strong", {}, "Not verified yet"), " · ", el("span", { class: "mono" }, shown)]),
-    el("p", { class: "hint" }, "Continue to Step 2 to start " + (isBiz() ? "KYB" : "KYC") + " verification for this " + (c.chain === "xpr" ? "XPR account" : "XRPL wallet") + "."),
+  return el("div", { class: "wallet-result wait", role: "status", id: "verify-status" }, [
+    el("p", {}, [el("strong", {}, state.liveBusy ? "Checking verification…" : "Not verified yet"), " · ", el("span", { class: "mono" }, shown)]),
+    el("p", { class: "hint" }, state.returned
+      ? "Welcome back from Didit. Your " + (c.chain === "xpr" ? "XPR account" : "XRPL wallet") + " unlocks automatically as soon as Didit approves it."
+      : "Continue to Step 2 to start " + (isBiz() ? "KYB" : "KYC") + " verification for this " + (c.chain === "xpr" ? "XPR account" : "XRPL wallet") + "."),
+    state.liveNote ? el("p", { class: "hint" }, state.liveNote) : null,
+    refreshButton ? el("div", { class: "actions" }, [refreshButton]) : null,
   ])
+}
+
+// ---- wallet connect (optional) --------------------------------------------------------------------
+async function connectXrpl() {
+  state.startNote = ""
+  try {
+    const { readSession } = await import("../lib/sign.js")
+    let session = await Promise.race([readSession().catch(() => null), new Promise((resolve) => setTimeout(() => resolve(null), 4000))])
+    if (!session?.account) {
+      const { connectXaman } = await import("../lib/xaman.js")
+      await connectXaman()
+      session = await readSession().catch(() => null)
+    }
+    if (session?.account) useWallet(session.account)
+    else state.liveNote = "No XRPL wallet was connected. You can also paste your public r... address."
+  } catch (error) {
+    state.liveNote = "The XRPL wallet did not connect: " + (error?.message || "the request was closed") + ". You can also paste your public r... address."
+  }
+  paintResult()
+}
+
+async function connectXpr() {
+  try {
+    const { connectWebAuth } = await import("../lib/webauth.js")
+    const session = await connectWebAuth("mainnet")
+    if (session?.account) useWallet("@" + session.account)
+  } catch (error) {
+    state.liveNote = "WebAuth did not connect: " + (error?.message || "the request was closed") + ". You can also type your @account."
+    paintResult()
+  }
+}
+
+function useWallet(value) {
+  state.wallet = value
+  state.checked = checkWalletVerification(value)
+  state.liveNote = ""
+  state.returned = false
+  const input = document.getElementById("verify-wallet")
+  if (input) input.value = value
+  paintResult()
+  paintDidit()
+  refreshLiveStatus()
 }
 
 function stepWallet() {
   const input = el("input", {
     type: "text", id: "verify-wallet", class: "verify-input", value: state.wallet,
     placeholder: "r... XRPL address or @XPR account", autocomplete: "off", spellcheck: "false", autocapitalize: "off",
-    onInput: (event) => { state.wallet = event.currentTarget.value; state.checked = null; paintResult(); paintDidit() },
+    onInput: (event) => { state.wallet = event.currentTarget.value; state.checked = null; state.liveNote = ""; state.startNote = ""; paintResult(); paintDidit() },
     onKeydown: (event) => { if (event.key === "Enter") { event.preventDefault(); checkNow() } },
   })
   const checkNow = () => {
     state.checked = parseWalletInput(state.wallet).empty ? { ok: false, error: "Enter your XRPL address or XPR account." } : checkWalletVerification(state.wallet)
+    state.liveNote = ""
     paintResult()
     paintDidit()
+    if (state.checked.ok) refreshLiveStatus()
   }
   return el("section", { class: "card verify-step", id: "step-wallet" }, [
     stepHead(1, "Bind Your Wallet"),
-    el("p", { class: "hint" }, "Enter the " + (isBiz() ? "business " : "") + "wallet that will use West Star Launch. Your verification is tied to this wallet."),
+    el("p", { class: "hint" }, "Enter the " + (isBiz() ? "business " : "") + "wallet that will use West Star Launch, or connect it. Your verification is tied to this wallet. Only enter a public address or account name, never a secret key or recovery words."),
     el("div", { class: "wallet-row" }, [
       el("label", { class: "sr-only", for: "verify-wallet" }, "Wallet address or XPR account"),
       input,
       el("button", { type: "button", class: "btn primary verify-check", onClick: checkNow }, "Check wallet"),
     ]),
+    el("div", { class: "actions verify-connect" }, [
+      el("button", { type: "button", class: "btn ghost small", id: "verify-connect-xrpl", onClick: connectXrpl }, "Connect XRPL wallet (Xaman)"),
+      el("button", { type: "button", class: "btn ghost small", id: "verify-connect-xpr", onClick: connectXpr }, "Connect XPR wallet (WebAuth)"),
+    ]),
     el("div", { id: "wallet-result-host" }, walletResult()),
-    el("p", { class: "hint" }, "Coming from Swap? Connect Xaman there and the gate links here with your wallet already filled in."),
+    el("p", { class: "hint" }, "Coming from Swap? Connect your wallet there and the gate links here with your wallet already filled in."),
   ])
 }
 
@@ -134,38 +254,88 @@ function paintResult() {
   if (host) fill(host, [walletResult()])
 }
 
-function boundWallet() {
-  const parsed = parseWalletInput(state.wallet)
-  return parsed.ok ? parsed : null
+// ---- Didit ------------------------------------------------------------------------------------------
+async function startVerification() {
+  const wallet = boundWallet()
+  if (!wallet || state.starting) return
+  const fallback = buildDiditUrl(state.type, state.wallet)
+  if (!bridgeReady()) {
+    if (fallback.ready) window.open(fallback.url, "_blank", "noopener")
+    return
+  }
+  // Open the tab during the click so phones do not block it as a pop-up.
+  let tab = null
+  try {
+    tab = window.open("", "_blank")
+    if (tab) tab.opener = null
+  } catch {
+    tab = null
+  }
+  state.starting = true
+  state.startNote = "Starting your secure Didit session…"
+  paintDidit()
+  const session = await createVerificationSession(walletTextOf(wallet), state.type)
+  state.starting = false
+  if (session.ok) {
+    state.startNote = ""
+    if (tab && !tab.closed) tab.location.href = session.url
+    else window.location.href = session.url
+    paintDidit()
+    return
+  }
+  if (tab && !tab.closed) tab.close()
+  state.startNote = "The automatic verification service could not start a session (" + session.error + ")."
+    + (fallback.ready ? " You can use the regular Didit link below instead; West Star Launch will then match your result to this wallet." : " Please try again in a moment.")
+  paintDidit()
 }
 
 function diditBody() {
   const link = buildDiditUrl(state.type, state.wallet)
   const name = isBiz() ? "KYB" : "KYC"
+  const startLabel = isBiz() ? "Start Small Business KYB" : "Start Individual KYC"
   const wallet = boundWallet()
-  const walletText = wallet ? (wallet.chain === "xpr" ? "@" + wallet.wallet : wallet.wallet) : ""
-  if (link.ready) {
+  const walletText = wallet ? walletTextOf(wallet) : ""
+  const verified = wallet && state.checked?.ok && state.checked.verified && walletTextOf(state.checked) === walletText
+  if (verified) {
     return [
-      el("p", { class: "hint" }, "Opens Didit's encrypted hosted " + name + " verification page in a new tab." + (KYC_CONFIG.attachVendorData ? (wallet ? " Your wallet is attached as the reference." : " Check your wallet in Step 1 first so it can be attached as the reference.") : " Check your wallet in Step 1 first, and keep that wallet address handy: West Star Launch matches your Didit result to it.")),
-      el("a", {
+      el("p", { class: "hint" }, [el("strong", {}, "✓ " + state.checked.statusLabel + ". "), el("span", { class: "mono" }, walletText), " is verified and can use West Star Launch."]),
+      el("a", { class: "btn primary wide", href: KYC_CONFIG.swapPage }, "Go to Swap"),
+    ]
+  }
+  if (link.ready) {
+    const nodes = [
+      el("p", { class: "hint" }, bridgeReady()
+        ? "Opens Didit's encrypted hosted " + name + " verification page. Your " + (isBiz() ? "business " : "") + "wallet is attached automatically, and it unlocks here as soon as Didit approves you."
+        : "Opens Didit's encrypted hosted " + name + " verification page in a new tab. Check your wallet in Step 1 first, and keep that wallet address handy: West Star Launch matches your Didit result to it."),
+    ]
+    if (bridgeReady()) {
+      nodes.push(el("button", {
+        type: "button", class: "btn primary wide didit-start", id: "didit-start",
+        disabled: !wallet || state.starting, ariaDisabled: wallet && !state.starting ? null : "true",
+        onClick: startVerification,
+      }, state.starting ? "Starting…" : startLabel))
+      if (!wallet) nodes.push(el("p", { class: "hint center" }, "Enter or connect your wallet in Step 1 first."))
+    } else {
+      nodes.push(el("a", {
         class: "btn primary wide didit-start", href: link.url, target: "_blank", rel: "noopener noreferrer",
         ariaDisabled: wallet ? null : "true",
-      }, "Start " + name + " Verification"),
-      wallet ? el("p", { class: "hint mono didit-ref" }, "Reference: " + walletText) : null,
-    ]
+      }, startLabel))
+    }
+    if (wallet) nodes.push(el("p", { class: "hint mono didit-ref" }, "Wallet: " + walletText))
+    if (state.startNote) {
+      nodes.push(el("div", { class: "status wait", role: "status" }, [el("p", {}, state.startNote)]))
+      if (!state.starting && bridgeReady()) {
+        nodes.push(el("a", { class: "btn ghost wide", href: link.url, target: "_blank", rel: "noopener noreferrer" }, "Open the regular Didit " + name + " link"))
+      }
+    }
+    return nodes
   }
   return [
     el("div", { class: "didit-preview", role: "status" }, [
       el("span", { class: "didit-preview-pill" }, "Didit Verification Link Ready to Connect"),
       el("p", {}, "This step activates the moment the Didit " + (isBiz() ? "KYB" : "KYC") + " workflow link is pasted into the preview settings (content/kyc.js). Until then no one is sent to Didit."),
-      el("ol", { class: "didit-how" }, [
-        el("li", {}, "Create the " + (isBiz() ? "KYB + owner KYC" : "KYC (ID + selfie liveness)") + " workflow in the Didit Business Console."),
-        el("li", {}, "Copy that workflow's hosted verification link."),
-        el("li", {}, ["Paste it as ", el("code", {}, isBiz() ? "kybVerificationUrl" : "kycVerificationUrl"), " in ", el("code", {}, "content/kyc.js"), "."]),
-      ]),
     ]),
-    el("button", { type: "button", class: "btn wide didit-start preview", disabled: true, ariaDisabled: "true" }, "Start " + name + " Verification · Preview"),
-    el("p", { class: "hint center" }, wallet ? ["Wallet to bind once live: ", el("span", { class: "mono" }, walletText)] : "Check your wallet in Step 1 to bind it once live."),
+    el("button", { type: "button", class: "btn wide didit-start preview", disabled: true, ariaDisabled: "true" }, startLabel + " · Preview"),
   ]
 }
 
@@ -235,3 +405,13 @@ function render() {
 }
 
 render()
+
+if (initialWallet && boundWallet()) {
+  refreshLiveStatus({ force: state.returned }).then(schedulePoll)
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.returned && boundWallet() && !state.checked?.verified) {
+    refreshLiveStatus({ force: true })
+  }
+})

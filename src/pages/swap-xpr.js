@@ -1,7 +1,7 @@
 // XPR Network tab of swap.html: WebAuth wallet connect, live Metal X swaps and the Metal X pools view.
 import { el, fill } from "../ui/dom.js"
 import { KYC_CONFIG } from "../../content/kyc.js"
-import { checkWalletVerification, gateAllows, verifyPageUrl } from "../lib/kyc-gate.js"
+import { checkWalletVerification, fetchWalletVerification, gateAllows, verifyPageUrl } from "../lib/kyc-gate.js"
 import {
   DEFAULT_PROTOCOL_FEE, XPR_TOKEN_NAMES, assetString, buildSwapTransfer, fetchMetalXPools, fetchProtocolFee,
   fetchXprBalances, formatUnits, parseAmountToUnits, poolSummary, quoteMetalXSwap, reachableTokens, tokensFromPools,
@@ -506,7 +506,29 @@ function viewToggle() {
   return el("div", { class: "xpr-views", role: "group", ariaLabel: "XPR Network view" }, [b("swap", "Metal X Swap"), b("pools", "Metal X Pools")])
 }
 
+// Ask the live Didit bridge whether the connected XPR account is verified, then repaint the gate.
+let liveCheckedAccount = ""
+let liveCheckedAt = 0
+let liveWatchStarted = false
+async function syncLiveVerification() {
+  const account = x.wallet?.account || ""
+  if (!account || !KYC_CONFIG.requireKycGate) return
+  // Re-check a wallet that is still unverified about every 30 s, so it unlocks soon after Didit approves it.
+  const recentlyChecked = account === liveCheckedAccount && (checkWalletVerification("@" + account).verified || Date.now() - liveCheckedAt < 30000)
+  if (recentlyChecked) return
+  liveCheckedAccount = account
+  liveCheckedAt = Date.now()
+  const before = checkWalletVerification("@" + account).verified
+  const result = await fetchWalletVerification("@" + account)
+  if (x.wallet?.account !== account) return
+  if (Boolean(result?.verified) !== Boolean(before)) paintAll()
+}
+
 function paintAll() {
+  if (!liveWatchStarted) {
+    liveWatchStarted = true
+    setInterval(syncLiveVerification, 1500)
+  }
   if (!host || !document.getElementById("xpr-layout")) return
   const banner = document.getElementById("xpr-kyc-gate")
   if (banner) banner.replaceWith(gateBanner() || el("span", { id: "xpr-kyc-gate", hidden: true }))

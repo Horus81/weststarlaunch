@@ -11,8 +11,9 @@ import {
 } from "../lib/wallet-chart.js"
 import {
   ammToggleLabel, centralTimeText, loadTokenRegistry, loadXprChart, loadXprWallet, parseXprAccountInput,
-  tokenKey, xprExplorerAccountUrl, xprTokenLinks, xprTokenLogo, xprTokenName, xprTokenPrice,
+  tokenKey, xprExplorerAccountUrl, xprRegistryBadge, xprTokenLinks, xprTokenLogo, xprTokenName, xprTokenPrice,
 } from "../lib/wallet-xpr.js"
+import { fetchWalletVerification } from "../lib/kyc-gate.js"
 
 const state = {
   connected: "",
@@ -597,8 +598,26 @@ function render() {
 }
 
 // ---- actions ----------------------------------------------------------------------------------------
+setInterval(() => { if (active) syncLiveBadge(activeAccount()) }, 5000)
+// Ask the live Didit bridge whether this account is verified, then repaint its badge.
+let liveBadgeFor = ""
+let liveBadgeAt = 0
+async function syncLiveBadge(account) {
+  if (!account) return
+  if (account === liveBadgeFor && (xprRegistryBadge(account) || Date.now() - liveBadgeAt < 30000)) return
+  liveBadgeFor = account
+  liveBadgeAt = Date.now()
+  if (xprRegistryBadge(account)) return
+  const result = await fetchWalletVerification("@" + account)
+  if (result?.verified && activeAccount() === account) {
+    if (state.data && state.data.account === account) state.data.registryBadge = xprRegistryBadge(account)
+    render()
+  }
+}
+
 async function refresh() {
   const account = activeAccount()
+  syncLiveBadge(account)
   const seq = ++state.seq
   if (!account) {
     state.data = null

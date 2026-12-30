@@ -20,7 +20,7 @@ import {
   parsePoolAmount, poolSharePercent, proportionalAmount, reserveIncFromServerState, tradingFeeToPercent, validatePair, withdrawEstimate,
 } from "../lib/swap-pools.js"
 import { KYC_CONFIG } from "../../content/kyc.js"
-import { checkWalletVerification, gateAllows, tokenVerificationBadge, verifyPageUrl } from "../lib/kyc-gate.js"
+import { checkWalletVerification, fetchWalletVerification, gateAllows, tokenVerificationBadge, verifyPageUrl } from "../lib/kyc-gate.js"
 import {
   WSTAR_DISTRIBUTION, WSTAR_TRANCHES, buildEscrowCreateTx, buildEscrowFinishTx, cleanAmount, dateToLocalInput, dateToRippleTime,
   escrowReady, issuerAllowsLocking, localInputToDate, parseEscrowObject, percentOfBalance, rippleTimeToDate, trancheStatus,
@@ -2525,6 +2525,27 @@ function paintEscrows() {
 
 render()
 restoreWallet()
+
+// Ask the live Didit bridge whether the connected wallet is verified, then repaint the gate.
+let liveCheckedAccount = ""
+let liveCheckedAt = 0
+async function syncLiveVerification() {
+  const account = state.wallet?.account || ""
+  if (!account || !KYC_CONFIG.requireKycGate) return
+  // Re-check a wallet that is still unverified about every 30 s, so it unlocks soon after Didit approves it.
+  const recentlyChecked = account === liveCheckedAccount && (checkWalletVerification(account).verified || Date.now() - liveCheckedAt < 30000)
+  if (recentlyChecked) return
+  liveCheckedAccount = account
+  liveCheckedAt = Date.now()
+  const before = checkWalletVerification(account).verified
+  const result = await fetchWalletVerification(account)
+  if (state.wallet?.account !== account) return
+  if (Boolean(result?.verified) === Boolean(before)) return
+  render()
+  if (state.work === "pools") paintPools()
+  if (state.work === "escrows") paintEscrows()
+}
+setInterval(syncLiveVerification, 1500)
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state.work === "escrows" && state.tab === "xrpl") {
     refreshEscrows()
