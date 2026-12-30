@@ -95,7 +95,7 @@ export const SWAP_TOKENS = [
       xUrl: "https://x.com/RealMcCoybodywo",
     } },
   // MCH (Ark Angel Michael): currency MCH and logo from the issuer domain TOML at dparrbusch.github.io, checked Dec 21, 2026.
-  { id: "mch", verification: "kyb-pending", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg",
+  { id: "mch", verification: "creator-kyc-verified", symbol: "MCH", name: "Ark Angel Michael", currency: "MCH", issuer: "rsX7fQMqFQqGb4HWbXK99ZgxUgSAzX73b6", accent: "#8fe388", glyph: "A", logo: "logos/mch.jpg",
     info: {
       category: "Community Token",
       description: "Believe or not, even Ark Angels have days like these. Forgotten? No!! Just distracted is all. The Most High always has your back!!",
