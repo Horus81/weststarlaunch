@@ -5,7 +5,7 @@
 // Token links come from the links already checked for West Star Swap (content/swap.js) first,
 // then from XRPLMeta token metadata. Only https:// links are ever shown.
 
-import { VERIFIED_WALLETS, VERIFIED_STATUS_LABELS } from "../../content/kyc.js"
+import { VERIFIED_WALLETS, VERIFIED_STATUS_LABELS, TOKEN_VERIFICATION_BADGES } from "../../content/kyc.js"
 import { liveVerifiedEntry } from "./kyc-gate.js"
 import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
 
@@ -26,15 +26,31 @@ export function verifiedWallet(address) {
 // label is the full text ("KYC Verified ✓"), short is for token cards ("KYC ✓").
 export function verifiedBadge(address) {
   const entry = verifiedWallet(address)
-  if (!entry) return null
-  const base = VERIFIED_STATUS_LABELS[entry.status]
-  if (!base) return null
-  const short = entry.status === "kyc-verified" ? "KYC" : entry.status === "kyb-verified" ? "KYB" : "Verified"
+  if (entry) {
+    const base = VERIFIED_STATUS_LABELS[entry.status]
+    if (!base) return null
+    const short = entry.status === "kyc-verified" ? "KYC" : entry.status === "kyb-verified" ? "KYB" : "Verified"
+    return {
+      status: entry.status,
+      label: base + " ✓",
+      short: short + " ✓",
+      note: entry.label ? base + ": " + entry.label + "." : base + ".",
+    }
+  }
+  const text = String(address || "").trim()
+  if (!text) return null
+  const token = [WSTAR, ...SWAP_TOKENS].filter(Boolean).find(
+    (item) => !item.native && item.issuer === text && (item.verification === "creator-kyc-verified" || item.verification === "kyb-verified")
+  )
+  if (!token) return null
+  const meta = TOKEN_VERIFICATION_BADGES[token.verification]
+  if (!meta) return null
+  const short = token.verification === "creator-kyc-verified" ? "Creator KYC" : "KYB"
   return {
-    status: entry.status,
-    label: base + " ✓",
+    status: token.verification,
+    label: meta.label + " ✓",
     short: short + " ✓",
-    note: entry.label ? base + ": " + entry.label + "." : base + ".",
+    note: meta.note || meta.label + ".",
   }
 }
 
