@@ -71,6 +71,19 @@ function listen() {
   } catch {}
 }
 
+const FORM_PAGES = new Set([
+  "/setup.html",
+  "/order.html",
+  "/liquidity.html",
+  "/verify.html",
+  "/client-toml.html",
+  "/owner-toml.html",
+])
+
+export function isFormPage(pathname = typeof window !== "undefined" ? window.location.pathname : "") {
+  return FORM_PAGES.has(String(pathname || "").toLowerCase())
+}
+
 export function registerServiceWorker() {
   if (typeof window === "undefined" || typeof navigator === "undefined") return
   if (!("serviceWorker" in navigator)) return
@@ -78,7 +91,7 @@ export function registerServiceWorker() {
   let refreshing = false
   const hadController = Boolean(navigator.serviceWorker.controller)
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || refreshing) return
+    if (!hadController || refreshing || isFormPage()) return
     refreshing = true
     window.location.reload()
   })
