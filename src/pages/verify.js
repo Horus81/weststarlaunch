@@ -353,9 +353,18 @@ function stepDidit() {
 
 function stepBusiness() {
   if (!isBiz()) {
+    const contact = siteConfig.email || "aquarianstar2018@gmail.com"
     return el("section", { class: "card verify-step muted-step", id: "step-business" }, [
-      stepHead(3, "Domain & Social Ownership Check"),
-      el("p", { class: "hint" }, "Only for Small Business (KYB) accounts. Individuals finish after the Didit KYC check. "),
+      stepHead(3, "Token Badge & Business Ownership Check"),
+      el("p", { class: "hint" }, "Individuals finish after the Didit KYC check — no business KYB is needed for personal wallets or individual community tokens."),
+      el("p", { class: "hint" }, [
+        el("strong", {}, "Have an XRPL community token? "),
+        "Once your wallet passes KYC, email ",
+        el("a", { href: "mailto:" + contact + "?subject=" + encodeURIComponent("Creator KYC Verified Token Badge Request") }, contact),
+        " with your verified wallet address, token ticker, and issuer address to get the green ",
+        el("strong", {}, "Creator KYC Verified"),
+        " badge added to your token card on West Star Swap.",
+      ]),
       el("button", { type: "button", class: "btn ghost small", onClick: () => { state.type = "kyb"; render() } }, "Switch to Small Business (KYB)"),
     ])
   }
@@ -386,6 +395,7 @@ function whyCard() {
     el("p", {}, "Passing KYC or KYB is required before creating tokens, opening pools, or using West Star Launch. This protects real small businesses from brand and social-media impersonators who copy their logos or accounts, and it keeps scammers off the platform."),
     el("ul", { class: "why-list" }, [
       el("li", {}, "Individuals verify with KYC: government ID + selfie liveness, through Didit."),
+      el("li", {}, "Individual community token creators who pass KYC can request the green Creator KYC Verified badge on their West Star Swap token card without needing business KYB."),
       el("li", {}, "Small businesses verify with KYB + owner KYC, plus domain and social ownership proofs."),
       el("li", {}, "Every verification is bound to the wallet that uses the platform."),
       el("li", {}, "International users are welcome: Didit supports verification in 200+ countries and territories, with automated AML, sanctions, and PEP (politically exposed person) screening."),
