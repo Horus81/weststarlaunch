@@ -269,6 +269,11 @@ export function tokenVerificationBadge(token) {
   if (!token || token.id === "custom") {
     return { key: "community-unverified", ...TOKEN_VERIFICATION_BADGES["community-unverified"] }
   }
-  const key = token.verification && TOKEN_VERIFICATION_BADGES[token.verification] ? token.verification : "community-unverified"
+  let key = token.verification && TOKEN_VERIFICATION_BADGES[token.verification] ? token.verification : "community-unverified"
+  if (token.creatorWallet && (key === "kyb-pending" || key === "community-unverified")) {
+    const creator = liveVerifiedEntry(token.creatorWallet)
+    if (creator?.status === "kyc-verified") key = "creator-kyc-verified"
+    else if (creator?.status === "kyb-verified") key = "kyb-verified"
+  }
   return { key, ...TOKEN_VERIFICATION_BADGES[key] }
 }

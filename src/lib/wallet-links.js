@@ -6,7 +6,7 @@
 // then from XRPLMeta token metadata. Only https:// links are ever shown.
 
 import { VERIFIED_WALLETS, VERIFIED_STATUS_LABELS, TOKEN_VERIFICATION_BADGES } from "../../content/kyc.js"
-import { liveVerifiedEntry } from "./kyc-gate.js"
+import { liveVerifiedEntry, tokenVerificationBadge } from "./kyc-gate.js"
 import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
 
 // ---- verified wallets ---------------------------------------------------------------------------
@@ -39,23 +39,25 @@ export function verifiedBadge(address) {
   }
   const text = String(address || "").trim()
   if (!text) return null
+  const verificationOf = (item) => item.creatorWallet ? tokenVerificationBadge(item).key : item.verification
   const token = [WSTAR, ...SWAP_TOKENS].filter(Boolean).find(
     (item) => !item.native && item.issuer === text && (
-      item.verification === "creator-kyc-verified"
-      || item.verification === "kyb-verified"
-      || item.verification === "official-stablecoin"
+      verificationOf(item) === "creator-kyc-verified"
+      || verificationOf(item) === "kyb-verified"
+      || verificationOf(item) === "official-stablecoin"
     )
   )
   if (!token) return null
-  const meta = TOKEN_VERIFICATION_BADGES[token.verification]
+  const verification = verificationOf(token)
+  const meta = TOKEN_VERIFICATION_BADGES[verification]
   if (!meta) return null
-  const short = token.verification === "creator-kyc-verified"
+  const short = verification === "creator-kyc-verified"
     ? "Creator KYC"
-    : token.verification === "official-stablecoin"
+    : verification === "official-stablecoin"
       ? "Official Stablecoin"
       : "KYB"
   return {
-    status: token.verification,
+    status: verification,
     tone: meta.tone || "green",
     label: meta.label + " ✓",
     short: short + " ✓",

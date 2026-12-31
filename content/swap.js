@@ -75,8 +75,9 @@ export const SWAP_TOKENS = [
       githubSite: "https://horus81.github.io/",
       xUrl: "",
     } },
+  // McCoyCoin's issuer is black-holed; creatorWallet is the wallet that created it. Its badge follows that wallet's live Didit status.
   // McCoyCoin's currency is the 40-character hex form of "McCoyCoin", checked on Mainnet on Dec 21, 2026.
-  { id: "mccoy", verification: "kyb-pending", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png",
+  { id: "mccoy", verification: "kyb-pending", creatorWallet: "rnLirUHNFJzpBJufYPjLZSnKBo6rgr5Pn7", symbol: "McCoyCoin", name: "Real McCoy Body Works", currency: "4D63436F79436F696E0000000000000000000000", issuer: "r9oppdM73kxXUMZjAtnryVp3Mz6r82y7dF", accent: "#ff9f7a", glyph: "M", logo: "logos/mccoy.png",
     info: {
       category: "Community Token",
       description: "McCoyCoin from Real McCoy Body Worx, an auto body shop in Imperial, MO. Reissued December 5, 2026 with a fixed supply of 1,000,000,000 (issuer black-holed); 400,000,000 locked in 8 escrows unlocking every 3 months through December 2028.",

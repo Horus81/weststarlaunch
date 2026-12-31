@@ -20,7 +20,7 @@ import {
 import {
   cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge,
 } from "../lib/wallet-links.js"
-import { fetchWalletVerification } from "../lib/kyc-gate.js"
+import { checkWalletVerification, fetchWalletVerification } from "../lib/kyc-gate.js"
 import {
   TIMEFRAMES, WALLET_CHART_CACHE_MS, chartPctText, chartPriceText, chartUsdText, chartView, emptyChartMessage,
   loadWalletChart, walletChartSvg,
@@ -308,7 +308,12 @@ function logoBadge(url, symbol, extraClass = "") {
 // Green checkmark badge from the Gates of Lera verified-wallets registry (content/kyc.js).
 function verifiedBadgeEl(address, short = false) {
   const badge = verifiedBadge(address)
-  if (!badge) return null
+  if (!badge) {
+    if (short && SWAP_TOKENS.some((token) => token.creatorWallet && token.issuer === address)) {
+      return el("span", { hidden: true, style: "display:none", "data-creator-badge": address, "data-short": short ? "true" : "false" })
+    }
+    return null
+  }
   return el("span", { class: "wallet-badge verified" + (badge.tone === "blue" ? " blue" : ""), title: badge.note, "data-verified": badge.status }, short ? badge.short : badge.label)
 }
 
@@ -1239,6 +1244,22 @@ async function syncLiveBadge(address) {
   const result = await fetchWalletVerification(address)
   if (result?.verified && activeAddress() === address) render()
 }
+
+// Token cards whose issuer is black-holed follow their creator wallet's live verification.
+async function syncCreatorBadges() {
+  const creators = [...new Set(SWAP_TOKENS.map((token) => token.creatorWallet).filter(Boolean))]
+  await Promise.all(creators.map(async (creator) => {
+    if (!checkWalletVerification(creator).verified) await fetchWalletVerification(creator)
+  }))
+  for (const slot of document.querySelectorAll("[data-creator-badge]")) {
+    const badge = verifiedBadgeEl(slot.getAttribute("data-creator-badge"), slot.getAttribute("data-short") === "true")
+    if (badge && badge !== slot && !badge.hasAttribute("data-creator-badge")) slot.replaceWith(badge)
+  }
+}
+syncCreatorBadges()
+setInterval(() => {
+  if (document.visibilityState !== "hidden") syncCreatorBadges()
+}, 30000)
 
 async function refresh() {
   const address = activeAddress()

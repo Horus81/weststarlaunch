@@ -2567,6 +2567,22 @@ if (linkedPool) {
   refreshPoolsTab()
 }
 
+// Show creator verification on Token Info for everyone, including visitors without a connected wallet.
+async function syncCreatorBadges() {
+  await Promise.all(SWAP_TOKENS.filter((token) => token.creatorWallet).map(async (token) => {
+    if (!checkWalletVerification(token.creatorWallet).verified) await fetchWalletVerification(token.creatorWallet)
+  }))
+  const row = document.getElementById("info-verify")
+  if (row) {
+    const next = verificationBadgeRow(spotlightToken())
+    if (row.innerHTML !== next.innerHTML) row.replaceWith(next)
+  }
+}
+syncCreatorBadges()
+setInterval(() => {
+  if (document.visibilityState !== "hidden") syncCreatorBadges()
+}, 30000)
+
 // Ask the live Didit bridge whether the connected wallet is verified, then repaint the gate.
 let liveCheckedAccount = ""
 let liveCheckedAt = 0
