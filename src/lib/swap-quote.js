@@ -12,19 +12,25 @@ const queue = []
 
 function acquire() {
   if (active < MAX_PARALLEL) { active += 1; return Promise.resolve() }
-  return new Promise((resolve) => queue.push(resolve)).then(() => { active += 1 })
+  return new Promise((resolve) => queue.push(resolve))
 }
 
 function release() {
-  active -= 1
   const next = queue.shift()
-  if (next) next()
+  if (next) next() // Hand this slot directly to the next waiting request.
+  else active -= 1
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function xrplRequest(command, params) {
-  const key = command + " " + JSON.stringify(params)
+  let cacheParams = params
+  if (command === "amm_info" && params.asset && params.asset2) {
+    const pair = [params.asset, params.asset2]
+    const ids = pair.map((asset) => String(asset.currency || "") + ":" + String(asset.issuer || ""))
+    if (ids[0] > ids[1]) cacheParams = { ...params, asset: pair[1], asset2: pair[0] }
+  }
+  const key = command + " " + JSON.stringify(cacheParams)
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
   const promise = (async () => {
@@ -116,31 +122,42 @@ function directQuote(pair, amountIn) {
  * Quote an exact-input swap. Looks at the direct pair (AMM and order book, split for the best result)
  * and at two-step routes through XRP, RLUSD or USDC, and returns the best.
  */
-export async function quoteSwap({ from, to, amountIn, bridges = null }) {
+function staleQuote() {
+  const error = new Error("A newer quote replaced this one.")
+  error.code = "STALE_QUOTE"
+  return error
+}
+
+export async function quoteSwap({ from, to, amountIn, bridges = null, isStale = () => false }) {
   if (sameAsset(from, to)) return { ok: false, reason: "same", message: "Pick two different tokens." }
   const candidates = []
   const direct = await readPair(from, to)
+  if (isStale()) throw staleQuote()
   const directBest = directQuote(direct, amountIn)
   if (directBest) candidates.push({ ...directBest, route: [from, to], hops: [{ from, to, source: directBest.source }] })
 
   const bridgeList = bridges || BRIDGE_TOKEN_IDS.map((id) => SWAP_TOKENS.find((token) => token.id === id)).filter(Boolean)
-  for (const mid of bridgeList) {
-    if (sameAsset(mid, from) || sameAsset(mid, to)) continue
+  const bridgeCandidates = await Promise.all(bridgeList.map(async (mid) => {
+    if (sameAsset(mid, from) || sameAsset(mid, to)) return null
+    if (isStale()) throw staleQuote()
     const first = await readPair(from, mid)
     const firstBest = directQuote(first, amountIn)
-    if (!firstBest) continue
+    if (!firstBest) return null
+    if (isStale()) throw staleQuote()
     const second = await readPair(mid, to)
     const secondBest = directQuote(second, firstBest.out)
-    if (!secondBest) continue
+    if (!secondBest) return null
     const spot = spotOf(first) * spotOf(second)
-    candidates.push({
+    return {
       out: secondBest.out,
       source: firstBest.source + " → " + secondBest.source,
       spot,
       route: [from, mid, to],
-      hops: [{ from, to: mid, source: firstBest.source }, { from: mid, to, source: secondBest.source }],
-    })
-  }
+      hops: [{ from, to: mid, source: firstBest.source }, { from: mid, to: secondBest.source }],
+    }
+  }))
+  if (isStale()) throw staleQuote()
+  for (const candidate of bridgeCandidates) if (candidate) candidates.push(candidate)
 
   const checked = { directAmm: Boolean(direct.amm), directBookLevels: direct.levels.length }
   if (!candidates.length) {

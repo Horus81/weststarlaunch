@@ -3,6 +3,9 @@
 import { SWAP_SERVERS } from "../../content/swap.js"
 
 let preferred = 0
+// Servers that just rate-limited a request are tried last for a few seconds.
+const coolingUntil = new Map()
+const COOLDOWN_MS = 15000
 
 // The server is up but asked us to slow down. That is not an answer, so try the next option.
 const BUSY_ERRORS = new Set(["tooBusy", "slowDown", "noNetwork", "failedToForward"])
@@ -23,6 +26,7 @@ async function rpcPost(url, command, params, timeoutMs) {
       body: JSON.stringify({ method: command, params: [params] }),
       signal: controller?.signal,
     })
+    if (response.status === 429 || response.status === 503) return { status: "error", error: "tooBusy" }
     if (!response.ok) throw new Error("HTTP " + response.status)
     const data = await response.json()
     return data.result
@@ -100,6 +104,11 @@ async function wsRequest(url, command, params, timeoutMs) {
 export async function xrplRequest(command, params = {}, { timeoutMs = 9000 } = {}) {
   const failures = []
   const order = SWAP_SERVERS.map((_, index) => (index + preferred) % SWAP_SERVERS.length)
+  const now = Date.now()
+  const cooling = (index) => (coolingUntil.get(index) || 0) > now
+  order.sort((a, b) => Number(cooling(a)) - Number(cooling(b)))
+  const busy = new Map()
+
   for (const index of order) {
     const server = SWAP_SERVERS[index]
     const attempts = []
@@ -110,29 +119,37 @@ export async function xrplRequest(command, params = {}, { timeoutMs = 9000 } = {
         const result = await attempt()
         if (result && BUSY_ERRORS.has(result.error)) {
           failures.push(server.name + ": " + result.error)
-          // Rate limited: wait briefly and ask the same server again before moving on
-          // (s1/s2.ripple.com do not send CORS headers, so browsers cannot use them as a fallback).
-          for (const wait of BUSY_RETRY_MS) {
-            await sleep(wait)
-            try {
-              const again = await attempt()
-              if (again && (again.status === "success" || again.error) && !BUSY_ERRORS.has(again.error)) {
-                preferred = index
-                return { ...again, server: server.name }
-              }
-              failures.push(server.name + ": " + (again?.error || "empty reply"))
-            } catch (error) {
-              failures.push(server.name + ": " + (error?.message || "failed"))
-              break
-            }
-          }
-          continue
+          // Switch servers right away instead of retrying the server that is rate limiting us.
+          coolingUntil.set(index, Date.now() + COOLDOWN_MS)
+          busy.set(index, attempt)
+          break
         }
         if (result && (result.status === "success" || result.error)) {
           preferred = index
+          coolingUntil.delete(index)
           return { ...result, server: server.name }
         }
         failures.push(server.name + ": empty reply")
+      } catch (error) {
+        failures.push(server.name + ": " + (error?.message || "failed"))
+      }
+    }
+  }
+
+  // Every server failed. Only now wait and retry the ones that asked us to slow down.
+  for (const wait of BUSY_RETRY_MS) {
+    if (!busy.size) break
+    await sleep(wait)
+    for (const [index, attempt] of busy) {
+      const server = SWAP_SERVERS[index]
+      try {
+        const again = await attempt()
+        if (again && (again.status === "success" || again.error) && !BUSY_ERRORS.has(again.error)) {
+          preferred = index
+          coolingUntil.delete(index)
+          return { ...again, server: server.name }
+        }
+        failures.push(server.name + ": " + (again?.error || "empty reply"))
       } catch (error) {
         failures.push(server.name + ": " + (error?.message || "failed"))
       }

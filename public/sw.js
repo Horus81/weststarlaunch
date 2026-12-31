@@ -7,7 +7,7 @@
 //   stale-while-revalidate: show the cached copy fast, refresh it in the background.
 // - New versions activate immediately (skipWaiting + clients.claim) and old caches are removed.
 
-const VERSION = "v9"
+const VERSION = "v10"
 const PAGE_CACHE = "wsl-pages-" + VERSION
 const ASSET_CACHE = "wsl-assets-" + VERSION
 const KEEP = new Set([PAGE_CACHE, ASSET_CACHE])

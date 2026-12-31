@@ -211,7 +211,7 @@ function selectToken(side, token) {
   state.infoPinned = false
   state.quote = null
   render()
-  refreshQuote()
+  scheduleQuote()
   refreshWalletLines()
 }
 
@@ -286,6 +286,7 @@ function amountInput() {
 let quoteTimer = null
 function scheduleQuote() {
   clearTimeout(quoteTimer)
+  state.quoteSeq += 1
   state.quoting = true
   paintQuote()
   quoteTimer = setTimeout(refreshQuote, 450)
@@ -317,7 +318,7 @@ async function refreshQuote() {
   state.quoteError = ""
   paintQuote()
   try {
-    const quote = await quoteSwap({ from: state.from, to: state.to, amountIn: parsed.value })
+    const quote = await quoteSwap({ from: state.from, to: state.to, amountIn: parsed.value, isStale: () => seq !== state.quoteSeq })
     if (seq !== state.quoteSeq) return
     state.quote = quote
   } catch (error) {
@@ -1894,7 +1895,16 @@ async function fetchAmmHistory(ammAccount) {
   return entries
 }
 
-async function loadChartData(target) {
+const chartLoads = new Map()
+function loadChartData(target) {
+  const key = chartKey(target)
+  if (chartLoads.has(key)) return chartLoads.get(key)
+  const pending = fetchChartData(target).finally(() => chartLoads.delete(key))
+  chartLoads.set(key, pending)
+  return pending
+}
+
+async function fetchChartData(target) {
   const key = chartKey(target)
   const cached = chartCache.get(key)
   if (cached && Date.now() - cached.at < CHART_CACHE_MS) return cached.data
@@ -1942,6 +1952,15 @@ async function ensureChart(which, target) {
   c.status = "loading"
   paintChart(which)
   try {
+    // Give the swap quote priority over background chart history, but never hold the chart indefinitely.
+    if (which === "swap") {
+      const started = Date.now()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      while (state.quoting && Date.now() - started < 8000) {
+        await new Promise((resolve) => setTimeout(resolve, 150))
+      }
+      if (seq !== c.seq) return
+    }
     const data = await loadChartData(target)
     if (seq !== c.seq) return
     c.data = data
