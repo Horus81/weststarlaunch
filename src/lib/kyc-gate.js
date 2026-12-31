@@ -70,6 +70,8 @@ export function checkWalletVerification(address, registry = VERIFIED_WALLETS) {
 // ---- live Didit verification bridge -------------------------------------------------------------
 // Wallets the bridge reported as verified during this page visit: "xrpl:r..." / "xpr:name" -> entry.
 const liveVerified = new Map()
+// Latest individual Didit KYC details, separate from platform access.
+const diditStatus = new Map()
 // Recent bridge answers (verified or not), so repeated checks within ~30 s do not re-fetch.
 const statusCache = new Map()
 const inflight = new Map()
@@ -99,9 +101,21 @@ export function liveVerifiedEntry(address) {
   return liveVerified.get(liveKey(parsed.chain, parsed.wallet)) || null
 }
 
+/** Individual Didit KYC approval, or null. Platform-admin access and KYB alone do not count. */
+export function diditKycVerification(address) {
+  const parsed = parseWalletInput(address)
+  if (!parsed.ok) return null
+  const key = liveKey(parsed.chain, parsed.wallet)
+  if (diditStatus.has(key)) return diditStatus.get(key)
+  const listed = VERIFIED_WALLETS.find((item) => (item.chain || "xrpl") === parsed.chain
+    && registryKey(item.chain || "xrpl", String(item.address || "").replace(/^@/, "")) === registryKey(parsed.chain, parsed.wallet))
+  return listed?.status === "kyc-verified" ? { verifiedAt: listed.verifiedAt || null } : null
+}
+
 /** Forget cached bridge answers (tests). */
 export function clearBridgeCache() {
   liveVerified.clear()
+  diditStatus.clear()
   statusCache.clear()
   inflight.clear()
 }
@@ -157,6 +171,20 @@ export async function fetchWalletVerification(wallet, options = {}) {
       )
       if (!response.ok || !data || typeof data !== "object") return local()
       const status = String(data.status || "")
+      const matches = (!data.wallet || data.wallet === parsed.wallet || data.wallet === bridgeWalletText(parsed))
+        && (!data.chain || data.chain === parsed.chain)
+      let kyc = null
+      if (matches && data.verified === true) {
+        if (Object.prototype.hasOwnProperty.call(data, "kycVerified")) {
+          if (data.kycVerified === true && typeof data.kycVerifiedAt === "string" && Number.isFinite(Date.parse(data.kycVerifiedAt))) {
+            kyc = { verifiedAt: data.kycVerifiedAt }
+          }
+        } else if (status === "kyc-verified") {
+          // Compatibility with older bridge responses for ordinary wallets.
+          kyc = { verifiedAt: data.verifiedAt || null }
+        }
+      }
+      diditStatus.set(key, kyc)
       if (data.verified === true && VERIFIED_STATUSES.includes(status)) {
         liveVerified.set(key, {
           address: parsed.wallet,
@@ -270,6 +298,11 @@ export function tokenVerificationBadge(token) {
     return { key: "community-unverified", ...TOKEN_VERIFICATION_BADGES["community-unverified"] }
   }
   let key = token.verification && TOKEN_VERIFICATION_BADGES[token.verification] ? token.verification : "community-unverified"
+  if (token.creatorWallet && key === "platform-verified") {
+    const creator = checkWalletVerification(token.creatorWallet)
+    if (diditKycVerification(token.creatorWallet)) key = "creator-kyc-verified"
+    else if (creator.verified && creator.status === "platform-admin") key = "creator-platform-owner"
+  }
   if (token.creatorWallet && (key === "kyb-pending" || key === "community-unverified")) {
     const creator = liveVerifiedEntry(token.creatorWallet)
     if (creator?.status === "kyc-verified") key = "creator-kyc-verified"

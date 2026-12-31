@@ -30,6 +30,8 @@ export const WSTAR = {
   live: true,
   // Token Info verification badge (see TOKEN_VERIFICATION_BADGES in content/kyc.js).
   verification: "platform-verified",
+  // This wallet created and funded both the WSTAR issuer and distribution accounts on XRPL Mainnet.
+  creatorWallet: "rHsvzZYjA4f3qkjbChR9VnMwKS8TToqE2W",
   accent: "#f3d27a",
   glyph: "★",
   logo: "logos/wstar.webp",

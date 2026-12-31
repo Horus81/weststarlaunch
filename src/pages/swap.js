@@ -24,6 +24,7 @@ import {
   parsePoolAmount, poolSharePercent, proportionalAmount, reserveIncFromServerState, tradingFeeToPercent, validatePair, withdrawEstimate,
 } from "../lib/swap-pools.js"
 import { KYC_CONFIG } from "../../content/kyc.js"
+import { glowlessHtml } from "../ui/site-glow.js"
 import { checkWalletVerification, fetchWalletVerification, gateAllows, tokenVerificationBadge, verifyPageUrl } from "../lib/kyc-gate.js"
 import {
   WSTAR_DISTRIBUTION, WSTAR_TRANCHES, buildEscrowCreateTx, buildEscrowFinishTx, cleanAmount, dateToLocalInput, dateToRippleTime,
@@ -176,6 +177,7 @@ function featuredWstar() {
         el("p", { class: "kicker" }, "Featured platform token"),
         el("h2", {}, [WSTAR.symbol + " ", el("span", { class: "featured-name" }, "(" + WSTAR.name + ")")]),
         el("p", { class: "hint" }, ["Issuer ", el("span", { class: "mono" }, WSTAR.issuer)]),
+        legendCreatorBadge(WSTAR),
       ]),
       el("span", { class: "status-pill" + (live ? " live" : "") }, live ? "Live" : "Coming Soon"),
     ]),
@@ -1001,7 +1003,7 @@ function tokenInfoCard() {
 function legendCreatorBadge(token) {
   if (token.native || token.id === "custom") return null
   const info = tokenVerificationBadge(token)
-  const verified = info.key === "creator-kyc-verified" || info.key === "kyb-verified"
+  const verified = info.key === "creator-kyc-verified" || info.key === "creator-platform-owner" || info.key === "kyb-verified"
   return el("span", { "data-legend-verification": token.id },
     verified ? el("span", { class: "verify-badge tone-" + info.tone, title: info.note }, info.label + " ✓") : null)
 }
@@ -2596,18 +2598,18 @@ if (linkedPool) {
 
 // Show creator verification on Token Info for everyone, including visitors without a connected wallet.
 async function syncCreatorBadges() {
-  await Promise.all(SWAP_TOKENS.filter((token) => token.creatorWallet).map(async (token) => {
-    if (!checkWalletVerification(token.creatorWallet).verified) await fetchWalletVerification(token.creatorWallet)
+  await Promise.all([WSTAR, ...SWAP_TOKENS].filter((token) => token.creatorWallet).map(async (token) => {
+    if (token.creatorWallet === WSTAR.creatorWallet || !checkWalletVerification(token.creatorWallet).verified) await fetchWalletVerification(token.creatorWallet)
   }))
   const row = document.getElementById("info-verify")
   if (row) {
     const next = verificationBadgeRow(spotlightToken())
-    if (row.innerHTML !== next.innerHTML) row.replaceWith(next)
+    if (glowlessHtml(row) !== glowlessHtml(next)) row.replaceWith(next)
   }
   for (const slot of document.querySelectorAll("[data-legend-verification]")) {
     const token = findInfoToken(slot.getAttribute("data-legend-verification"))
     const next = token ? legendCreatorBadge(token) : null
-    if (next && slot.innerHTML !== next.innerHTML) slot.replaceWith(next)
+    if (next && glowlessHtml(slot) !== glowlessHtml(next)) slot.replaceWith(next)
   }
 }
 syncCreatorBadges()

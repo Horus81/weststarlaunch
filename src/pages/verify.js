@@ -6,7 +6,7 @@ import { KYC_CONFIG } from "../../content/kyc.js"
 import { el, fill } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import {
-  bridgeBaseUrl, buildDiditUrl, checkWalletVerification, createVerificationSession, fetchWalletVerification, parseWalletInput,
+  bridgeBaseUrl, buildDiditUrl, checkWalletVerification, diditKycVerification, createVerificationSession, fetchWalletVerification, parseWalletInput,
 } from "../lib/kyc-gate.js"
 
 
@@ -88,7 +88,7 @@ function previewPill() {
     el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "KYC / KYB Verification"]),
     isBiz()
       ? el("a", { class: "verify-back", href: "./index.html" }, "← West Star Launch home")
-      : el("a", { class: "verify-back", href: KYC_CONFIG.swapPage }, "← Back to Swap"),
+      : el("a", { class: "verify-back", href: "./index.html" }, "← West Star Launch home"),
   ])
 }
 
@@ -127,9 +127,16 @@ function stepHead(n, title) {
   return el("div", { class: "step-head" }, [el("span", { class: "step-num", ariaHidden: true }, String(n)), el("h2", {}, title)])
 }
 
-// Platform access (owner status or individual KYC) is not the same as completing business KYB.
+// Platform access (owner status) is not the same as completing individual KYC or business KYB.
 function verificationComplete(c = state.checked) {
-  return Boolean(c?.ok && c.verified && (!isBiz() || c.status === "kyb-verified"))
+  if (!c?.ok) return false
+  if (isBiz()) {
+    if (c.verified && c.status === "kyb-verified") return true
+    const wallet = boundWallet()
+    return Boolean(wallet && walletTextOf(c) === walletTextOf(wallet) && state.bridgeStatus?.wallet === walletTextOf(wallet)
+      && state.bridgeStatus.data?.verified === true && state.bridgeStatus.data.diditStatus === "kyb-verified")
+  }
+  return Boolean(c.wallet && diditKycVerification(walletTextOf(c)))
 }
 
 function boundWallet() {
@@ -152,6 +159,7 @@ async function refreshLiveStatus({ force = false } = {}) {
   if (!boundWallet() || walletTextOf(boundWallet()) !== text) return
   state.liveBusy = false
   state.checked = checkWalletVerification(text)
+  if (result.bridge) state.bridgeStatus = { wallet: text, data: result.bridge }
   if (verificationComplete()) {
     state.liveNote = ""
     stopPolling()
@@ -174,9 +182,8 @@ function stopPolling() {
 // After returning from Didit, re-check a few times while the webhook result lands.
 function schedulePoll() {
   stopPolling()
-  // Owner wallets always report platform-admin, so polling cannot show a separate KYB status for them.
-  const ownerAdmin = state.checked?.status === "platform-admin"
-  if (!state.returned || !state.checked || verificationComplete() || ownerAdmin || pollCount >= 12) return
+  // Owner wallets can also complete Didit KYC or KYB; poll until that separate result arrives.
+  if (!state.returned || !state.checked || verificationComplete() || pollCount >= 12) return
   pollTimer = setTimeout(async () => {
     pollCount += 1
     await refreshLiveStatus({ force: true })
@@ -199,9 +206,11 @@ function walletResult() {
     return el("div", { class: "wallet-result ok", role: "status", id: "verify-status" }, [
       el("p", {}, [el("strong", {}, "✓ " + c.statusLabel), " · ", el("span", { class: "mono" }, shown)]),
       el("p", { class: "hint" }, (c.label && !c.live ? c.label + ". " : "") + "This wallet can use West Star Launch." + (c.live ? " Verified automatically through Didit." : "")),
-      isBiz() && c.status !== "kyb-verified" ? el("p", { class: "hint" }, "Your existing access does not replace business verification. Continue to Step 2 to start KYB for this wallet.") : null,
-      isBiz() && c.status !== "kyb-verified" && state.liveNote ? el("p", { class: "hint" }, state.liveNote) : null,
-      isBiz() && c.status !== "kyb-verified" && refreshButton ? el("div", { class: "actions" }, [refreshButton]) : null,
+      !verificationComplete(c) ? el("p", { class: "hint" }, isBiz()
+        ? "Your existing access does not replace business verification. Continue to Step 2 to start KYB for this wallet."
+        : "This wallet has platform access, but no individual Didit KYC approval is recorded. Continue to Step 2 to start KYC for this wallet.") : null,
+      state.liveNote ? el("p", { class: "hint" }, state.liveNote) : null,
+      refreshButton ? el("div", { class: "actions" }, [refreshButton]) : null,
     ])
   }
   return el("div", { class: "wallet-result wait", role: "status", id: "verify-status" }, [
@@ -295,7 +304,7 @@ function paintResult() {
 // ---- Didit ------------------------------------------------------------------------------------------
 function promptForWallet() {
   const parsed = parseWalletInput(state.wallet)
-  if (!parsed.ok) state.checked = parsed.empty ? { ok: false, error: "Connect your wallet or enter your XRPL address or XPR account here to continue KYB." } : parsed
+  if (!parsed.ok) state.checked = parsed.empty ? { ok: false, error: "Connect your wallet or enter your XRPL address or XPR account here to continue " + (isBiz() ? "KYB" : "KYC") + "." } : parsed
   render()
   const section = document.getElementById("step-wallet")
   section?.scrollIntoView?.({ behavior: "smooth", block: "center" })
@@ -306,7 +315,7 @@ async function startVerification() {
   const wallet = boundWallet()
   if (state.starting) return
   if (!wallet) {
-    if (isBiz()) promptForWallet()
+    promptForWallet()
     return
   }
   const kind = state.type
@@ -350,7 +359,7 @@ async function startVerification() {
 function diditBody() {
   const link = buildDiditUrl(state.type, state.wallet)
   const name = isBiz() ? "KYB" : "KYC"
-  const startLabel = isBiz() ? "Start Small Business KYB" : "Start Individual KYC"
+  const startLabel = isBiz() ? "Start Small Business KYB" : "Start KYC"
   const wallet = boundWallet()
   const walletText = wallet ? walletTextOf(wallet) : ""
   const verified = wallet && verificationComplete() && walletTextOf(state.checked) === walletText
@@ -358,11 +367,18 @@ function diditBody() {
     if (isBiz()) {
       return [
         el("p", { class: "hint" }, [el("strong", {}, "✓ KYB Verified. "), el("span", { class: "mono" }, walletText), " has completed business verification."]),
+        el("div", { class: "actions" }, [
+          el("button", { type: "button", class: "btn ghost", id: "verify-recheck", disabled: state.liveBusy, onClick: () => refreshLiveStatus({ force: true }) }, "Re-check KYB status"),
+        ]),
       ]
     }
     return [
-      el("p", { class: "hint" }, [el("strong", {}, "✓ " + state.checked.statusLabel + ". "), el("span", { class: "mono" }, walletText), " is verified and can use West Star Launch."]),
-      el("a", { class: "btn primary wide", href: KYC_CONFIG.swapPage }, "Go to Swap"),
+      el("p", { class: "hint" }, [el("strong", {}, "✓ KYC Verified. "), el("span", { class: "mono" }, walletText), " has completed individual Didit KYC."]),
+      el("div", { class: "actions" }, [
+        el("button", { type: "button", class: "linklike text-link", id: "verify-recheck", disabled: state.liveBusy, onClick: () => refreshLiveStatus({ force: true }) }, "Re-check KYC status"),
+        el("button", { type: "button", class: "linklike text-link", id: "verify-kyc-again", disabled: state.starting, onClick: startVerification }, state.starting ? "Starting…" : "Re-check / continue with Didit KYC"),
+      ]),
+      state.startNote ? el("div", { class: "status wait", role: "status" }, [el("p", {}, state.startNote)]) : null,
     ]
   }
   if (link.ready) {
@@ -374,13 +390,13 @@ function diditBody() {
     if (bridgeReady()) {
       nodes.push(el("button", {
         type: "button", class: "btn primary wide didit-start", id: "didit-start",
-        disabled: (!wallet && !isBiz()) || state.starting,
-        ariaDisabled: (wallet || isBiz()) && !state.starting ? null : "true",
+        disabled: state.starting,
+        ariaDisabled: state.starting ? "true" : null,
         onClick: startVerification,
       }, state.starting ? "Starting…" : startLabel))
       if (!wallet && isBiz()) {
         nodes.push(walletPrompt("verify-kyb"))
-      } else if (!wallet) nodes.push(el("p", { class: "hint center" }, "Enter or connect your wallet in Step 1 first."))
+      } else if (!wallet) nodes.push(el("p", { class: "hint center" }, "Enter or connect your wallet in Step 1, then tap Start KYC."))
     } else {
       nodes.push(el("a", {
         class: "btn primary wide didit-start", href: link.url, target: "_blank", rel: "noopener noreferrer",
@@ -544,7 +560,7 @@ if (initialWallet && boundWallet()) {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.returned && boundWallet() && !state.checked?.verified) {
+  if (document.visibilityState === "visible" && boundWallet() && !verificationComplete()) {
     refreshLiveStatus({ force: true })
   }
 })

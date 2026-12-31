@@ -465,8 +465,8 @@ describe("wallet: verified badges and token links", () => {
   it("shows the badge on the overview and on token cards by issuer", () => {
     assert.ok(page.includes('id: "wallet-verified"'))
     assert.ok(page.includes("verifiedBadgeEl(data.address)"))
-    assert.ok(page.includes("verifiedBadgeEl(line.issuerAddress, true)"))
-    assert.ok(page.includes("verifiedBadgeEl(issuer, true)"))
+    assert.ok(page.includes("verifiedBadgeEl(line.issuerAddress, true, line.currency)"))
+    assert.ok(page.includes("verifiedBadgeEl(issuer, true, currency)"))
   })
 
   it("accepts only https links", () => {

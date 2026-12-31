@@ -20,7 +20,7 @@ import {
   cachedRemoteLogo, cssLogoUrl, fetchRemoteLogo, knownLogo, logoKey, monogramText,
 } from "../lib/wallet-logos.js"
 import {
-  cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge,
+  cachedTokenMeta, fetchTokenMeta, knownTokenLinks, linksFromXrplMeta, mergeTokenLinks, verifiedBadge, wstarTokenBadge,
 } from "../lib/wallet-links.js"
 import { checkWalletVerification, fetchWalletVerification } from "../lib/kyc-gate.js"
 import {
@@ -298,18 +298,30 @@ function markBroken(url) {
 
 // Small round logo beside the ticker, or a circular monogram when there is no logo.
 function logoBadge(url, symbol, extraClass = "") {
-  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)))
+  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)), symbol)
   if (!url) return mono()
   const img = el("img", { class: "wallet-token-logo " + extraClass, src: url, alt: "", decoding: "async", loading: "lazy", draggable: "false" })
   img.addEventListener("error", () => markBroken(url))
-  return shimmerLogo(img)
+  return shimmerLogo(img, symbol)
 }
 
 
 // ---- verified badges and token links -------------------------------------------------------------
 // Green checkmark badge from the Gates of Lera verified-wallets registry (content/kyc.js).
-function verifiedBadgeEl(address, short = false) {
-  const badge = verifiedBadge(address)
+function verifiedBadgeEl(address, short = false, currency = "") {
+  const isWstar = short && address === WSTAR.issuer && String(currency || "").toUpperCase() === WSTAR.currency
+  const wstar = isWstar ? wstarTokenBadge(address) : null
+  const badge = wstar || verifiedBadge(address)
+  if (wstar) {
+    return el("span", {
+      class: "wallet-badge verified",
+      title: wstar.note,
+      "data-verified": wstar.status,
+      "data-creator-badge": address,
+      "data-creator-currency": currency,
+      "data-short": "true",
+    }, wstar.short)
+  }
   if (!badge) {
     if (short && SWAP_TOKENS.some((token) => token.creatorWallet && token.issuer === address)) {
       return el("span", { hidden: true, style: "display:none", "data-creator-badge": address, "data-short": short ? "true" : "false" })
@@ -637,7 +649,7 @@ function listedTokenCard(token) {
       logoBadge(logo, token.symbol),
       el("strong", { class: "wallet-symbol" }, token.symbol),
       ecosystemToken(token.currency, token.issuer) ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
-      verifiedBadgeEl(token.issuer, true),
+      verifiedBadgeEl(token.issuer, true, token.currency),
     ]),
     token.name ? el("p", { class: "hint" }, token.name) : null,
     el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(token.issuer)), " ", copyButton(token.issuer, "Copy")]),
@@ -729,7 +741,7 @@ function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
         logoBadge(logo, symbol),
         el("strong", { class: "wallet-symbol" }, symbol),
         eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
-        verifiedBadgeEl(line.issuerAddress, true),
+        verifiedBadgeEl(line.issuerAddress, true, line.currency),
       ]),
       tokenLinkPills(linksFor(line.currency, line.issuerAddress)),
       eco ? el("p", { class: "hint" }, eco.name) : null,
@@ -854,7 +866,7 @@ function poolOnlyCard(key, pools, data) {
       logoBadge(logo, symbol),
       el("strong", { class: "wallet-symbol" }, symbol),
       eco ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
-      verifiedBadgeEl(issuer, true),
+      verifiedBadgeEl(issuer, true, currency),
     ]),
     tokenLinkPills(linksFor(currency, issuer)),
     el("p", { class: "wallet-balance" }, "0 " + symbol),
@@ -1148,7 +1160,7 @@ function renderTrustLink(link) {
       el("h1", { id: "trustline-link-title" }, "Add " + token.symbol + " to your wallet"),
     ]),
     token.name ? el("p", { class: "hint" }, token.name) : null,
-    verifiedBadgeEl(token.issuer, true),
+    verifiedBadgeEl(token.issuer, true, token.currency),
     el("p", {}, "A trust line lets your wallet hold " + token.symbol + ". Setting one uses a small amount of XRP reserve and a network fee."),
     el("p", { class: "wallet-issuer trustline-full-address" }, ["Issuer ", el("span", { class: "mono" }, token.issuer)]),
     el("p", { class: "wallet-issuer" }, "Trust line limit: " + Number(trustLimitFor({ currency: token.currency, issuer: token.issuer })).toLocaleString("en-US") + " " + token.symbol),
@@ -1253,13 +1265,16 @@ async function syncLiveBadge(address) {
 
 // Token cards whose issuer is black-holed follow their creator wallet's live verification.
 async function syncCreatorBadges() {
-  const creators = [...new Set(SWAP_TOKENS.map((token) => token.creatorWallet).filter(Boolean))]
+  const creators = [...new Set([WSTAR, ...SWAP_TOKENS].map((token) => token.creatorWallet).filter(Boolean))]
   await Promise.all(creators.map(async (creator) => {
-    if (!checkWalletVerification(creator).verified) await fetchWalletVerification(creator)
+    if (creator === WSTAR.creatorWallet || !checkWalletVerification(creator).verified) await fetchWalletVerification(creator)
   }))
   for (const slot of document.querySelectorAll("[data-creator-badge]")) {
-    const badge = verifiedBadgeEl(slot.getAttribute("data-creator-badge"), slot.getAttribute("data-short") === "true")
-    if (badge && badge !== slot && !badge.hasAttribute("data-creator-badge")) slot.replaceWith(badge)
+    const currency = slot.getAttribute("data-creator-currency") || ""
+    const badge = verifiedBadgeEl(slot.getAttribute("data-creator-badge"), slot.getAttribute("data-short") === "true", currency)
+    if (badge && badge !== slot && currency) {
+      if (badge.getAttribute("data-verified") !== slot.getAttribute("data-verified")) slot.replaceWith(badge)
+    } else if (badge && badge !== slot && !badge.hasAttribute("data-creator-badge")) slot.replaceWith(badge)
   }
 }
 syncCreatorBadges()

@@ -59,10 +59,10 @@ describe("SLHI live creator badge", () => {
   it("renders live badges in Wallet holdings, trust line sections, and Swap info and lists", () => {
     const wallet = read("src/pages/wallet.js")
     const swap = read("src/pages/swap.js")
-    assert.match(wallet, /verifiedBadgeEl\(token\.issuer, true\)/)
-    assert.match(wallet, /verifiedBadgeEl\(line\.issuerAddress, true\)/)
+    assert.match(wallet, /verifiedBadgeEl\(token\.issuer, true, token\.currency\)/)
+    assert.match(wallet, /verifiedBadgeEl\(line\.issuerAddress, true, line\.currency\)/)
     const trust = wallet.slice(wallet.indexOf('id: "trustline-link-title"'))
-    assert.ok(trust.slice(0, trust.indexOf("A trust line lets")).includes("verifiedBadgeEl(token.issuer, true)"))
+    assert.ok(trust.slice(0, trust.indexOf("A trust line lets")).includes("verifiedBadgeEl(token.issuer, true, token.currency)"))
     assert.match(swap, /verificationBadgeRow\(token\)/)
     assert.match(swap, /legendCreatorBadge\(token\)/)
     assert.match(swap, /data-legend-verification/)

@@ -73,6 +73,7 @@ export const TOKEN_VERIFICATION_BADGES = {
   "native": { label: "Native Asset", tone: "blue", note: "Native coin of the XRP Ledger." },
   "kyb-verified": { label: "KYB Verified", tone: "green", note: "The business passed KYB and the ownership checks." },
   "creator-kyc-verified": { label: "Creator KYC Verified", tone: "green", note: "The token creator passed individual Didit KYC through the Gates of Lera." },
+  "creator-platform-owner": { label: "Creator Verified · Platform Owner", tone: "green", note: "The token creator is a verified West Star Launch platform-owner wallet. This badge does not indicate an individual Didit KYC approval." },
   "kyb-pending": { label: "KYB Verification Required / Pending", tone: "amber", note: "This business has not completed KYB verification yet." },
   "community-unverified": { label: "Not Verified", tone: "muted", note: "This token has not been verified. Check the issuer before you trade." },
 }

@@ -141,3 +141,12 @@
 .kyb-wallet-prompt { margin-top: 0.75rem; }
 .kyb-continue-note { margin-top: 0.9rem; }
 .kyb-open { margin-top: 0.6rem; }
+
+#verify-recheck.linklike, #verify-kyc-again.linklike {
+  border: 0;
+  padding: 0.35rem 0;
+  background: transparent;
+  color: var(--gold-bright);
+  text-decoration: underline;
+  cursor: pointer;
+}

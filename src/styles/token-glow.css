@@ -1,0 +1,181 @@
+/* Shared token glow. Colors are set from src/lib/token-glow.js. */
+#app .token-glow.tok-badge.has-logo,
+#app .token-glow.phase2-glyph.has-logo { overflow: visible; }
+
+#app .token-glow-inline { display: inline-block; }
+#app .token-glow-round.token-glow-colored,
+#app .tok-badge.token-glow-colored { border-color: var(--token-glow); }
+#app .wallet-logo-shimmer.token-glow-colored > .wallet-token-logo,
+#app .wallet-logo-shimmer.token-glow-colored > .wallet-token-mono {
+  border-color: var(--token-glow);
+}
+#app .wallet-logo-shimmer.token-glow-colored > .wallet-token-mono {
+  color: color-mix(in srgb, var(--token-glow) 65%, #ffffff);
+}
+
+#app .token-glow-badge.token-glow-colored {
+  border-color: color-mix(in srgb, var(--token-glow) 75%, transparent);
+  color: color-mix(in srgb, var(--token-glow) 62%, #ffffff);
+  background: linear-gradient(
+    color-mix(in srgb, var(--token-glow) 13%, rgba(9, 14, 30, 0.88)),
+    color-mix(in srgb, var(--token-glow) 13%, rgba(9, 14, 30, 0.88))
+  );
+}
+#app .trustline-btn.primary.token-glow-colored {
+  color: #041018;
+  background: var(--amber);
+  border-color: var(--token-glow);
+}
+#app .token-card.token-glow-colored {
+  border-color: color-mix(in srgb, var(--token-glow) 65%, transparent);
+}
+
+#app .token-glow > .token-glow-pulse,
+#app .token-glow > .token-glow-sweep {
+  position: absolute;
+  top: var(--glow-top, 0px);
+  right: var(--glow-right, 0px);
+  bottom: var(--glow-bottom, 0px);
+  left: var(--glow-left, 0px);
+  border-radius: inherit;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+#app .token-glow > .token-glow-pulse,
+#app .wallet-logo-shimmer > .token-logo-pulse,
+#app .token-card .token-card-pulse {
+  border: 1.5px solid var(--token-glow, #e7d7a8);
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--token-glow, #e7d7a8) 80%, transparent),
+    0 0 13px color-mix(in srgb, var(--token-glow, #e7d7a8) 45%, transparent);
+  opacity: 0.15;
+  pointer-events: none;
+}
+#app .token-card .token-card-pulse {
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--token-glow, #e7d7a8) 30%, transparent);
+}
+#app .token-glow-round > .token-glow-pulse,
+#app .token-glow-round > .token-glow-sweep { border-radius: 50%; }
+#app .phase2-glyph:not(.has-logo) > .token-glow-pulse,
+#app .phase2-glyph:not(.has-logo) > .token-glow-sweep { border-radius: inherit; }
+
+#app .token-glow > .token-glow-sweep {
+  overflow: hidden;
+  padding: 1.5px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+#app .token-glow-round > .token-glow-sweep {
+  -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  padding: 0;
+}
+#app .token-glow-light,
+#app .token-card-sweep-light {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 45%, transparent) 25%,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 35%, #ffffff) 50%,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 45%, transparent) 75%, transparent);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+#app .token-glow-round > .token-glow-sweep > .token-glow-light,
+#app .wallet-logo-shimmer .token-logo-sweep-light {
+  inset: 0;
+  width: auto;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg 230deg,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 45%, transparent) 275deg,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 30%, #ffffff) 320deg,
+    color-mix(in srgb, var(--token-glow, #e7d7a8) 35%, transparent) 340deg,
+    transparent 360deg);
+  opacity: 0.9;
+}
+
+.token-glow-logo {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--token-glow, #d6def5);
+  border-radius: 50%;
+  background: #0a0f20;
+  color: color-mix(in srgb, var(--token-glow, #d6def5) 65%, #ffffff);
+  font-size: 0.65rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+.token-glow-logo > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.token-payment-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.35rem 0 0.8rem; }
+.token-glow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.18rem 0.7rem 0.18rem 0.18rem;
+  border: 1px solid var(--token-glow, #e7d7a8);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #app .token-glow > .token-glow-pulse,
+  #app .wallet-logo-shimmer > .token-logo-pulse,
+  #app .token-card .token-card-pulse {
+    animation: site-token-pulse 3.2s ease-in-out infinite var(--token-glow-delay, 0s);
+  }
+  #app .token-glow > .token-glow-sweep > .token-glow-light,
+  #app .token-card .token-card-sweep-light {
+    animation: site-token-sweep 3.2s ease-in-out infinite var(--token-glow-delay, 0s);
+  }
+  #app .token-glow-round > .token-glow-sweep > .token-glow-light,
+  #app .wallet-logo-shimmer .token-logo-sweep-light {
+    animation: site-token-ring-sweep 3.2s linear infinite var(--token-glow-delay, 0s);
+  }
+  #app .token-glow-paused,
+  #app .token-glow-paused * { animation-play-state: paused !important; }
+}
+@keyframes site-token-pulse {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.82; }
+}
+@keyframes site-token-ring-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes site-token-sweep {
+  0% { transform: translateX(-100%); }
+  75%, 100% { transform: translateX(223%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .token-glow > .token-glow-pulse,
+  #app .token-glow > .token-glow-sweep,
+  #app .wallet-logo-shimmer > .token-logo-pulse,
+  #app .wallet-logo-shimmer > .token-logo-sweep,
+  #app .token-card > .token-card-shimmer,
+  #app .token-glow * .token-glow-light,
+  #app .wallet-logo-shimmer .token-logo-sweep-light,
+  #app .token-card-shimmer * {
+    animation: none !important;
+    display: none !important;
+  }
+}
+
+/* WSTAR's creator badge stays green like a verification badge, while its animated glow is WSTAR white. */
+#app [data-verified="creator-platform-owner"].token-glow-colored,
+#app [data-legend-verification="wstar"] > .verify-badge.token-glow-colored {
+  color: #d8ffe6;
+}

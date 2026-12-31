@@ -24,6 +24,20 @@ export function verifiedWallet(address) {
 
 // Badge for a verified XRPL address: { status, label, short, note } or null.
 // label is the full text ("KYC Verified ✓"), short is for token cards ("KYC ✓").
+/** Badge shown on a WSTAR token card; the issuer's own account badge remains unchanged. */
+export function wstarTokenBadge(address) {
+  if (String(address || "").trim() !== WSTAR.issuer) return null
+  const badge = tokenVerificationBadge(WSTAR)
+  if (badge.key !== "creator-platform-owner" && badge.key !== "creator-kyc-verified") return null
+  return {
+    status: badge.key,
+    tone: badge.tone,
+    label: badge.label + " ✓",
+    short: badge.label + " ✓",
+    note: badge.note,
+  }
+}
+
 export function verifiedBadge(address) {
   const entry = verifiedWallet(address)
   if (entry) {

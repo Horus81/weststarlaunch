@@ -120,11 +120,11 @@ function markBroken(url) {
   render()
 }
 function logoBadge(url, symbol, extraClass = "") {
-  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)))
+  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)), symbol)
   if (!url) return mono()
   const img = el("img", { class: "wallet-token-logo " + extraClass, src: url, alt: "", decoding: "async", loading: "lazy", draggable: "false", referrerpolicy: "no-referrer" })
   img.addEventListener("error", () => markBroken(url))
-  return shimmerLogo(img)
+  return shimmerLogo(img, symbol)
 }
 const LOW_RES_PX = 200
 function checkLogoSize(url) {

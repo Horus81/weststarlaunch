@@ -123,8 +123,8 @@ describe("Didit hosted link builder", () => {
 
 describe("token verification badges", () => {
   const byId = (id) => SWAP_TOKENS.find((t) => t.id === id)
-  it("labels WSTAR as West Star Platform", () => {
-    assert.equal(tokenVerificationBadge(WSTAR).label, "West Star Platform")
+  it("labels WSTAR as created by the verified platform owner", () => {
+    assert.equal(tokenVerificationBadge(WSTAR).label, "Creator Verified · Platform Owner")
   })
   it("labels RLUSD and USDC as Official Stablecoin and XRP as Native Asset", () => {
     assert.equal(tokenVerificationBadge(byId("rlusd")).label, "Official Stablecoin")
@@ -166,7 +166,7 @@ describe("verification page is public", () => {
   })
 
   it("links the two preview pages to each other and collects no documents", () => {
-    assert.match(read("src/pages/verify.js"), /KYC_CONFIG\.swapPage/)
+    assert.doesNotMatch(read("src/pages/verify.js"), /KYC_CONFIG\.swapPage|Go to Swap/)
     assert.match(read("src/pages/swap.js"), /verifyPageUrl/)
     assert.doesNotMatch(read("src/pages/verify.js"), /type: "file"|type="file"/)
     assert.match(read("src/pages/verify.js"), /Pass Through the Gates of Lera/)
@@ -347,7 +347,7 @@ describe("live Didit verification bridge", () => {
     const verify = read("src/pages/verify.js")
     assert.match(verify, /createVerificationSession\(/)
     assert.match(verify, /fetchWalletVerification\(/)
-    assert.match(verify, /Start Individual KYC/)
+    assert.match(verify, /Start KYC/)
     assert.match(verify, /Start Small Business KYB/)
     assert.match(verify, /Refresh status/)
     assert.match(verify, /verificationSessionId/)

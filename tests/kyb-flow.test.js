@@ -87,6 +87,7 @@ async function openPage(query, { status, storage = new Map(), failSession = fals
     buildDiditUrl: gate.buildDiditUrl,
     checkWalletVerification: gate.checkWalletVerification,
     parseWalletInput: gate.parseWalletInput,
+    diditKycVerification: gate.diditKycVerification,
     createVerificationSession: (wallet, type) => gate.createVerificationSession(wallet, type, { fetchImpl }),
     fetchWalletVerification: (wallet, options) => gate.fetchWalletVerification(wallet, { ...options, fetchImpl }),
   })
@@ -167,7 +168,7 @@ test("returning from Didit restores KYB, while a completed KYB stays on verifica
 
 test("individual KYC behavior and existing platform access are preserved", async () => {
   const owner = await openPage(query(OWNER, "kyc"))
-  assert.match(owner.byId("step-didit").text, /Go to Swap/)
+  assert.equal(owner.byId("didit-start").text, "Start KYC")
   await owner.byId("type-kyb").fire()
   assert.ok(owner.byId("didit-start"))
 

@@ -4,6 +4,7 @@ import "@fontsource/outfit/latin-400.css"
 import "@fontsource/outfit/latin-500.css"
 import "@fontsource/outfit/latin-600.css"
 import "../styles/main.css"
+import { startSiteGlow } from "./site-glow.js"
 import { siteConfig } from "../../site.config.js"
 import { setupGaps } from "../lib/gaps.js"
 import { NETWORKS } from "../lib/network.js"
@@ -51,6 +52,7 @@ export function mountPage(active) {
     const pending = loadPending()
     if (pending) showSignBanner(sign, { phase: "waiting", ...pending })
   }
+  startSiteGlow()
   return main
 }
 
