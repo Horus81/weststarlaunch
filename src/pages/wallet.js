@@ -1,4 +1,6 @@
 import { siteConfig } from "../../site.config.js"
+import { cardBackgroundCss, cardArtworkName } from "../lib/card-background.js"
+import { shimmerLogo, cardShimmer } from "../ui/token-shimmer.js"
 import { copyText, el, field, fill, statusBox } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { startBanner } from "../ui/start-banner.js"
@@ -296,11 +298,11 @@ function markBroken(url) {
 
 // Small round logo beside the ticker, or a circular monogram when there is no logo.
 function logoBadge(url, symbol, extraClass = "") {
-  const mono = () => el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol))
+  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)))
   if (!url) return mono()
   const img = el("img", { class: "wallet-token-logo " + extraClass, src: url, alt: "", decoding: "async", loading: "lazy", draggable: "false" })
   img.addEventListener("error", () => markBroken(url))
-  return img
+  return shimmerLogo(img)
 }
 
 
@@ -367,6 +369,7 @@ async function resolveRemoteLogos(data) {
 const LOW_RES_PX = 200
 const logoSizes = new Map()
 function checkLogoSize(url) {
+  if (cardArtworkName(url)) return
   if (!url || logoSizes.has(url) || /\.svg(\?|$)/i.test(url)) return
   logoSizes.set(url, null)
   const probe = new Image()
@@ -379,6 +382,7 @@ function checkLogoSize(url) {
   probe.src = url
 }
 function isLowResLogo(url) {
+  if (cardArtworkName(url)) return false
   const size = logoSizes.get(url)
   return typeof size === "number" && size > 0 && size < LOW_RES_PX
 }
@@ -386,13 +390,14 @@ function isLowResLogo(url) {
 // Background layers for a token card: the logo artwork, plus a soft blurred copy underneath when the
 // logo is a small raster, and the dark readability scrim on top.
 function cardBackground(logo, bg) {
-  if (!bg) return []
+  if (!bg) return [cardShimmer()]
   checkLogoSize(logo)
   const low = isLowResLogo(logo)
   return [
     low ? el("span", { class: "token-card-bg blur", ariaHidden: true }) : null,
     el("span", { class: "token-card-bg" + (low ? " crisp-center" : ""), ariaHidden: true }),
     el("span", { class: "token-card-scrim", ariaHidden: true }),
+    cardShimmer(),
   ]
 }
 
@@ -507,7 +512,7 @@ function decodeDomain(hex) {
 function xrpCard(data) {
   const b = data.breakdown
   const logo = logoFor("XRP", "", true)
-  const bg = cssLogoUrl(logo)
+  const bg = cardBackgroundCss(logo)
   return el("article", {
     class: "wallet-row token-card xrp-card" + (bg ? " has-logo-bg" : ""),
     id: "wallet-xrp-card",
@@ -620,7 +625,7 @@ function listedTokenCard(token) {
   const owned = data ? groupPositionsByToken(data.positions).byToken.get(key) || [] : []
   const pools = cardPools(owned, token.currency, token.issuer, data)
   const logo = logoFor(token.currency, token.issuer)
-  const bg = cssLogoUrl(logo)
+  const bg = cardBackgroundCss(logo)
   return el("article", {
     class: "wallet-row token-card listed-token" + (bg ? " has-logo-bg" : ""),
     "data-token": token.symbol,
@@ -710,7 +715,7 @@ function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
     const symbol = eco ? eco.symbol : currencyLabel(line.currency)
     const valueXrp = price && balance > 0 ? balance * price.priceXrp : null
     const logo = logoFor(line.currency, line.issuerAddress)
-    const bg = cssLogoUrl(logo)
+    const bg = cardBackgroundCss(logo)
     return el("article", {
       class: "wallet-row token-card" + (eco ? " ecosystem" : "") + (bg ? " has-logo-bg" : ""),
       "data-token": symbol,
@@ -835,7 +840,7 @@ function poolOnlyCard(key, pools, data) {
   const eco = ecosystemToken(currency, issuer)
   const symbol = eco ? eco.symbol : currencyLabel(currency)
   const logo = logoFor(currency, issuer)
-  const bg = cssLogoUrl(logo)
+  const bg = cardBackgroundCss(logo)
   return el("article", {
     class: "wallet-row token-card" + (eco ? " ecosystem" : "") + (bg ? " has-logo-bg" : ""),
     "data-token": symbol,
@@ -1125,7 +1130,7 @@ function renderTrustLink(link) {
     ])
   }
   const logo = logoFor(token.currency, token.issuer)
-  const bg = cssLogoUrl(logo)
+  const bg = cardBackgroundCss(logo)
   const session = state.session
   return el("article", {
     class: "wallet-row token-card trustline-link-card" + (bg ? " has-logo-bg" : ""),

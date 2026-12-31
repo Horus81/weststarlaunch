@@ -1,4 +1,6 @@
 // XPR Network mode of the West Star Wallet page (wallet.html?chain=xpr).
+import { cardBackgroundCss, cardArtworkName } from "../lib/card-background.js"
+import { shimmerLogo, cardShimmer } from "../ui/token-shimmer.js"
 // Read-only view of an XPR Network account: WebAuth / Anchor connect, account lookup, overview,
 // token cards with logos and full-card backgrounds, Metal X LP positions, price charts, activity.
 import { copyText, el, field, fill, statusBox } from "../ui/dom.js"
@@ -118,14 +120,15 @@ function markBroken(url) {
   render()
 }
 function logoBadge(url, symbol, extraClass = "") {
-  const mono = () => el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol))
+  const mono = () => shimmerLogo(el("span", { class: "wallet-token-mono " + extraClass, ariaHidden: true }, monogramText(symbol)))
   if (!url) return mono()
   const img = el("img", { class: "wallet-token-logo " + extraClass, src: url, alt: "", decoding: "async", loading: "lazy", draggable: "false", referrerpolicy: "no-referrer" })
   img.addEventListener("error", () => markBroken(url))
-  return img
+  return shimmerLogo(img)
 }
 const LOW_RES_PX = 200
 function checkLogoSize(url) {
+  if (cardArtworkName(url)) return
   if (!url || logoSizes.has(url) || /\.svg(\?|$)/i.test(url)) return
   logoSizes.set(url, null)
   const probe = new Image()
@@ -139,17 +142,19 @@ function checkLogoSize(url) {
   probe.src = url
 }
 function isLowResLogo(url) {
+  if (cardArtworkName(url)) return false
   const size = logoSizes.get(url)
   return typeof size === "number" && size > 0 && size < LOW_RES_PX
 }
 function cardBackground(logo, bg) {
-  if (!bg) return []
+  if (!bg) return [cardShimmer()]
   checkLogoSize(logo)
   const low = isLowResLogo(logo)
   return [
     low ? el("span", { class: "token-card-bg blur", ariaHidden: true }) : null,
     el("span", { class: "token-card-bg" + (low ? " crisp-center" : ""), ariaHidden: true }),
     el("span", { class: "token-card-scrim", ariaHidden: true }),
+    cardShimmer(),
   ]
 }
 
@@ -268,7 +273,7 @@ function renderOverview(data) {
 
 function tokenCardShell(contract, symbol, data, children, extra = {}) {
   const logo = logoFor(contract, symbol, data.registry)
-  const bg = cssLogoUrl(logo)
+  const bg = cardBackgroundCss(logo)
   return el("article", {
     class: "wallet-row token-card" + (bg ? " has-logo-bg" : "") + (extra.cls ? " " + extra.cls : ""),
     "data-token": symbol,
