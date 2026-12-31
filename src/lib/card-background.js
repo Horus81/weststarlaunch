@@ -17,6 +17,7 @@ const REMOTE_BACKGROUNDS = new Map([
   ["4E7902ED1F.png", "xpm-remote"],
   ["C06E70C96A.png", "lht-remote"],
   ["6655550E55.png", "usdc-remote"],
+  ["A737BB444B.png", "usdc-remote"],
 ])
 
 export function cardArtworkName(logo) {
