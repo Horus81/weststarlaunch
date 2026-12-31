@@ -26,6 +26,9 @@ import {
   loadWalletChart, walletChartSvg,
 } from "../lib/wallet-chart.js"
 import { chainFromSearch } from "../lib/wallet-xpr.js"
+import { createTrustlineController } from "../ui/trustline-ui.js"
+import { isIssuedXrplToken, trustlineKey } from "../lib/trustline.js"
+import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
 
 const main = mountPage("wallet")
 
@@ -524,6 +527,74 @@ function xrpCard(data) {
   ])
 }
 
+// ---- Set Trustline -----------------------------------------------------------------------------
+// Signs a holder TrustSet in the connected wallet (Xaman, GemWallet or Crossmark). No KYC gate:
+// a trust line only lets a wallet receive a token.
+const trustlines = createTrustlineController({
+  getSession: () => state.session,
+  connect: (provider) => connect(provider),
+  providers: ["xaman", "gemwallet", "crossmark"],
+  networkId: () => getNetworkId(),
+  readLines: async (account) => {
+    const client = await getClient(getNetworkId())
+    const all = []
+    let marker
+    for (let page = 0; page < 20; page += 1) {
+      const response = await client.request({ command: "account_lines", account, ledger_index: "validated", limit: 400, ...(marker ? { marker } : {}) })
+      all.push(...(response.result?.lines || []))
+      marker = response.result?.marker
+      if (!marker) break
+    }
+    return all
+  },
+  onSuccess: () => refresh(),
+  rerender: () => render(),
+})
+
+// XRPL issued tokens listed on West Star Launch, so anyone can set a trust line before holding them.
+const LISTED_XRPL_TOKENS = [...SWAP_TOKENS, { ...WSTAR, id: "wstar" }].filter((token) => isIssuedXrplToken(token))
+
+function listedTokenCard(token) {
+  const logo = logoFor(token.currency, token.issuer)
+  const bg = cssLogoUrl(logo)
+  return el("article", {
+    class: "wallet-row token-card listed-token" + (bg ? " has-logo-bg" : ""),
+    "data-token": token.symbol,
+    "data-listed-token": "true",
+    style: bg ? "--token-logo: " + bg : null,
+  }, [
+    ...cardBackground(logo, bg),
+    el("div", { class: "wallet-row-top" }, [
+      logoBadge(logo, token.symbol),
+      el("strong", { class: "wallet-symbol" }, token.symbol),
+      ecosystemToken(token.currency, token.issuer) ? el("span", { class: "wallet-badge eco" }, "West Star Launch ecosystem") : null,
+      verifiedBadgeEl(token.issuer, true),
+    ]),
+    token.name ? el("p", { class: "hint" }, token.name) : null,
+    el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(token.issuer)), " ", copyButton(token.issuer, "Copy")]),
+    el("div", { class: "actions wallet-actions" }, [
+      el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
+      chartToggle(tokenKey(token.currency, token.issuer), token.symbol),
+    ]),
+    trustlines.control({ currency: token.currency, issuer: token.issuer, symbol: token.symbol }),
+    chartPanel(tokenKey(token.currency, token.issuer), token.symbol, chartTargetFor(token.currency, token.issuer)),
+  ])
+}
+
+function renderListedTokens(data) {
+  const shown = new Set()
+  if (data?.tokens) {
+    for (const { line } of data.tokens) if (!line.issuedByThisAccount) shown.add(trustlineKey(line.currency, line.issuerAddress))
+  }
+  const list = LISTED_XRPL_TOKENS.filter((token) => !shown.has(trustlineKey(token.currency, token.issuer)))
+  if (!list.length) return null
+  return el("section", { class: "card", id: "wallet-trustlines" }, [
+    el("h2", {}, "XRPL tokens: set a trust line"),
+    el("p", { class: "hint" }, "A trust line lets your wallet hold a token. Tap Set Trustline on a token and approve it in your own wallet. Each trust line uses a small amount of XRP reserve."),
+    ...list.map((token) => listedTokenCard(token)),
+  ])
+}
+
 function renderTokens(data) {
   const rows = data.tokens
   const grouped = groupPositionsByToken(data.positions)
@@ -600,6 +671,7 @@ function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
         ? el("p", { class: "hint" }, "Live on-chain AMM estimate: 1 " + symbol + " ≈ " + formatNumber(price.priceXrp, 8) + " XRP in the " + symbol + "/XRP pool.")
         : el("p", { class: "hint" }, "No " + symbol + "/XRP AMM pool found, so there is no live price."),
       tokenActions(pools, tokenKey(line.currency, line.issuerAddress), symbol, chartTargetFor(line.currency, line.issuerAddress)),
+      issuedByThisAccount ? null : trustlines.control({ currency: line.currency, issuer: line.issuerAddress, symbol }),
       ammPanel(pools, tokenKey(line.currency, line.issuerAddress)),
       chartPanel(tokenKey(line.currency, line.issuerAddress), symbol, chartTargetFor(line.currency, line.issuerAddress)),
     ])
@@ -704,6 +776,7 @@ function poolOnlyCard(key, pools, data) {
     el("p", { class: "hint" }, "Held only through AMM liquidity pools (no direct " + symbol + " trust line balance)."),
     el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(issuer)), " ", copyButton(issuer, "Copy")]),
     tokenActions(pools, key, symbol, chartTargetFor(currency, issuer)),
+    trustlines.control({ currency, issuer, symbol }),
     ammPanel(pools, key),
     chartPanel(key, symbol, chartTargetFor(currency, issuer)),
   ])
@@ -950,6 +1023,7 @@ function render() {
   ]
   if (!address) {
     if (state.sessionChecked) nodes.push(el("section", { class: "card" }, [el("p", {}, "Connect a wallet or enter a public address to see the dashboard.")]))
+    nodes.push(renderListedTokens(null))
   } else if (state.loading && !state.data) {
     nodes.push(el("section", { class: "card" }, [statusBox("wait", "Loading live ledger data…", shortAddress(address))]))
   } else if (state.loadError) {
@@ -961,10 +1035,10 @@ function render() {
     nodes.push(el("section", { class: "card", id: "wallet-overview" }, [
       el("p", { class: "wallet-address mono" }, state.data.address),
       statusBox("wait", "Not activated on " + NETWORKS[state.data.networkId].label, "The ledger has no account for this address on this network. It may not be funded yet, or it may live on the other network (check the toggle above)."),
-    ]))
+    ]), renderListedTokens(null))
   } else if (state.data) {
     if (state.loading) nodes.push(el("p", { class: "hint", role: "status" }, "Refreshing…"))
-    nodes.push(renderOverview(state.data), renderTokens(state.data), renderEscrowsOffers(state.data), renderActivity(state.data))
+    nodes.push(renderOverview(state.data), renderTokens(state.data), renderListedTokens(state.data), renderEscrowsOffers(state.data), renderActivity(state.data))
     if (state.data.usd) {
       nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XRP ≈ $" + state.data.usd.rate.toFixed(4) + " from the live " + state.data.usd.symbol + "/XRP AMM pool on Mainnet (" + state.data.usd.symbol + " treated as $1)."))
     }

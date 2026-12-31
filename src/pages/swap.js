@@ -6,6 +6,8 @@ import { siteConfig } from "../../site.config.js"
 import { el, fill } from "../ui/dom.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { startBanner } from "../ui/start-banner.js"
+import { createTrustlineController } from "../ui/trustline-ui.js"
+import { readAccountLines } from "../lib/trustline.js"
 import { encodeCurrencyCode, decodeCurrencyCode } from "../lib/currency.js"
 import { isValidClassicAddress } from "xrpl"
 import { isUuid } from "../lib/order.js"
@@ -152,6 +154,18 @@ function trustBanner() {
   ])
 }
 
+// ---- Set Trustline on token cards ---------------------------------------------------------------
+// Holder TrustSet signed in the connected Xaman wallet. Not KYC gated: a trust line only lets a wallet receive a token.
+const trustlines = createTrustlineController({
+  getSession: () => state.wallet,
+  connect: () => connectWallet(),
+  providers: ["xaman"],
+  networkId: () => "mainnet",
+  readLines: (account) => readAccountLines(xrplRequest, account),
+  onSuccess: () => { trustlines.invalidate(); refreshWalletLines() },
+  rerender: () => render(),
+})
+
 function featuredWstar() {
   const live = Boolean(WSTAR.live)
   return el("section", { class: "card featured-wstar" + (live ? " live" : ""), style: "--accent:" + WSTAR.accent }, [
@@ -170,6 +184,7 @@ function featuredWstar() {
     live ? el("div", { class: "actions" }, [
       el("button", { type: "button", class: "btn ghost", onClick: () => { selectToken("to", wstarToken()); } }, "Swap to WSTAR"),
     ]) : null,
+    live ? trustlines.control({ ...WSTAR, symbol: WSTAR.symbol }) : null,
   ])
 }
 
@@ -975,6 +990,7 @@ function tokenInfoCard() {
     verificationBadgeRow(token),
     description ? el("p", { class: "info-desc" }, description) : null,
     issuerRow,
+    !token.native && token.issuer && ready(token) ? trustlines.control({ currency: token.currency, issuer: token.issuer, symbol: tokenLabel(token) }) : null,
     links.length ? el("div", { class: "info-links" }, links) : el("p", { class: "hint info-nolinks" }, isCustom ? "" : "No website or X account is listed for this token yet."),
     el("p", { class: "hint info-tip" }, "Pick a token in the swap, or tap one in “Tokens on this page”, to see its info here."),
   ])
@@ -1001,6 +1017,7 @@ function tokenLegend() {
         token.id === "wstar" && !WSTAR.live ? el("span", { class: "status-pill small" }, "Coming Soon") : null,
         el("span", { class: "legend-info", ariaHidden: true }, "ⓘ"),
       ]),
+      !token.native && token.issuer && !(token.id === "wstar" && !WSTAR.live) ? trustlines.control({ currency: token.currency, issuer: token.issuer, symbol: token.symbol }, { compact: true }) : null,
     ]))),
   ])
 }

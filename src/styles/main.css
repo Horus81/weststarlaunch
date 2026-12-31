@@ -945,3 +945,15 @@ pre, .toml {
 }
 .start-banner a { color: var(--gold); text-underline-offset: 0.15em; }
 .swap-intro + .start-banner { text-align: center; }
+
+/* Set Trustline control on XRPL token cards */
+.trustline-control { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; }
+.trustline-control .trustline-btn { width: 100%; }
+.trustline-control .trustline-btn.is-set { opacity: 0.85; cursor: default; }
+.trustline-control .trustline-status { margin: 0; font-size: 0.9rem; }
+.trustline-control .trustline-status p { margin: 0.2rem 0; }
+.trustline-qr { width: 160px; height: 160px; border-radius: 8px; background: #fff; }
+.trustline-connect { flex-wrap: wrap; }
+.legend-list .trustline-control { margin-top: 0.35rem; }
+.legend-list .trustline-control .trustline-btn { min-height: 34px; padding: 0.25rem 0.75rem; font-size: 0.82rem; }
+.featured-wstar .trustline-control { margin-top: 0.75rem; }
