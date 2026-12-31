@@ -20,8 +20,34 @@ const params = new URLSearchParams(location.search)
 const initialWallet = (params.get("wallet") || "").trim()
 // Didit sends people back here with ?wallet=...&status=done (the bridge also passes verificationSessionId when Didit adds it).
 const returnedFromDidit = params.get("status") === "done" || Boolean(params.get("verificationSessionId"))
+const LAST_VERIFICATION_KEY = "wsl-last-verification"
+
+// The worker returns to verify.html without the verification type; restore it for the same wallet.
+function initialType() {
+  if (params.get("type") === "kyb") return "kyb"
+  if (params.has("type") || !returnedFromDidit || !initialWallet) return "kyc"
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_VERIFICATION_KEY) || "null")
+    const parsed = parseWalletInput(initialWallet)
+    const sid = params.get("verificationSessionId")
+    if (saved && parsed.ok && saved.wallet === walletTextOf(parsed) && Date.now() - saved.at < 7 * 24 * 60 * 60 * 1000
+      && (!sid || !saved.sessionId || sid === saved.sessionId) && saved.type === "kyb") return "kyb"
+  } catch {
+    // Storage may be unavailable; the default tab is still usable.
+  }
+  return "kyc"
+}
+
+function rememberVerification(wallet, type, sessionId = "") {
+  try {
+    localStorage.setItem(LAST_VERIFICATION_KEY, JSON.stringify({ wallet, type, sessionId, at: Date.now() }))
+  } catch {
+    // Verification still works without storage.
+  }
+}
+
 const state = {
-  type: params.get("type") === "kyb" ? "kyb" : "kyc",
+  type: initialType(),
   wallet: initialWallet,
   checked: initialWallet ? checkWalletVerification(initialWallet) : null,
   proofs: { toml: false, email: false, social: false },
@@ -60,7 +86,9 @@ function hero() {
 function previewPill() {
   return el("div", { class: "preview-row verify-preview-row" }, [
     el("span", { class: "preview-pill" }, [el("span", { class: "preview-dot", ariaHidden: true }), "KYC / KYB Verification"]),
-    el("a", { class: "verify-back", href: KYC_CONFIG.swapPage }, "← Back to Swap"),
+    isBiz()
+      ? el("a", { class: "verify-back", href: "./index.html" }, "← West Star Launch home")
+      : el("a", { class: "verify-back", href: KYC_CONFIG.swapPage }, "← Back to Swap"),
   ])
 }
 
@@ -99,6 +127,11 @@ function stepHead(n, title) {
   return el("div", { class: "step-head" }, [el("span", { class: "step-num", ariaHidden: true }, String(n)), el("h2", {}, title)])
 }
 
+// Platform access (owner status or individual KYC) is not the same as completing business KYB.
+function verificationComplete(c = state.checked) {
+  return Boolean(c?.ok && c.verified && (!isBiz() || c.status === "kyb-verified"))
+}
+
 function boundWallet() {
   const parsed = parseWalletInput(state.wallet)
   return parsed.ok ? parsed : null
@@ -119,7 +152,7 @@ async function refreshLiveStatus({ force = false } = {}) {
   if (!boundWallet() || walletTextOf(boundWallet()) !== text) return
   state.liveBusy = false
   state.checked = checkWalletVerification(text)
-  if (state.checked.verified) {
+  if (verificationComplete()) {
     state.liveNote = ""
     stopPolling()
   } else if (!result.bridgeOk) {
@@ -141,7 +174,9 @@ function stopPolling() {
 // After returning from Didit, re-check a few times while the webhook result lands.
 function schedulePoll() {
   stopPolling()
-  if (!state.returned || !state.checked || state.checked.verified || pollCount >= 12) return
+  // Owner wallets always report platform-admin, so polling cannot show a separate KYB status for them.
+  const ownerAdmin = state.checked?.status === "platform-admin"
+  if (!state.returned || !state.checked || verificationComplete() || ownerAdmin || pollCount >= 12) return
   pollTimer = setTimeout(async () => {
     pollCount += 1
     await refreshLiveStatus({ force: true })
@@ -164,6 +199,9 @@ function walletResult() {
     return el("div", { class: "wallet-result ok", role: "status", id: "verify-status" }, [
       el("p", {}, [el("strong", {}, "✓ " + c.statusLabel), " · ", el("span", { class: "mono" }, shown)]),
       el("p", { class: "hint" }, (c.label && !c.live ? c.label + ". " : "") + "This wallet can use West Star Launch." + (c.live ? " Verified automatically through Didit." : "")),
+      isBiz() && c.status !== "kyb-verified" ? el("p", { class: "hint" }, "Your existing access does not replace business verification. Continue to Step 2 to start KYB for this wallet.") : null,
+      isBiz() && c.status !== "kyb-verified" && state.liveNote ? el("p", { class: "hint" }, state.liveNote) : null,
+      isBiz() && c.status !== "kyb-verified" && refreshButton ? el("div", { class: "actions" }, [refreshButton]) : null,
     ])
   }
   return el("div", { class: "wallet-result wait", role: "status", id: "verify-status" }, [
@@ -255,12 +293,30 @@ function paintResult() {
 }
 
 // ---- Didit ------------------------------------------------------------------------------------------
+function promptForWallet() {
+  const parsed = parseWalletInput(state.wallet)
+  if (!parsed.ok) state.checked = parsed.empty ? { ok: false, error: "Connect your wallet or enter your XRPL address or XPR account here to continue KYB." } : parsed
+  render()
+  const section = document.getElementById("step-wallet")
+  section?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+  document.getElementById("verify-wallet")?.focus({ preventScroll: true })
+}
+
 async function startVerification() {
   const wallet = boundWallet()
-  if (!wallet || state.starting) return
-  const fallback = buildDiditUrl(state.type, state.wallet)
+  if (state.starting) return
+  if (!wallet) {
+    if (isBiz()) promptForWallet()
+    return
+  }
+  const kind = state.type
+  const walletText = walletTextOf(wallet)
+  const fallback = buildDiditUrl(kind, state.wallet)
   if (!bridgeReady()) {
-    if (fallback.ready) window.open(fallback.url, "_blank", "noopener")
+    if (fallback.ready) {
+      rememberVerification(walletText, kind)
+      window.open(fallback.url, "_blank", "noopener")
+    }
     return
   }
   // Open the tab during the click so phones do not block it as a pop-up.
@@ -274,10 +330,12 @@ async function startVerification() {
   state.starting = true
   state.startNote = "Starting your secure Didit session…"
   paintDidit()
-  const session = await createVerificationSession(walletTextOf(wallet), state.type)
+  const session = await createVerificationSession(walletText, kind)
   state.starting = false
   if (session.ok) {
+    rememberVerification(walletText, kind, session.session_id)
     state.startNote = ""
+    if (kind === "kyb") state.kybSession = { url: session.url, wallet: walletText }
     if (tab && !tab.closed) tab.location.href = session.url
     else window.location.href = session.url
     paintDidit()
@@ -295,8 +353,13 @@ function diditBody() {
   const startLabel = isBiz() ? "Start Small Business KYB" : "Start Individual KYC"
   const wallet = boundWallet()
   const walletText = wallet ? walletTextOf(wallet) : ""
-  const verified = wallet && state.checked?.ok && state.checked.verified && walletTextOf(state.checked) === walletText
+  const verified = wallet && verificationComplete() && walletTextOf(state.checked) === walletText
   if (verified) {
+    if (isBiz()) {
+      return [
+        el("p", { class: "hint" }, [el("strong", {}, "✓ KYB Verified. "), el("span", { class: "mono" }, walletText), " has completed business verification."]),
+      ]
+    }
     return [
       el("p", { class: "hint" }, [el("strong", {}, "✓ " + state.checked.statusLabel + ". "), el("span", { class: "mono" }, walletText), " is verified and can use West Star Launch."]),
       el("a", { class: "btn primary wide", href: KYC_CONFIG.swapPage }, "Go to Swap"),
@@ -311,10 +374,13 @@ function diditBody() {
     if (bridgeReady()) {
       nodes.push(el("button", {
         type: "button", class: "btn primary wide didit-start", id: "didit-start",
-        disabled: !wallet || state.starting, ariaDisabled: wallet && !state.starting ? null : "true",
+        disabled: (!wallet && !isBiz()) || state.starting,
+        ariaDisabled: (wallet || isBiz()) && !state.starting ? null : "true",
         onClick: startVerification,
       }, state.starting ? "Starting…" : startLabel))
-      if (!wallet) nodes.push(el("p", { class: "hint center" }, "Enter or connect your wallet in Step 1 first."))
+      if (!wallet && isBiz()) {
+        nodes.push(walletPrompt("verify-kyb"))
+      } else if (!wallet) nodes.push(el("p", { class: "hint center" }, "Enter or connect your wallet in Step 1 first."))
     } else {
       nodes.push(el("a", {
         class: "btn primary wide didit-start", href: link.url, target: "_blank", rel: "noopener noreferrer",
@@ -328,6 +394,15 @@ function diditBody() {
         nodes.push(el("a", { class: "btn ghost wide", href: link.url, target: "_blank", rel: "noopener noreferrer" }, "Open the regular Didit " + name + " link"))
       }
     }
+    if (isBiz() && wallet && state.kybSession?.wallet === walletText && !state.startNote) {
+      nodes.push(el("div", { class: "status wait", role: "status" }, [
+        el("p", {}, [
+          "Your Didit business verification is ready. ",
+          el("a", { href: state.kybSession.url, target: "_blank", rel: "noopener noreferrer" }, "Open Didit KYB"),
+          ". When you finish, return here and refresh the verification status.",
+        ]),
+      ]))
+    }
     return nodes
   }
   return [
@@ -339,9 +414,56 @@ function diditBody() {
   ]
 }
 
+function walletPrompt(prefix) {
+  return el("div", { class: "kyb-wallet-prompt" }, [
+    el("p", { class: "hint" }, "Connect a wallet here, or enter its public address or account name in Step 1, to tie business verification to your wallet."),
+    el("div", { class: "actions verify-connect" }, [
+      el("button", { type: "button", class: "btn ghost small", id: prefix + "-connect-xrpl", onClick: connectBusinessWallet("xrpl") }, "Connect XRPL wallet (Xaman)"),
+      el("button", { type: "button", class: "btn ghost small", id: prefix + "-connect-xpr", onClick: connectBusinessWallet("xpr") }, "Connect XPR wallet (WebAuth)"),
+    ]),
+  ])
+}
+
+function connectBusinessWallet(chain) {
+  return async () => {
+    if (chain === "xrpl") await connectXrpl()
+    else await connectXpr()
+    if (!boundWallet() && state.liveNote) {
+      state.checked = { ok: false, error: state.liveNote }
+      paintResult()
+      document.getElementById("step-wallet")?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+    }
+  }
+}
+
+function businessActions() {
+  if (!isBiz()) return []
+  const wallet = boundWallet()
+  if (wallet && verificationComplete() && walletTextOf(state.checked) === walletTextOf(wallet)) return []
+  const link = buildDiditUrl("kyb", state.wallet)
+  if (!link.ready) return []
+  const nodes = [
+    el("p", { class: "hint kyb-continue-note" }, "These ownership details are for the business badge. You can continue to Didit business verification independently of swapping."),
+  ]
+  const continueKyb = async () => {
+    await startVerification()
+    if (state.startNote) document.getElementById("step-didit")?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+  }
+  nodes.push(el("button", {
+    type: "button", class: "btn primary wide", id: "kyb-continue",
+    disabled: state.starting, onClick: continueKyb,
+  }, state.starting ? "Starting…" : "Continue to Didit KYB"))
+  if (wallet && state.kybSession?.wallet === walletTextOf(wallet) && !state.startNote) {
+    nodes.push(el("a", { class: "btn ghost wide kyb-open", href: state.kybSession.url, target: "_blank", rel: "noopener noreferrer" }, "Open Didit KYB"))
+  }
+  return nodes
+}
+
 function paintDidit() {
   const host = document.getElementById("didit-host")
   if (host) fill(host, diditBody())
+  const businessHost = document.getElementById("kyb-actions-host")
+  if (businessHost) fill(businessHost, businessActions())
 }
 
 function stepDidit() {
@@ -386,6 +508,7 @@ function stepBusiness() {
       ]),
     ]))),
     el("p", { class: "proof-count" }, done + " of 3 proofs marked ready. West Star Launch reviews each proof before the KYB Verified badge is added."),
+    el("div", { id: "kyb-actions-host" }, businessActions()),
   ])
 }
 
