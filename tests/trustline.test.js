@@ -117,7 +117,7 @@ describe("Set Trustline on the pages", () => {
     }
   })
 
-  it("bumps the service worker cache to v6", () => {
-    assert.match(read("public/sw.js"), /const VERSION = "v6"/)
+  it("bumps the service worker cache to v7", () => {
+    assert.match(read("public/sw.js"), /const VERSION = "v7"/)
   })
 })

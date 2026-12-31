@@ -4,6 +4,7 @@ import {
 } from "../../content/swap.js"
 import { siteConfig } from "../../site.config.js"
 import { el, fill } from "../ui/dom.js"
+import { parsePoolManagerLink } from "../lib/wallet-amm.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 import { startBanner } from "../ui/start-banner.js"
 import { createTrustlineController } from "../ui/trustline-ui.js"
@@ -2542,8 +2543,29 @@ function paintEscrows() {
   host.replaceWith(escrowsCard())
 }
 
+// Open a specific pool when the visitor comes from a Wallet token card.
+const linkedPool = parsePoolManagerLink(location.search)
+if (linkedPool) {
+  const known = knownBoardTokens()
+  const pick = (asset) => {
+    const match = asset.native
+      ? SWAP_TOKENS.find((t) => t.id === "xrp")
+      : known.find((t) => !t.native && t.issuer === asset.issuer && String(t.currency).toUpperCase() === String(asset.currency).toUpperCase())
+    if (match) return match.id === "wstar" ? wstarPoolToken() : match
+    const symbol = decodeCurrencyCode(asset.currency) || asset.currency
+    return { ...CUSTOM_TOKEN, input: symbol, currency: asset.currency, issuer: asset.issuer, symbol, ready: true }
+  }
+  pool.a = pick(linkedPool.a)
+  pool.b = pick(linkedPool.b)
+  state.work = "pools"
+}
+
 render()
 restoreWallet()
+if (linkedPool) {
+  refreshPool()
+  refreshPoolsTab()
+}
 
 // Ask the live Didit bridge whether the connected wallet is verified, then repaint the gate.
 let liveCheckedAccount = ""

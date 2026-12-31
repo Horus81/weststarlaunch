@@ -30,6 +30,7 @@ import { createTrustlineController } from "../ui/trustline-ui.js"
 import { isIssuedXrplToken, trustLimitFor, trustlineKey } from "../lib/trustline.js"
 import { isTrustPage, listedTrustTokens, parseTrustlineLink, trustlinePath } from "../lib/trustline-link.js"
 import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
+import { mergeTokenPools, poolManagerUrl, poolQueryKey, publicPoolEntry, tokenPoolQueries } from "../lib/wallet-amm.js"
 
 const dedicatedTrustPage = isTrustPage(location.pathname)
 const LINKED_XRPL_TOKENS = listedTrustTokens(SWAP_TOKENS, [WSTAR])
@@ -220,7 +221,7 @@ async function loadAccount(address, networkId) {
       ledger_index: "validated",
     }))
     const price = amm.__error ? null : tokenXrpPriceFromAmm(amm, line.currency, issuerForPrice(line, address, issuedCurrencies))
-    return { line, price }
+    return { line, price, amm: amm.__error ? null : amm, ammError: amm.__error || "" }
   }))
 
   // Live XRP/USD from a stablecoin/XRP AMM pool (Mainnet only)
@@ -559,10 +560,60 @@ const trustlines = createTrustlineController({
   rerender: () => render(),
 })
 
+// ---- Public AMM pools --------------------------------------------------------------------------
+// The AMM option used to appear only for pools in which the viewed account owned LP tokens.
+// Every token card now also shows the token's live public pools.
+const publicPoolCache = new Map()
+let publicPoolTimer = null
+
+function ensurePublicPool(networkId, query) {
+  const key = poolQueryKey(networkId, query)
+  if (publicPoolCache.has(key)) return publicPoolCache.get(key)
+  const entry = { status: "loading", result: null, at: Date.now() }
+  publicPoolCache.set(key, entry)
+  const params = { ...query, ledger_index: "validated" }
+  const load = networkId === "mainnet"
+    ? xrplRequest("amm_info", params)
+    : getClient(networkId).then((client) => request(client, "amm_info", params))
+  load.then((result) => {
+    if (result?.error && result.error !== "actNotFound") throw new Error(result.error)
+    entry.status = "ready"
+    entry.result = result?.error ? null : result
+  }).catch(() => {
+    entry.status = "error"
+  }).finally(() => {
+    if (entry.status === "ready" && entry.result && !publicPoolTimer) {
+      publicPoolTimer = setTimeout(() => {
+        publicPoolTimer = null
+        if (chain !== "xpr") render()
+      }, 80)
+    }
+  })
+  return entry
+}
+
+function cardPools(owned, currency, issuer, data) {
+  const token = { currency, issuer }
+  const networkId = data?.networkId || getNetworkId()
+  const found = []
+  for (const query of tokenPoolQueries(token)) {
+    const entry = ensurePublicPool(networkId, query)
+    if (entry.status === "ready" && entry.result) {
+      const pool = publicPoolEntry(entry.result, token)
+      if (pool) found.push(pool)
+    }
+  }
+  return mergeTokenPools(owned || [], found, data?.positions || [])
+}
+
 // XRPL issued tokens listed on West Star Launch, so anyone can set a trust line before holding them.
 const LISTED_XRPL_TOKENS = [...SWAP_TOKENS, { ...WSTAR, id: "wstar" }].filter((token) => isIssuedXrplToken(token))
 
 function listedTokenCard(token) {
+  const data = state.data && !state.data.notFound ? state.data : null
+  const key = tokenKey(token.currency, token.issuer)
+  const owned = data ? groupPositionsByToken(data.positions).byToken.get(key) || [] : []
+  const pools = cardPools(owned, token.currency, token.issuer, data)
   const logo = logoFor(token.currency, token.issuer)
   const bg = cssLogoUrl(logo)
   return el("article", {
@@ -580,11 +631,9 @@ function listedTokenCard(token) {
     ]),
     token.name ? el("p", { class: "hint" }, token.name) : null,
     el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(token.issuer)), " ", copyButton(token.issuer, "Copy")]),
-    el("div", { class: "actions wallet-actions" }, [
-      el("a", { class: "btn ghost", href: "./swap.html" }, "Swap"),
-      chartToggle(tokenKey(token.currency, token.issuer), token.symbol),
-    ]),
+    tokenActions(pools, key, token.symbol, chartTargetFor(token.currency, token.issuer)),
     trustlines.control({ currency: token.currency, issuer: token.issuer, symbol: token.symbol }),
+    ammPanel(pools, key),
     chartPanel(tokenKey(token.currency, token.issuer), token.symbol, chartTargetFor(token.currency, token.issuer)),
   ])
 }
@@ -593,6 +642,14 @@ function renderListedTokens(data) {
   const shown = new Set()
   if (data?.tokens) {
     for (const { line } of data.tokens) if (!line.issuedByThisAccount) shown.add(trustlineKey(line.currency, line.issuerAddress))
+    for (const [key, pools] of groupPositionsByToken(data.positions).byToken) {
+      if (data.tokens.some(({ line }) => tokenKey(line.currency, line.issuerAddress) === key)) continue
+      for (const { position } of pools) {
+        for (const side of [position?.a, position?.b]) {
+          if (side && !side.native && tokenKey(side.currency, side.issuer) === key) shown.add(trustlineKey(side.currency, side.issuer))
+        }
+      }
+    }
   }
   const list = LISTED_XRPL_TOKENS.filter((token) => !shown.has(trustlineKey(token.currency, token.issuer)))
   if (!list.length) return null
@@ -642,6 +699,7 @@ function renderTokens(data) {
 }
 
 function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
+    pools = cardPools(pools, line.currency, line.issuerAddress, data)
     const balance = issuedByThisAccount ? Math.abs(Number(line.balance)) : Number(line.balance)
     const eco = ecosystemToken(line.currency, line.issuerAddress)
     const symbol = eco ? eco.symbol : currencyLabel(line.currency)
@@ -685,7 +743,7 @@ function tokenRow(line, price, data, issuedByThisAccount, pools = []) {
     ])
 }
 
-// Swap button, a Chart toggle, plus an AMM Pools toggle when this token has liquidity positions.
+// Swap button, a Chart toggle, plus an AMM Pools toggle when this token has a public pool or liquidity positions.
 function tokenActions(pools, key, symbol = "", chartTarget = null) {
   const open = expandedPools.has(key)
   return el("div", { class: "actions wallet-actions" }, [
@@ -707,12 +765,14 @@ function tokenActions(pools, key, symbol = "", chartTarget = null) {
 function ammPanel(pools, key) {
   if (!pools.length || !expandedPools.has(key)) return null
   return el("div", { class: "wallet-amm-panel", "data-amm-panel": key }, [
-    el("h4", {}, pools.length === 1 ? "Your AMM pool" : "Your AMM pools"),
+    el("h4", {}, pools.every((entry) => !entry.publicPool)
+      ? (pools.length === 1 ? "Your AMM pool" : "Your AMM pools")
+      : (pools.length === 1 ? "AMM pool" : "AMM pools")),
     ...pools.map((entry) => poolEntry(entry)),
   ])
 }
 
-function poolEntry({ line, position }) {
+function poolEntry({ line, position, publicPool = false }) {
   if (!position) {
     return el("div", { class: "wallet-pool" }, [
       el("strong", {}, "LP tokens in pool " + shortAddress(line.account)),
@@ -734,16 +794,23 @@ function poolEntry({ line, position }) {
     ]),
     el("p", { class: "wallet-issuer" }, ["Pool ", el("span", { class: "mono" }, shortAddress(position.poolAccount)), " ", copyButton(position.poolAccount, "Copy")]),
     el("dl", { class: "wallet-stats small" }, [
-      el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
-      el("dt", {}, "Your " + symA), el("dd", {}, formatNumber(position.amountA) + " " + symA),
-      el("dt", {}, "Your " + symB), el("dd", {}, formatNumber(position.amountB) + " " + symB),
-      el("dt", {}, "Your LP tokens"), el("dd", {}, formatNumber(position.lpBalance)),
+      ...(publicPool ? [] : [
+        el("dt", {}, "Your pool share"), el("dd", {}, formatShare(position.sharePercent)),
+        el("dt", {}, "Your " + symA), el("dd", {}, formatNumber(position.amountA) + " " + symA),
+        el("dt", {}, "Your " + symB), el("dd", {}, formatNumber(position.amountB) + " " + symB),
+        el("dt", {}, "Your LP tokens"), el("dd", {}, formatNumber(position.lpBalance)),
+      ]),
       el("dt", {}, "Pool " + symA), el("dd", {}, formatNumber(position.a.value) + " " + symA),
       el("dt", {}, "Pool " + symB), el("dd", {}, formatNumber(position.b.value) + " " + symB),
       el("dt", {}, "Trading fee"), el("dd", {}, position.feeText),
     ]),
+    publicPool ? el("p", { class: "hint" }, state.data?.address
+      ? "This account has not added liquidity to this pool."
+      : "Connect a wallet to add liquidity to this pool.") : null,
     el("div", { class: "actions wallet-actions" }, [
-      el("a", { class: "btn ghost", href: "./liquidity.html" }, "Manage Liquidity"),
+      publicPool
+        ? el("a", { class: "btn ghost", href: (state.data?.networkId || getNetworkId()) === "mainnet" ? poolManagerUrl(position) : "./liquidity.html" }, "Add Liquidity")
+        : el("a", { class: "btn ghost", href: "./liquidity.html" }, "Manage Liquidity"),
     ]),
   ])
 }
@@ -783,9 +850,9 @@ function poolOnlyCard(key, pools, data) {
     el("p", { class: "wallet-balance" }, "0 " + symbol),
     el("p", { class: "hint" }, "Held only through AMM liquidity pools (no direct " + symbol + " trust line balance)."),
     el("p", { class: "wallet-issuer" }, ["Issuer ", el("span", { class: "mono" }, shortAddress(issuer)), " ", copyButton(issuer, "Copy")]),
-    tokenActions(pools, key, symbol, chartTargetFor(currency, issuer)),
+    tokenActions(cardPools(pools, currency, issuer, data), key, symbol, chartTargetFor(currency, issuer)),
     trustlines.control({ currency, issuer, symbol }),
-    ammPanel(pools, key),
+    ammPanel(cardPools(pools, currency, issuer, data), key),
     chartPanel(key, symbol, chartTargetFor(currency, issuer)),
   ])
 }
@@ -1185,6 +1252,7 @@ async function refresh() {
   const networkId = getNetworkId()
   const seq = ++state.seq
   if (!address) {
+    publicPoolCache.clear()
     state.data = null
     state.loading = false
     render()
@@ -1196,6 +1264,14 @@ async function refresh() {
   try {
     const data = await loadAccount(address, networkId)
     if (seq !== state.seq) return
+    publicPoolCache.clear()
+    // Reuse the XRP pool lookups already made for token prices.
+    for (const { line, amm, ammError } of data.tokens || []) {
+      const queries = tokenPoolQueries({ currency: line.currency, issuer: line.issuerAddress })
+      if (queries.length && (!ammError || ammError === "actNotFound")) {
+        publicPoolCache.set(poolQueryKey(networkId, queries[0]), { status: "ready", result: amm, at: Date.now() })
+      }
+    }
     state.data = data
     resolveRemoteLogos(data)
   } catch (error) {
