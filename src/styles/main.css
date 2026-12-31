@@ -957,3 +957,35 @@ pre, .toml {
 .legend-list .trustline-control { margin-top: 0.35rem; }
 .legend-list .trustline-control .trustline-btn { min-height: 34px; padding: 0.25rem 0.75rem; font-size: 0.82rem; }
 .featured-wstar .trustline-control { margin-top: 0.75rem; }
+
+/* Trust line deep link: trust.html?token=WSTAR */
+.trustline-link-page { max-width: 640px; margin: 0 auto; padding: 1rem 0 2rem; }
+.token-card.trustline-link-card {
+  padding: 1.1rem;
+  margin: 1rem 0 1.25rem;
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 0 0 3px rgba(231, 215, 168, 0.25), 0 0 30px rgba(231, 215, 168, 0.22);
+  scroll-margin-top: 5rem;
+  background: #10182c;
+}
+.trustline-link-page > .trustline-link-card { margin-top: 0; }
+.trustline-link-card h1 { font-size: clamp(1.35rem, 5.5vw, 1.9rem); line-height: 1.2; margin: 0; }
+.trustline-link-card .kicker { margin: 0 0 0.6rem; }
+.trustline-link-card p { line-height: 1.45; }
+.trustline-full-address .mono { overflow-wrap: anywhere; min-width: 0; }
+.trustline-guide { margin: 0.2rem 0; font-weight: 600; }
+.trustline-link-card .trustline-control .trustline-btn { min-height: 54px; font-size: 1.15rem; font-weight: 700; }
+.trustline-link-card .trustline-connect {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.trustline-link-card .trustline-connect .btn { width: 100%; padding: 0.5rem 0.3rem; min-height: 46px; white-space: normal; line-height: 1.2; }
+.trustline-token-list { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
+.trustline-token-list .btn { width: auto; flex: 1 1 auto; }
+.trustline-link-nav { text-align: center; }
+.trustline-disconnect { background: none; border: 0; padding: 0; color: var(--gold-bright); cursor: pointer; text-decoration: underline; }
+
+.trustline-link-card .wallet-row-top { flex-wrap: nowrap; }
+.trustline-link-card h1 { flex: 1; }

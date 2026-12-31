@@ -23,6 +23,10 @@ const pages = {
     title: `Setup · ${siteConfig.siteName}`,
     description: `Guided XRPL token setup from ${siteConfig.siteName}. Each step is signed in your wallet.`,
   },
+  "trust.html": {
+    title: "Set a Trust Line · " + siteConfig.siteName,
+    description: "Add a listed XRP Ledger token to your wallet by setting a trust line. You approve every transaction in your own wallet.",
+  },
   "wallet.html": {
     title: `West Star Wallet · ${siteConfig.siteName}`,
     description: "Your read-only West Star Wallet: XRP and reserves, tokens, AMM liquidity, escrows, offers, and recent activity, live from the XRP Ledger.",

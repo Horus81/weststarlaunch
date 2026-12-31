@@ -86,8 +86,8 @@ describe("Get Started page", () => {
     assert.equal(read("dist/sw.js"), read("public/sw.js"))
     for (const page of ["wallet.html", "swap.html"]) {
       const other = read("dist/" + page)
-      const script = other.match(/<script type="module"[^>]+src="\.\/(assets\/[^"]+\.js)"/)
-      assert.ok(script, page)
+      const scripts = [...other.matchAll(/<script type="module"[^>]+src="\.\/(assets\/[^"]+\.js)"/g)]
+      assert.ok(scripts.length, page)
       const seen = new Set()
       const collect = (file) => {
         if (seen.has(file)) return
@@ -95,7 +95,7 @@ describe("Get Started page", () => {
         const source = read("dist/assets/" + file)
         for (const match of source.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) collect(match[1])
       }
-      collect(script[1].replace("assets/", ""))
+      for (const script of scripts) collect(script[1].replace("assets/", ""))
       const bundled = [...seen].map((file) => read("dist/assets/" + file)).join("\n")
       assert.ok(bundled.includes("Follow the step-by-step Get Started guide"), page + " includes the newcomer banner")
       assert.ok(bundled.includes("./start.html"), page + " links to the Get Started page")

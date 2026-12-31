@@ -27,13 +27,21 @@ import {
 } from "../lib/wallet-chart.js"
 import { chainFromSearch } from "../lib/wallet-xpr.js"
 import { createTrustlineController } from "../ui/trustline-ui.js"
-import { isIssuedXrplToken, trustlineKey } from "../lib/trustline.js"
+import { isIssuedXrplToken, trustLimitFor, trustlineKey } from "../lib/trustline.js"
+import { isTrustPage, listedTrustTokens, parseTrustlineLink, trustlinePath } from "../lib/trustline-link.js"
 import { SWAP_TOKENS, WSTAR } from "../../content/swap.js"
+
+const dedicatedTrustPage = isTrustPage(location.pathname)
+const LINKED_XRPL_TOKENS = listedTrustTokens(SWAP_TOKENS, [WSTAR])
+
+function currentTrustLink() {
+  return parseTrustlineLink(location.search, location.pathname, LINKED_XRPL_TOKENS)
+}
 
 const main = mountPage("wallet")
 
 // ---- XRPL | XPR Network switcher -----------------------------------------------------------------
-let chain = chainFromSearch(location.search)
+let chain = currentTrustLink() ? "xrpl" : chainFromSearch(location.search)
 let xprModule = null
 let xprLoading = null
 
@@ -1004,7 +1012,106 @@ function renderActivity(data) {
   ])
 }
 
+// ---- Trust line deep link ----------------------------------------------------------------------
+let trustScrollDone = ""
+let trustScrollUntil = 0
+let trustScrollTimer = null
+
+function scrollToTrustLink() {
+  const link = currentTrustLink()
+  if (!link || chain !== "xrpl") return
+  const target = document.getElementById("trustline-link-card")
+  if (!target) return
+  const key = location.search
+  if (trustScrollDone !== key) {
+    trustScrollDone = key
+    trustScrollUntil = Date.now() + 3000
+  }
+  if (Date.now() > trustScrollUntil) return
+  clearTimeout(trustScrollTimer)
+  trustScrollTimer = setTimeout(() => {
+    if (Date.now() > trustScrollUntil || chain !== "xrpl") return
+    const current = document.getElementById("trustline-link-card")
+    if (!current) return
+    const banner = document.querySelector(".banner")
+    const offset = (banner ? banner.getBoundingClientRect().height : 0) + 12
+    const top = Math.max(0, window.scrollY + current.getBoundingClientRect().top - offset)
+    if (Math.abs(window.scrollY - top) > 2) window.scrollTo({ top, behavior: "instant" })
+  }, 30)
+}
+
+function renderTrustLink(link) {
+  const token = link.token
+  if (!token) {
+    return el("article", { class: "wallet-row token-card trustline-link-card", id: "trustline-link-card", tabindex: "-1" }, [
+      el("h1", {}, link.status === "unknown" ? "Token not found" : "Choose a token"),
+      el("p", {}, link.status === "unknown"
+        ? "This link does not name a listed XRPL token. Choose one below to set a trust line."
+        : "Choose an XRPL token below to set a trust line."),
+      el("div", { class: "actions trustline-token-list" }, LINKED_XRPL_TOKENS.map((item) =>
+        el("a", { class: "btn ghost", href: trustlinePath(item) }, item.symbol))),
+    ])
+  }
+  const logo = logoFor(token.currency, token.issuer)
+  const bg = cssLogoUrl(logo)
+  const session = state.session
+  return el("article", {
+    class: "wallet-row token-card trustline-link-card" + (bg ? " has-logo-bg" : ""),
+    id: "trustline-link-card",
+    tabindex: "-1",
+    "data-token": token.symbol,
+    "data-trustline-link": token.symbol,
+    "aria-labelledby": "trustline-link-title",
+    style: bg ? "--token-logo: " + bg : null,
+  }, [
+    ...cardBackground(logo, bg),
+    el("p", { class: "kicker" }, "XRP Ledger · " + NETWORKS[getNetworkId()].label),
+    el("div", { class: "wallet-row-top" }, [
+      logoBadge(logo, token.symbol),
+      el("h1", { id: "trustline-link-title" }, "Add " + token.symbol + " to your wallet"),
+    ]),
+    token.name ? el("p", { class: "hint" }, token.name) : null,
+    el("p", {}, "A trust line lets your wallet hold " + token.symbol + ". Setting one uses a small amount of XRP reserve and a network fee."),
+    el("p", { class: "wallet-issuer trustline-full-address" }, ["Issuer ", el("span", { class: "mono" }, token.issuer)]),
+    el("p", { class: "wallet-issuer" }, "Trust line limit: " + Number(trustLimitFor({ currency: token.currency, issuer: token.issuer })).toLocaleString("en-US") + " " + token.symbol),
+    session?.account
+      ? el("p", { class: "wallet-issuer trustline-full-address" }, [
+          "Connected wallet (" + (PROVIDER_LABELS[session.provider] || session.provider) + "): ",
+          el("span", { class: "mono" }, shortAddress(session.account)),
+        ])
+      : null,
+    getNetworkId() !== "mainnet"
+      ? statusBox("bad", "Testnet selected", token.symbol + " is listed on Mainnet. Switch to Mainnet using the toggle at the top of this page before setting this trust line.")
+      : trustlines.control({ currency: token.currency, issuer: token.issuer, symbol: token.symbol }, { featured: true }),
+  ])
+}
+
 function render() {
+  const link = currentTrustLink()
+  if (dedicatedTrustPage && link) {
+    fill(main, [
+      el("section", { class: "trustline-link-page" }, [
+        renderTrustLink(link),
+        link.token
+          ? el("section", { class: "card" }, [
+              el("h2", {}, "Other XRPL tokens"),
+              el("div", { class: "actions trustline-token-list" }, LINKED_XRPL_TOKENS.filter((item) => item !== link.token).map((item) =>
+                el("a", { class: "btn ghost", href: trustlinePath(item) }, item.symbol))),
+            ])
+          : null,
+        el("p", { class: "trustline-link-nav" }, [
+          el("a", { href: "./wallet.html" }, "Open West Star Wallet"),
+          state.session ? " · " : null,
+          state.session ? el("button", { type: "button", class: "text-link trustline-disconnect", onClick: disconnect }, "Disconnect wallet") : null,
+          " · ",
+          el("a", { href: "./start.html" }, "New to XRPL? Get started"),
+        ]),
+      ]),
+    ])
+    document.title = (link.token ? "Set " + link.token.symbol + " trust line" : "Set a trust line") + " · " + siteConfig.siteName
+    scrollToTrustLink()
+    return
+  }
   if (chain === "xpr") {
     if (xprModule) xprModule.showXprWallet({ main, switcher: chainSwitcher })
     return
@@ -1043,7 +1150,12 @@ function render() {
       nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XRP ≈ $" + state.data.usd.rate.toFixed(4) + " from the live " + state.data.usd.symbol + "/XRP AMM pool on Mainnet (" + state.data.usd.symbol + " treated as $1)."))
     }
   }
+  if (link) {
+    // Always show the linked token first, even while the wallet loads or when the token is already held.
+    nodes.unshift(renderTrustLink(link))
+  }
   fill(main, nodes)
+  if (link) scrollToTrustLink()
 }
 
 // ---- actions -----------------------------------------------------------------------------------
@@ -1063,6 +1175,12 @@ async function syncLiveBadge(address) {
 
 async function refresh() {
   const address = activeAddress()
+  if (dedicatedTrustPage) {
+    // The trust line page only needs the signing wallet; its control reads that wallet's trust lines.
+    state.seq += 1
+    render()
+    return
+  }
   syncLiveBadge(address)
   const networkId = getNetworkId()
   const seq = ++state.seq
@@ -1146,6 +1264,19 @@ async function disconnect() {
   state.session = null
   state.data = null
   refresh()
+}
+
+if (currentTrustLink()) {
+  try { history.scrollRestoration = "manual" } catch {}
+  for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+    window.addEventListener(event, () => { trustScrollUntil = 0 }, { passive: true })
+  }
+  window.addEventListener("load", () => scrollToTrustLink())
+  window.addEventListener("popstate", () => {
+    if (currentTrustLink()) chain = "xrpl"
+    trustScrollDone = ""
+    render()
+  })
 }
 
 if (chain === "xpr") showXpr()

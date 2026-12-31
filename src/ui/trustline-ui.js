@@ -166,7 +166,7 @@ export function createTrustlineController(options) {
   }
 
   /** Returns the control node for a token card, or null when the token is not an XRPL issued token. */
-  function control(token, { compact = false } = {}) {
+  function control(token, { compact = false, featured = false } = {}) {
     if (!isIssuedXrplToken(token)) return null
     const current = session()
     const account = current?.account || ""
@@ -194,6 +194,13 @@ export function createTrustlineController(options) {
         disabled = true
       }
     }
+    if (featured) {
+      nodes.push(el("p", { class: "trustline-guide" }, isSet
+        ? "Your connected wallet can already hold " + symbol + "."
+        : account
+          ? "Tap Set Trustline, then approve the " + symbol + " trust line in your wallet."
+          : "Connect a wallet below, then tap Set Trustline. Nothing is signed until you approve it in your wallet."))
+    }
     nodes.push(el("button", {
       type: "button",
       class: "btn " + (isSet ? "ghost" : "primary") + " trustline-btn" + (compact ? " small" : "") + (isSet ? " is-set" : ""),
@@ -219,6 +226,17 @@ export function createTrustlineController(options) {
       }
       if (state.hash) box.push(el("p", {}, el("a", { href: "https://livenet.xrpl.org/transactions/" + state.hash, target: "_blank", rel: "noopener noreferrer" }, "View on the XRPL explorer")))
       nodes.push(el("div", { class: "status trustline-status " + kind, role: "status" }, box))
+    }
+    if (featured && !account && state?.phase !== "connect") {
+      nodes.push(el("div", { class: "status trustline-status trustline-featured-connect" }, [
+        el("div", { class: "actions trustline-connect" }, providers.map((provider) => el("button", {
+          type: "button", class: "btn ghost small", onClick: () => connectThen(provider, token),
+        }, "Connect " + (PROVIDER_LABELS[provider] || provider)))),
+        el("p", { class: "hint" }, [
+          "Or set it yourself in XRP Tools: ",
+          el("a", { href: trustlineFallbackUrl(token), target: "_blank", rel: "noopener noreferrer" }, "Set " + symbol + " trust line on xrpl.services ↗"),
+        ]),
+      ]))
     }
     return el("div", { class: "trustline-control" + (compact ? " compact" : "") }, nodes)
   }
