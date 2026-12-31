@@ -681,3 +681,6 @@
 .xpr-flip-row { margin: -0.15rem 0; position: relative; z-index: 1; }
 .xpr-flip { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: #0d1224; color: var(--gold-bright); font-size: 1.15rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .xpr-flip:hover { border-color: var(--gold-bright); }
+
+.legend-text [data-legend-verification] { display: block; margin-top: 0.25rem; }
+.legend-text [data-legend-verification]:empty { display: none; }

@@ -1143,6 +1143,7 @@ function renderTrustLink(link) {
       el("h1", { id: "trustline-link-title" }, "Add " + token.symbol + " to your wallet"),
     ]),
     token.name ? el("p", { class: "hint" }, token.name) : null,
+    verifiedBadgeEl(token.issuer, true),
     el("p", {}, "A trust line lets your wallet hold " + token.symbol + ". Setting one uses a small amount of XRP reserve and a network fee."),
     el("p", { class: "wallet-issuer trustline-full-address" }, ["Issuer ", el("span", { class: "mono" }, token.issuer)]),
     el("p", { class: "wallet-issuer" }, "Trust line limit: " + Number(trustLimitFor({ currency: token.currency, issuer: token.issuer })).toLocaleString("en-US") + " " + token.symbol),

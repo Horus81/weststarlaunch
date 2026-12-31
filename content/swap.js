@@ -86,7 +86,8 @@ export const SWAP_TOKENS = [
       xUrl: "https://x.com/RealMcCoybodywo",
     } },
   // SLHI (Sleepy Hollow Investments): issuer and currency checked on Mainnet and in the issuer domain TOML on Dec 21, 2026.
-  { id: "slhi", verification: "kyb-pending", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg",
+  // The same creator wallet funded the black-holed SLHI issuer; its badge follows that wallet's live Didit status.
+  { id: "slhi", verification: "kyb-pending", creatorWallet: "rnLirUHNFJzpBJufYPjLZSnKBo6rgr5Pn7", symbol: "SLHI", name: "Sleepy Hollow Investments", currency: "534C484900000000000000000000000000000000", issuer: "rHnDML8gURw1T9V1grtf4f966LAsyrmNq4", accent: "#ff5f6d", glyph: "S", logo: "logos/slhi.jpg",
     info: {
       category: "Community Token",
       description: "SLHI, the token of Sleepy Hollow Investments, founded by Bryan Clouser. Fixed supply of 1,000,000,000.",

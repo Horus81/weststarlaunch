@@ -31,7 +31,7 @@ describe("McCoyCoin live creator badge", () => {
     assert.equal(verifiedBadge(mccoy.issuer).short, "Creator KYC ✓")
     assert.equal(verifiedBadge(creator).label, "KYC Verified ✓")
     assert.equal(verifiedBadge("rwXipFFZXSbDzwbQDicTfQBRpYxALqZkw3"), null)
-    assert.equal(tokenVerificationBadge(SWAP_TOKENS.find((t) => t.id === "slhi")).key, "kyb-pending")
+    assert.equal(tokenVerificationBadge({ id: "unlinked", issuer: "rKXERPbHvHqPj7cZcvGup6o8gq9S5rq2RT", verification: "kyb-pending" }).key, "kyb-pending")
     assert.equal(tokenVerificationBadge({ ...mccoy, id: "custom" }).key, "community-unverified")
   })
 

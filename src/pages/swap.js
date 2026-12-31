@@ -997,6 +997,14 @@ function tokenInfoCard() {
   ])
 }
 
+function legendCreatorBadge(token) {
+  if (token.native || token.id === "custom") return null
+  const info = tokenVerificationBadge(token)
+  const verified = info.key === "creator-kyc-verified" || info.key === "kyb-verified"
+  return el("span", { "data-legend-verification": token.id },
+    verified ? el("span", { class: "verify-badge tone-" + info.tone, title: info.note }, info.label + " ✓") : null)
+}
+
 function tokenLegend() {
   const tokens = [...SWAP_TOKENS, { ...WSTAR, id: "wstar" }, CUSTOM_TOKEN]
   const active = spotlightToken().id
@@ -1013,7 +1021,7 @@ function tokenLegend() {
         onClick: () => spotlight(token.id, true),
       }, [
         badge(token, "sm"),
-        el("span", { class: "legend-text" }, [el("strong", {}, token.symbol), " · " + token.name]),
+        el("span", { class: "legend-text" }, [el("strong", {}, token.symbol), " · " + token.name, legendCreatorBadge(token)]),
         token.issuer ? el("span", { class: "mono hint" }, shortAddr(token.issuer)) : null,
         token.id === "wstar" && !WSTAR.live ? el("span", { class: "status-pill small" }, "Coming Soon") : null,
         el("span", { class: "legend-info", ariaHidden: true }, "ⓘ"),
@@ -2576,6 +2584,11 @@ async function syncCreatorBadges() {
   if (row) {
     const next = verificationBadgeRow(spotlightToken())
     if (row.innerHTML !== next.innerHTML) row.replaceWith(next)
+  }
+  for (const slot of document.querySelectorAll("[data-legend-verification]")) {
+    const token = findInfoToken(slot.getAttribute("data-legend-verification"))
+    const next = token ? legendCreatorBadge(token) : null
+    if (next && slot.innerHTML !== next.innerHTML) slot.replaceWith(next)
   }
 }
 syncCreatorBadges()
