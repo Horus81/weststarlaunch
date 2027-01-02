@@ -39,7 +39,7 @@
   background: linear-gradient(90deg, rgba(3, 7, 22, .36) 0%, rgba(3, 7, 22, .18) 38%, rgba(3, 7, 22, 0) 65%);
 }
 .ws-debit-top { display: flex; align-items: center; gap: .65rem; font-family: var(--font-display); letter-spacing: .16em; color: var(--gold-bright); text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.9); }
-.ws-debit-top > span { font-size: .78rem; letter-spacing: .12em; }
+.ws-debit-top > span { align-self: flex-start; font-size: .78rem; letter-spacing: .12em; }
 .ws-emv { display: block; flex: 0 0 auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.65)); }
 .ws-emv-classic { width: 56px; height: 40px; }
 .ws-emv-star { width: 56px; height: 40px; }
