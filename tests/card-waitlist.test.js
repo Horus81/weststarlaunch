@@ -48,7 +48,7 @@ test("card artwork uses the official HD logo and a gold chip", () => {
   const page = read("src/pages/card.js")
   assert.match(page, /logos\/wstar-card-hd\.webp/)
   assert.doesNotMatch(page, /mark\.svg/)
-  assert.match(page, /debitChip\("classic"\)/)
+  assert.match(page, /debitChip\("star"\)/)
   assert.match(page, /cardShimmer\(\)/)
   const chips = read("src/ui/card-callout.js")
   assert.match(chips, /tokens = \["RLUSD", "USDC", "XMD"\]/)

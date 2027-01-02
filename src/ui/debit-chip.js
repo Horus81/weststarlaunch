@@ -76,7 +76,7 @@ function svg(viewBox, content, cls) {
   return node
 }
 
-export function debitChip(variant = "classic") {
+export function debitChip(variant = "star") {
   const isClassic = variant === "classic"
   const id = isClassic ? "ws-chip-classic" : "ws-chip-star"
   const node = svg("0 0 64 46", isClassic ? classic(id) : star(id), "ws-emv ws-emv-" + (isClassic ? "classic" : "star"))

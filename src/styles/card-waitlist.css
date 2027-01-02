@@ -158,3 +158,23 @@
 
 .ws-card-visual { width: min(100%, 29rem); justify-self: center; min-width: 0; }
 .ws-card-visual > .ws-stablecoins { margin: 1.2rem auto 0; }
+
+/* Keep the title to the left of the circular logo on narrow screens. */
+@media (max-width: 719px) {
+  .ws-debit-bottom { align-self: stretch; }
+  .ws-debit-bottom strong {
+    max-width: 38%;
+    font-size: clamp(.95rem, 4.3vw, 1.25rem);
+    line-height: 1.05;
+  }
+  .ws-debit-bottom .ws-title-break { display: block; }
+}
+
+.ws-debit-bottom .ws-title-break {
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+}
+@media (max-width: 719px) {
+  .ws-debit-bottom .ws-title-break { font-size: 0; line-height: 0; }
+}

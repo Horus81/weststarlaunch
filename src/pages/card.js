@@ -21,11 +21,11 @@ const visual = el("div", { class: "ws-debit token-card", "data-token": "WSTAR", 
   el("span", { class: "ws-debit-art", ariaHidden: true }),
   el("span", { class: "ws-debit-scrim", ariaHidden: true }),
   el("div", { class: "ws-debit-top", ariaHidden: true }, [
-    debitChip("classic"),
+    debitChip("star"),
     el("span", {}, "WEST STAR"),
   ]),
   el("div", { class: "ws-debit-bottom", ariaHidden: true }, [
-    el("strong", {}, "West Star Card"),
+    el("strong", {}, ["West Star", el("span", { class: "ws-title-break" }, " "), "Card"]),
     el("span", {}, "Planned debit card"),
   ]),
   cardShimmer(),
