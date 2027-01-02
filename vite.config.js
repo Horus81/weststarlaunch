@@ -51,7 +51,7 @@ const pages = {
   },
   "card.html": {
     title: "West Star Card — Join the waitlist",
-    description: "Join the free waitlist for the planned West Star Card, a debit card for funding from your XRPL or XPR Network wallet. Not available yet.",
+    description: "Join the free waitlist for the planned West Star Card, a debit card you could top up with stablecoins (RLUSD, USDC, XMD) from your XRPL or XPR Network wallet. Not available yet.",
   },
   "faq.html": {
     title: `FAQ · ${siteConfig.siteName}`,

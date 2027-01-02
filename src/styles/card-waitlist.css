@@ -5,11 +5,11 @@
 .ws-debit {
   position: relative;
   isolation: isolate;
-  width: min(100%, 27rem);
+  width: min(100%, 29rem);
   justify-self: center;
-  aspect-ratio: 1.75;
+  aspect-ratio: 1.586;
   border-radius: 22px;
-  padding: 1.35rem;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -17,31 +17,39 @@
   color: #fff;
   border: 1px solid color-mix(in srgb, var(--gold) 70%, #fff);
   background:
-    radial-gradient(circle at 88% 12%, rgba(126, 231, 255, .30), transparent 42%),
-    radial-gradient(circle at 8% 100%, rgba(126, 92, 220, .34), transparent 50%),
-    linear-gradient(135deg, #1b2850 0%, #0d1430 52%, #080d20 100%);
-  box-shadow: 0 0 24px rgba(126, 231, 255, .16), inset 0 0 0 1px rgba(255,255,255,.08);
+    radial-gradient(circle at 68% 45%, rgba(28, 43, 91, .65), transparent 62%),
+    linear-gradient(135deg, #07102b 0%, #030818 65%, #020510 100%);
+  box-shadow: 0 0 24px rgba(231, 215, 168, .18), inset 0 0 0 1px rgba(255,255,255,.08);
 }
-.ws-debit::before {
-  content: "";
+#app .ws-debit > .ws-debit-art,
+#app .ws-debit > .ws-debit-scrim {
   position: absolute;
-  width: 75%;
-  aspect-ratio: 1;
-  right: -18%;
-  bottom: -65%;
-  border: 1px solid rgba(231,215,168,.25);
-  border-radius: 50%;
-  box-shadow: 0 0 0 28px rgba(231,215,168,.035), 0 0 0 56px rgba(231,215,168,.025);
-  z-index: -1;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
 }
-.ws-debit-top { display: flex; align-items: center; gap: .65rem; font-family: var(--font-display); letter-spacing: .16em; color: var(--gold-bright); }
-.ws-debit-top img { width: 42px; height: 42px; object-fit: contain; }
-.ws-debit-bottom { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
-.ws-debit-bottom strong { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; }
-.ws-debit-bottom span { color: var(--muted); font-size: .9rem; }
+#app .ws-debit > .ws-debit-art {
+  background-image: var(--ws-debit-art);
+  background-size: contain;
+  background-position: right center;
+  background-repeat: no-repeat;
+  image-rendering: auto;
+}
+#app .ws-debit > .ws-debit-scrim {
+  background: linear-gradient(90deg, rgba(3, 7, 22, .36) 0%, rgba(3, 7, 22, .18) 38%, rgba(3, 7, 22, 0) 65%);
+}
+.ws-debit-top { display: flex; align-items: center; gap: .65rem; font-family: var(--font-display); letter-spacing: .16em; color: var(--gold-bright); text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.9); }
+.ws-debit-top > span { font-size: .78rem; letter-spacing: .12em; }
+.ws-emv { display: block; flex: 0 0 auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.65)); }
+.ws-emv-classic { width: 56px; height: 40px; }
+.ws-emv-star { width: 56px; height: 40px; }
+.ws-debit-bottom { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.95); }
+.ws-debit-bottom strong { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; max-width: 11.5rem; line-height: 1.1; }
+.ws-debit-bottom span { color: #f4f7ff; font-size: .9rem; }
+#app .ws-debit > .token-card-shimmer { position: absolute; inset: 0; z-index: 2; border-radius: 21px; pointer-events: none; }
 .ws-card-tokens { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .6rem; margin: 0 0 1.1rem; }
 .ws-card-tokens > * { justify-content: center; }
-@media (min-width: 600px) { .ws-card-tokens { grid-template-columns: repeat(6, minmax(0,1fr)); } }
+
 .ws-card-chip {
   display: inline-flex;
   align-items: center;
@@ -93,3 +101,60 @@
 }
 
 .ws-owner-waitlist [hidden] { display: none !important; }
+
+/* Planned funding stablecoins */
+.ws-stablecoins {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+  max-width: 29rem;
+  margin: .2rem auto 1.3rem;
+  padding: .35rem 0;
+}
+.ws-stablecoins > .ws-stablecoin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-width: 0;
+}
+#app .ws-stablecoin > .ws-stablecoin-logo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1.5px solid var(--token-glow, #e7d7a8);
+  border-radius: 50%;
+  background: #0a0f20;
+  box-shadow:
+    0 0 8px color-mix(in srgb, var(--token-glow, #e7d7a8) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--token-glow, #e7d7a8) 22%, transparent);
+}
+#app .ws-stablecoin > .ws-stablecoin-logo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.ws-stablecoin-ticker {
+  color: var(--ink);
+  font-size: .95rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1.2;
+}
+
+@media (min-width: 720px) {
+  .ws-card-page .ws-card-hero .ws-stablecoins {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+.ws-card-visual { width: min(100%, 29rem); justify-self: center; min-width: 0; }
+.ws-card-visual > .ws-stablecoins { margin: 1.2rem auto 0; }

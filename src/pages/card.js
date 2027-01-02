@@ -5,6 +5,8 @@ import { CARD_CHOICES, COUNTRY_CODES, NETWORK_CHOICES, SPENDING_CHOICES, US_STAT
 import { CUSTODY_PROMISE, checkCardWallet, unsafePersonalText } from "../lib/card-waitlist.js"
 import { contactLinks } from "../lib/contact.js"
 import { el, field, fill, statusBox } from "../ui/dom.js"
+import { debitChip } from "../ui/debit-chip.js"
+import { cardShimmer } from "../ui/token-shimmer.js"
 import { tokenChips } from "../ui/card-callout.js"
 import { mountPage, setPageMeta } from "../ui/shell.js"
 
@@ -12,19 +14,24 @@ const main = mountPage("card")
 main.classList.add("ws-card-page")
 setPageMeta({
   title: "West Star Card — Join the waitlist",
-  description: "Join the free waitlist for the planned West Star Card, a debit card for funding from your XRPL or XPR Network wallet. Not available yet.",
+  description: "Join the free waitlist for the planned West Star Card, a debit card you could top up with stablecoins (RLUSD, USDC, XMD) from your XRPL or XPR Network wallet. Not available yet.",
 })
 
 const visual = el("div", { class: "ws-debit token-card", "data-token": "WSTAR", ariaLabel: "Illustration of the planned West Star Card", role: "img" }, [
+  el("span", { class: "ws-debit-art", ariaHidden: true }),
+  el("span", { class: "ws-debit-scrim", ariaHidden: true }),
   el("div", { class: "ws-debit-top", ariaHidden: true }, [
-    el("img", { src: "./mark.svg", alt: "", width: "42", height: "42" }),
+    debitChip("classic"),
     el("span", {}, "WEST STAR"),
   ]),
   el("div", { class: "ws-debit-bottom", ariaHidden: true }, [
     el("strong", {}, "West Star Card"),
     el("span", {}, "Planned debit card"),
   ]),
+  cardShimmer(),
 ])
+
+visual.querySelector(".ws-debit-art").style.setProperty("--ws-debit-art", "url('" + new URL("./logos/wstar-card-hd.webp", location.href).href + "')")
 
 function select(id, choices, placeholder, required = true) {
   return el("select", { id, name: id, required }, [
@@ -59,18 +66,18 @@ country.addEventListener("change", () => {
 })
 
 const networks = el("fieldset", { class: "choice ws-card-choice", id: "networks", tabindex: "-1" }, [
-  el("legend", {}, "Which networks would you fund it from?"),
-  el("p", { class: "hint" }, "Choose all that apply."),
+  el("legend", {}, "Which network would you use to top up with stablecoins?"),
+  el("p", { class: "hint" }, "Planned stablecoins: RLUSD, USDC and XMD. Choose all that apply."),
   el("div", { class: "ws-card-options" }, Object.entries(NETWORK_CHOICES).map(([value, label]) =>
     el("label", { class: "radio ws-card-option" }, [
-      el("input", { type: "checkbox", name: "networks", value }), el("span", {}, label),
+      el("input", { type: "checkbox", name: "networks", value }), el("span", {}, ({ xrpl: "XRP Ledger (XRPL) — RLUSD, USDC", xpr: "XPR Network — XMD", other: "Other network" })[value] || label),
     ]))),
 ])
 const cardTypes = el("fieldset", { class: "choice ws-card-choice", id: "cardType", tabindex: "-1" }, [
   el("legend", {}, "Which type of card would you prefer?"),
   el("div", { class: "ws-card-options ws-card-two" }, Object.entries(CARD_CHOICES).map(([value, label]) =>
     el("label", { class: "radio ws-card-option" }, [
-      el("input", { type: "radio", name: "cardType", value, required: true }), el("span", {}, label),
+      el("input", { type: "radio", name: "cardType", value, required: true }), el("span", {}, ({ xrpl: "XRP Ledger (XRPL) — RLUSD, USDC", xpr: "XPR Network — XMD", other: "Other network" })[value] || label),
     ]))),
 ])
 
@@ -194,7 +201,7 @@ form.addEventListener("submit", async (event) => {
   if (!country.value) return showError("Choose your country.", country)
   if (country.value === "US" && !state.value) return showError("Choose your US state or territory.", state)
   const funding = selectedNetworks()
-  if (!funding.length) return showError("Choose at least one network you'd use to fund the card.", networks.querySelector("input"))
+  if (!funding.length) return showError("Choose at least one network you would use to top up with stablecoins.", networks.querySelector("input"))
   if (!spending.value) return showError("Choose how much you'd spend each month.", spending)
   const chosenCard = cardTypes.querySelector("input:checked")
   if (!chosenCard) return showError("Choose a physical or virtual card preference.", cardTypes.querySelector("input"))
@@ -254,18 +261,20 @@ main.append(
     el("div", { class: "ws-card-intro" }, [
       el("p", { class: "kicker" }, "Planned · Not available yet"),
       el("h1", {}, "West Star Card"),
-      el("p", { class: "lede" }, "We're exploring a West Star-branded Visa or Mastercard debit card. The plan is for you to top it up from your XRPL or XPR Network wallet with RLUSD, USDC, XMD and other tokens, and spend it anywhere cards are accepted."),
+      el("p", { class: "lede" }, "We're exploring a West Star-branded Visa or Mastercard debit card. The plan is for you to top it up with stablecoins (RLUSD, USDC, XMD) from your XRPL or XPR Network wallet, and spend it anywhere cards are accepted."),
     ]),
-    visual,
-    el("div", { class: "ws-card-hero-end" }, [
+    el("div", { class: "ws-card-visual" }, [
+      visual,
       tokenChips(),
+    ]),
+    el("div", { class: "ws-card-hero-end" }, [
       el("a", { class: "btn primary", href: "#waitlist" }, "Join the waitlist"),
     ]),
   ]),
   el("section", { class: "card" }, [
     el("h2", {}, "What we're planning"),
     el("ul", { class: "plain" }, [
-      el("li", {}, [el("strong", {}, "Top up from your wallet. "), "Fund the card from the XRP Ledger or XPR Network."]),
+      el("li", {}, [el("strong", {}, "Top up from your wallet. "), "Use the stablecoins RLUSD, USDC and XMD from your XRP Ledger or XPR Network wallet."]),
       el("li", {}, [el("strong", {}, "Spend with a debit card. "), "A Visa or Mastercard debit card for everyday purchases."]),
       el("li", {}, [el("strong", {}, "Possible WSTAR rewards. "), "We may offer WSTAR rewards later. This is not a promise of rewards."]),
     ]),
