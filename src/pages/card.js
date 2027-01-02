@@ -77,6 +77,8 @@ const cardTypes = el("fieldset", { class: "choice ws-card-choice", id: "cardType
 const error = el("div", { class: "ws-card-error", role: "alert", ariaLive: "assertive" })
 const submit = el("button", { type: "submit", class: "btn primary" }, "Join the waitlist")
 let busy = false
+// Require the visitor to notice that an optional field was cleared before saving anything.
+const clearedFields = new Set()
 
 function selectedNetworks() {
   return [...networks.querySelectorAll("input:checked")].map((input) => input.value)
@@ -90,6 +92,7 @@ function guardWallet() {
   const checked = checkCardWallet(wallet.value, selectedNetworks())
   if (checked.rejectedSecret) {
     wallet.value = ""
+    clearedFields.add(wallet)
     showError(checked.error, wallet)
     return false
   }
@@ -98,6 +101,7 @@ function guardWallet() {
 function guardPrivate(input, isEmail) {
   if (!unsafePersonalText(input.value, isEmail)) return true
   input.value = ""
+  clearedFields.add(input)
   showError("Please don't enter secret keys, recovery words, ID numbers, or card numbers. It was cleared and not saved.", input)
   return false
 }
@@ -175,6 +179,15 @@ form.addEventListener("submit", async (event) => {
   const nameSafe = guardPrivate(name, false)
   const emailSafe = guardPrivate(email, true)
   if (!walletSafe || !nameSafe || !emailSafe) return
+
+  if (clearedFields.size) {
+    const first = [...clearedFields][0]
+    const remaining = [...clearedFields].some((input) => !input.value.trim())
+    clearedFields.clear()
+    if (remaining) {
+      return showError("A field containing private information was cleared, and nothing was saved. Enter a safe value, or press Join the waitlist again to continue without that optional information.", first)
+    }
+  }
 
   const address = email.value.trim()
   if (!address || !email.validity.valid || address.length > 254) return showError("Enter a valid email address.", email)
