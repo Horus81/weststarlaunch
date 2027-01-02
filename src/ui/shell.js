@@ -25,6 +25,7 @@ const NAV = [
   ["swap.html", "Swap", "swap"],
   ["verify.html", "Verify", "verify"],
   ["xpr.html", "XPR / Metal X", "xpr"],
+  ["card.html", "West Star Card", "card"],
   ["learn.html", "Learn", "learn"],
   ["story.html", "Our Story", "story"],
   ["faq.html", "FAQ", "faq"],

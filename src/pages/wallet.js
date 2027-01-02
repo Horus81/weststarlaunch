@@ -1,3 +1,5 @@
+import "../styles/card-waitlist.css"
+import { cardCallout } from "../ui/card-callout.js"
 import { siteConfig } from "../../site.config.js"
 import { cardBackgroundCss, cardArtworkName } from "../lib/card-background.js"
 import { shimmerLogo, cardShimmer } from "../ui/token-shimmer.js"
@@ -1240,6 +1242,7 @@ function render() {
       nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XRP ≈ $" + state.data.usd.rate.toFixed(4) + " from the live " + state.data.usd.symbol + "/XRP AMM pool on Mainnet (" + state.data.usd.symbol + " treated as $1)."))
     }
   }
+  nodes.push(cardCallout())
   if (link) {
     // Always show the linked token first, even while the wallet loads or when the token is already held.
     nodes.unshift(renderTrustLink(link))

@@ -49,6 +49,10 @@ const pages = {
       ? `Story page for ${siteConfig.siteName}.`
       : `${siteConfig.siteName}.`,
   },
+  "card.html": {
+    title: "West Star Card — Join the waitlist",
+    description: "Join the free waitlist for the planned West Star Card, a debit card for funding from your XRPL or XPR Network wallet. Not available yet.",
+  },
   "faq.html": {
     title: `FAQ · ${siteConfig.siteName}`,
     description: `Questions about custody, fees, reserves, and the AMM at ${siteConfig.siteName}.`,

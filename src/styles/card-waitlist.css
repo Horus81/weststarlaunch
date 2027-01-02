@@ -1,0 +1,95 @@
+.ws-card-page [hidden], .ws-card-result[hidden] { display: none !important; }
+.ws-card-hero { display: grid; gap: 1.2rem; margin: 0.3rem 0 1.4rem; }
+.ws-card-intro h1 { margin-top: 0.45rem; color: var(--gold-bright); }
+.ws-card-intro p:last-child { margin-bottom: 0; }
+.ws-debit {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 27rem);
+  justify-self: center;
+  aspect-ratio: 1.75;
+  border-radius: 22px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, var(--gold) 70%, #fff);
+  background:
+    radial-gradient(circle at 88% 12%, rgba(126, 231, 255, .30), transparent 42%),
+    radial-gradient(circle at 8% 100%, rgba(126, 92, 220, .34), transparent 50%),
+    linear-gradient(135deg, #1b2850 0%, #0d1430 52%, #080d20 100%);
+  box-shadow: 0 0 24px rgba(126, 231, 255, .16), inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.ws-debit::before {
+  content: "";
+  position: absolute;
+  width: 75%;
+  aspect-ratio: 1;
+  right: -18%;
+  bottom: -65%;
+  border: 1px solid rgba(231,215,168,.25);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgba(231,215,168,.035), 0 0 0 56px rgba(231,215,168,.025);
+  z-index: -1;
+}
+.ws-debit-top { display: flex; align-items: center; gap: .65rem; font-family: var(--font-display); letter-spacing: .16em; color: var(--gold-bright); }
+.ws-debit-top img { width: 42px; height: 42px; object-fit: contain; }
+.ws-debit-bottom { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
+.ws-debit-bottom strong { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; }
+.ws-debit-bottom span { color: var(--muted); font-size: .9rem; }
+.ws-card-tokens { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .6rem; margin: 0 0 1.1rem; }
+.ws-card-tokens > * { justify-content: center; }
+@media (min-width: 600px) { .ws-card-tokens { grid-template-columns: repeat(6, minmax(0,1fr)); } }
+.ws-card-chip {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .3rem .75rem;
+  font-size: .85rem;
+  font-weight: 600;
+  background: var(--bg-elev);
+}
+.ws-card-callout { padding-bottom: 1rem; }
+.ws-card-callout h2 { margin-top: .35rem; }
+.ws-card-custody { border: 1px solid color-mix(in srgb, var(--success) 55%, var(--line)); background: rgba(142,233,196,.07); border-radius: 12px; padding: .85rem; margin: 1rem 0; }
+.ws-card-custody p { margin: .3rem 0 0; }
+.ws-card-disclaimer { color: var(--muted); }
+.ws-card-form { min-width: 0; padding-bottom: .6rem; }
+.ws-card-form select, .ws-owner-waitlist select {
+  width: 100%; min-width: 0; min-height: 48px;
+  padding: .7rem .8rem; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg-elev);
+  color: var(--ink); font: inherit; font-size: 16px;
+}
+.ws-card-form select option { background: var(--bg-elev); color: var(--ink); }
+.ws-card-form select:disabled { opacity: .5; }
+.ws-card-grid { display: grid; grid-template-columns: minmax(0,1fr); }
+.ws-card-choice { min-width: 0; margin-bottom: 1.1rem; }
+.ws-card-choice legend { font-size: .92rem; }
+.ws-card-choice > .hint { margin-top: 0; }
+.ws-card-options { display: grid; gap: .5rem; }
+.ws-card-option { align-items: center; margin: 0; padding: .7rem .8rem; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-elev); cursor: pointer; }
+.ws-card-option:has(input:checked) { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); background: color-mix(in srgb, var(--amber) 9%, var(--bg-elev)); }
+.ws-card-two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.ws-card-form .ws-card-option input, .ws-card-form .ws-card-consent input {
+  width: 1.2rem; height: 1.2rem; min-height: 0; flex: 0 0 auto; padding: 0; accent-color: var(--amber);
+}
+.ws-card-consent { margin: 1rem 0; cursor: pointer; }
+.ws-card-privacy { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1.2rem; font-size: .94rem; overflow-wrap: anywhere; }
+.ws-card-privacy h3 { font-size: 1rem; }
+.ws-card-result { padding-bottom: 1rem; scroll-margin-top: calc(5.5rem + env(safe-area-inset-top)); }
+.ws-card-result h2 { margin-top: .4rem; outline: none; }
+#waitlist { scroll-margin-top: calc(5.5rem + env(safe-area-inset-top)); }
+@media (min-width: 720px) {
+  .ws-card-hero { grid-template-columns: 1.15fr 1fr; align-items: center; column-gap: 1.5rem; }
+  .ws-card-hero-end { grid-column: 1 / -1; }
+  .ws-card-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 .8rem; }
+  .ws-card-options { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .ws-card-two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+
+.ws-owner-waitlist [hidden] { display: none !important; }

@@ -1,3 +1,5 @@
+import "../styles/card-waitlist.css"
+import { cardCallout } from "../ui/card-callout.js"
 import { siteConfig } from "../../site.config.js"
 import { foundingRateLabel, returningClientNote } from "../lib/fee.js"
 import { packageIncludes } from "../../content/package.js"
@@ -95,6 +97,7 @@ fill(main, [
     el("p", { id: "returning-client-rate" }, returningClientNote()),
     el("a", { class: "text-link", href: "./order.html#what-youll-pay" }, "What you'll pay and what to expect"),
   ]),
+  cardCallout(),
   el("section", { class: "card", id: "swap-callout" }, [
     el("p", { class: "kicker" }, "After your token is live"),
     el("h2", {}, "West Star Swap, Live Pools & Escrows"),

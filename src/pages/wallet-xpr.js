@@ -1,3 +1,5 @@
+import "../styles/card-waitlist.css"
+import { cardCallout } from "../ui/card-callout.js"
 // XPR Network mode of the West Star Wallet page (wallet.html?chain=xpr).
 import { cardBackgroundCss, cardArtworkName } from "../lib/card-background.js"
 import { shimmerLogo, cardShimmer } from "../ui/token-shimmer.js"
@@ -618,6 +620,7 @@ export function renderXprWallet() {
     nodes.push(renderOverview(data), renderTokens(data), renderActivity(data))
     if (data.usd) nodes.push(el("p", { class: "hint" }, "USD values are approximate: 1 XPR ≈ $" + data.usd.rate.toFixed(6) + " from the live Metal X " + data.usd.stable + "/XPR pool (" + data.usd.stable + " treated as $1)."))
   }
+  nodes.push(cardCallout())
   fill(main, nodes)
 }
 

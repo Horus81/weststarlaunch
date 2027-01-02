@@ -9,7 +9,7 @@ import { clientTomlPrefillFromSearch } from "../src/lib/client-toml.js"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (file) => readFileSync(path.join(root, file), "utf8")
 
-const PUBLIC_HTML = ["index.html", "order.html", "setup.html", "liquidity.html", "swap.html", "verify.html", "faq.html", "learn.html", "xpr.html", "story.html"]
+const PUBLIC_HTML = ["index.html", "card.html", "order.html", "setup.html", "liquidity.html", "swap.html", "verify.html", "faq.html", "learn.html", "xpr.html", "story.html"]
 
 const OWNER_LINKS = [
   "./owner-toml.html",

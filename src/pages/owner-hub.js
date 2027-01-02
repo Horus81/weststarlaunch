@@ -1,3 +1,5 @@
+import "../styles/card-waitlist.css"
+import { ownerCardWaitlist } from "../ui/owner-card-waitlist.js"
 import { siteConfig } from "../../site.config.js"
 import { CLIENT_TOML_URL, SITE_URL, buildPrefilledClientTomlLink } from "../lib/owner-hub.js"
 import { copyText, el, field, fill } from "../ui/dom.js"
@@ -74,6 +76,7 @@ const clientLinks = [
 ].map((item) => ({ ...item, copy: item.url }))
 
 const jumps = [
+  ["#card-waitlist", "Card waitlist"],
   ["#owner-tools", "Tools"],
   ["#client-links", "Client links"],
   ["#prefill", "Pre-filled link"],
@@ -128,6 +131,8 @@ main.append(
     el("p", {}, "Bookmark this page on your phone and desktop for quick access to your tools, dashboards, and client links. Tap Open to jump straight in, or Copy link to send a link to a client."),
     el("nav", { class: "owner-hub-jumps", ariaLabel: "On this page" }, jumps.map(([href, label]) => el("a", { href }, label))),
   ]),
+
+  ownerCardWaitlist(),
 
   el("section", { class: "card", id: "owner-tools" }, [
     el("h2", {}, "Owner Tools & Dashboards"),
