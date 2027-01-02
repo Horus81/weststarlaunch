@@ -48,7 +48,7 @@ let started = false
 
 const accountInput = el("input", {
   id: "xpr-view-account", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
-  placeholder: "@christopherw", inputmode: "text",
+  placeholder: "e.g. youraccount", inputmode: "text",
 })
 
 function activeAccount() {
@@ -221,7 +221,7 @@ function renderConnectCard() {
     state.connectError ? statusBox("bad", "Could not connect", state.connectError) : null,
     el("div", { class: "actions wallet-actions" }, actions),
     el("form", { class: "wallet-view-form", onSubmit: (event) => { event.preventDefault(); submitView() } }, [
-      field("View any XPR account (read-only)", accountInput, "Type any public XPR Network account name, with or without @, like @christopherw. No sign-in needed. Never paste a private key or recovery words."),
+      field("View any XPR account (read-only)", accountInput, "Type any public XPR Network account name, with or without @, like @youraccount. No sign-in needed. Never paste a private key or recovery words."),
       state.viewError ? el("p", { class: "form-error", role: "alert" }, state.viewError) : null,
       el("div", { class: "actions wallet-actions" }, [el("button", { type: "button", class: "btn primary", onClick: submitView }, "View account"), clearButton]),
     ]),

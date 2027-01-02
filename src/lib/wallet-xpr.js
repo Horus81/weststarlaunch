@@ -63,10 +63,10 @@ export function looksLikeXprSecret(raw) {
   return false
 }
 
-/** Parse "@christopherw" or "christopherw". Returns { ok, account } or { ok: false, error, rejectedSecret }. */
+/** Parse "@youraccount" or "youraccount". Returns { ok, account } or { ok: false, error, rejectedSecret }. */
 export function parseXprAccountInput(raw) {
   const text = String(raw ?? "").trim()
-  if (!text) return { ok: false, empty: true, error: "Enter an XPR Network account name, like @christopherw." }
+  if (!text) return { ok: false, empty: true, error: "Enter an XPR Network account name, like @youraccount." }
   if (looksLikeXprSecret(text)) {
     return { ok: false, rejectedSecret: true, error: "That looks like a private key or recovery phrase. It was cleared. Never paste your private key or recovery words anywhere." }
   }
@@ -75,7 +75,7 @@ export function parseXprAccountInput(raw) {
   if (/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(text)) {
     return { ok: false, error: "That looks like an XRP Ledger address. Switch to XRPL above to view it." }
   }
-  return { ok: false, error: "That is not a valid XPR Network account. Use 1–12 characters: lowercase letters a–z, digits 1–5 and dots (for example @christopherw)." }
+  return { ok: false, error: "That is not a valid XPR Network account. Use 1–12 characters: lowercase letters a–z, digits 1–5 and dots (for example @youraccount)." }
 }
 
 /** Which chain the wallet page should open on, from the URL query. */
